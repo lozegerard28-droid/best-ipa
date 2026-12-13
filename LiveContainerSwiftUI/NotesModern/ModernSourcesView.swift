@@ -569,28 +569,19 @@ struct ModernSourcesView: View {
                     .background(NotesPalette.accentGradient, in: Capsule())
             }
             .buttonStyle(.plain)
-        } else if let installed {
-            Button {
-                Task { try? await installed.runApp() }
-            } label: {
-                Text("OUVRIR")
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundColor(Color(red: 0.96, green: 0.50, blue: 0.02))
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 6.5)
-                    .background(Color.orange.opacity(0.14), in: Capsule())
-            }
-            .buttonStyle(.plain)
         } else if let dl = entry.app.latestVersion?.downloadURL {
+            // Toujours installable : plusieurs copies possibles. Grisé quand l'app
+            // est déjà installée, pour comprendre l'état au premier coup d'œil.
+            let dejaInstalle = installed != nil
             Button {
                 triggerInstall(downloadURL: dl)
             } label: {
-                Text("OBTENIR")
+                Text(dejaInstalle ? "INSTALLER" : "OBTENIR")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
-                    .foregroundColor(Color(red: 0.96, green: 0.50, blue: 0.02))
+                    .foregroundColor(dejaInstalle ? Color.secondary : Color(red: 0.96, green: 0.50, blue: 0.02))
                     .padding(.horizontal, 15)
                     .padding(.vertical, 6.5)
-                    .background(Color.primary.opacity(0.08), in: Capsule())
+                    .background(dejaInstalle ? Color.secondary.opacity(0.14) : Color.primary.opacity(0.08), in: Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -652,6 +643,13 @@ struct ModernSourcesView: View {
                 }
                 .padding(14)
                 .background(Color(UIColor.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    // Comme sur SideStore : le tap hors du menu ouvre la page du dépôt
+                    // (le site publié si présent, sinon l'URL de la source).
+                    let page = item.source?.website ?? item.url
+                    UIApplication.shared.open(page)
+                }
             }
         }
         .padding(.horizontal, 18)
@@ -772,28 +770,19 @@ private struct AppStoreProductDetailSheet: View {
 
                             Spacer(minLength: 4)
 
-                            if let installedApp {
-                                Button {
-                                    dismiss()
-                                    Task { try? await installedApp.runApp() }
-                                } label: {
-                                    Text("OUVRIR")
-                                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                                        .foregroundColor(.white)
-                                        .padding(.horizontal, 22)
-                                        .padding(.vertical, 8)
-                                        .background(Color.orange, in: Capsule())
-                                }
-                            } else if let dl = entry.app.latestVersion?.downloadURL {
+                            if let dl = entry.app.latestVersion?.downloadURL {
+                                // Toujours installable (copies multiples) : gris quand
+                                // l'app est déjà installée, orange sinon.
+                                let dejaInstalle = installedApp != nil
                                 Button {
                                     onInstallURL(dl)
                                 } label: {
-                                    Text("OBTENIR")
+                                    Text(dejaInstalle ? "INSTALLER" : "OBTENIR")
                                         .font(.system(size: 14, weight: .bold, design: .rounded))
                                         .foregroundColor(.white)
                                         .padding(.horizontal, 22)
                                         .padding(.vertical, 8)
-                                        .background(Color(red: 0.96, green: 0.50, blue: 0.02), in: Capsule())
+                                        .background(dejaInstalle ? Color.secondary : Color(red: 0.96, green: 0.50, blue: 0.02), in: Capsule())
                                 }
                             }
                         }
