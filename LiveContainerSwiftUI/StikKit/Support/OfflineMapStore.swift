@@ -367,11 +367,11 @@ struct NoteMapView: UIViewRepresentable {
                 desired.append(a)
             }
             if parent.isRouteMode {
-                if let c = parent.routeStart { make(c, Self.startIdentifier, "Départ") }
-                if let c = parent.routeEnd { make(c, Self.endIdentifier, "Arrivée") }
-                if let c = parent.routeCurrent { make(c, Self.currentIdentifier, "Position simulée") }
+                if let c = parent.routeStart { make(c, NoteMapView.startIdentifier, "Départ") }
+                if let c = parent.routeEnd { make(c, NoteMapView.endIdentifier, "Arrivée") }
+                if let c = parent.routeCurrent { make(c, NoteMapView.currentIdentifier, "Position simulée") }
             } else if let c = parent.pinCoordinate {
-                make(c, Self.pinIdentifier, "Épingle")
+                make(c, NoteMapView.pinIdentifier, "Épingle")
             }
             let existing = map.annotations.compactMap { $0 as? NoteMapAnnotation }
             let existingKeys = existing.map { "\($0.coordinate.latitude),\($0.coordinate.longitude),\($0.kind)" }
