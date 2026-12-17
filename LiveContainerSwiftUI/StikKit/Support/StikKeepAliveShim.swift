@@ -64,7 +64,9 @@ enum KeepAliveLiveActivity {
         case vpnSetup
         case script
         case stoppingScript
+        case scriptStopped
         case finishingJIT
+        case attachFailed
     }
 
     static var isAvailable: Bool { false }
@@ -90,7 +92,7 @@ enum KeepAliveLiveActivity {
     ) {}
 
     @discardableResult
-    static func end(_ session: Session?, completion: Work? = nil) -> Task<Void, Never>? { nil }
+    static func end(_ session: Session?, completion: Work? = nil, detail: String? = nil) -> Task<Void, Never>? { nil }
 
     static func requestFirstBackgroundAlert(_ session: Session?) {}
     static func requestHandoffAlert(_ session: Session?) {}
@@ -116,6 +118,8 @@ final class BackgroundAudioManager {
     private init() {}
     func requestStart() {}
     func requestStop() {}
+    func requestLiveActivityDebugAudio() {}
+    func releaseLiveActivityDebugAudio() {}
 }
 
 // MARK: - LoopbackVPNSetupView (repli Clash Mi — profil de boucle)
