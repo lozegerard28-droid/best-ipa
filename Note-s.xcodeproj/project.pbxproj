@@ -1269,7 +1269,9 @@
 					"-Wl,-U,_OBJC_CLASS_$_FBSSceneParameters",
 					"-Wl,-U,_OBJC_CLASS_$_LSApplicationWorkspace",
 					"-Wl,-U,_OBJC_CLASS_$_DOCConfiguration",
+					"$(PROJECT_DIR)/LiveContainerSwiftUI/StikKit/idevice/libidevice_ffi.a",
 				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/LiveContainerSwiftUI/StikKit/idevice";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -1293,7 +1295,9 @@
 					"-Wl,-U,_OBJC_CLASS_$_FBSSceneParameters",
 					"-Wl,-U,_OBJC_CLASS_$_LSApplicationWorkspace",
 					"-Wl,-U,_OBJC_CLASS_$_DOCConfiguration",
+					"$(PROJECT_DIR)/LiveContainerSwiftUI/StikKit/idevice/libidevice_ffi.a",
 				);
+				SWIFT_INCLUDE_PATHS = "$(inherited) $(PROJECT_DIR)/LiveContainerSwiftUI/StikKit/idevice";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;

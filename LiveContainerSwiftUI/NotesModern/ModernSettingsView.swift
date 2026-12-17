@@ -384,6 +384,32 @@ struct ModernSettingsView: View {
                     }
                 }
 
+                // MARK: 2b. Débogage & Android (StikKit / Husk)
+                Section {
+                    NavigationLink {
+                        ModernStikToolsView()
+                    } label: {
+                        settingsLabel(
+                            icon: "terminal.fill",
+                            color: .orange,
+                            title: "Outils de débogage & JIT"
+                        )
+                    }
+                    NavigationLink {
+                        ModernHuskView()
+                    } label: {
+                        settingsLabel(
+                            icon: "gamecontroller.fill",
+                            color: .green,
+                            title: "Android (Husk)"
+                        )
+                    }
+                } header: {
+                    Text("Débogage & Android")
+                } footer: {
+                    Text("Appairage sur l'appareil, JIT, console, processus, infos appareil, simulation GPS, scripts, profils et bibliothèque Android — tout est intégré à Note's.")
+                }
+
                 // MARK: 3. Multitask, Multi-Container & JIT
                 Section {
                     if #available(iOS 16.1, *) {

@@ -244,6 +244,7 @@
 		<string>livecontainer3</string>
 		<string>notes2</string>
 		<string>notes3</string>
+		<string>stikdebug</string>
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>

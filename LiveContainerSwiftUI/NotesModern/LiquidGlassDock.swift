@@ -144,6 +144,34 @@ final class NativeNotesTabBarController: UITabBarController, UITabBarControllerD
             )
             controllers.append(tweaksVC)
             ids.append(.tweaks)
+
+            // 3b. Outils (StikDebug natif : JIT, console, processus, GPS, scripts…)
+            let toolsRoot = ModernStikToolsView()
+                .environmentObject(sharedModel)
+                .environmentObject(sceneDelegate)
+            let toolsVC = UIHostingController(rootView: toolsRoot)
+            toolsVC.view.backgroundColor = .clear
+            toolsVC.tabBarItem = UITabBarItem(
+                title: NSLocalizedString("Outils", comment: ""),
+                image: UIImage(systemName: "terminal"),
+                selectedImage: UIImage(systemName: "terminal.fill")
+            )
+            controllers.append(toolsVC)
+            ids.append(.tools)
+
+            // 3c. Husk (Android natif : bibliothèque APK/XAPK/APKM/APKS + OBB)
+            let huskRoot = ModernHuskView()
+                .environmentObject(sharedModel)
+                .environmentObject(sceneDelegate)
+            let huskVC = UIHostingController(rootView: huskRoot)
+            huskVC.view.backgroundColor = .clear
+            huskVC.tabBarItem = UITabBarItem(
+                title: NSLocalizedString("Husk", comment: ""),
+                image: UIImage(systemName: "gamecontroller"),
+                selectedImage: UIImage(systemName: "gamecontroller.fill")
+            )
+            controllers.append(huskVC)
+            ids.append(.husk)
         }
 
         // 4. Réglages
