@@ -71,6 +71,8 @@ enum KeepAliveLiveActivity {
         case attachFailed
         case detachFailed
         case jit
+        case jitFailed
+        case jitComplete
     }
 
     static var isAvailable: Bool { false }
