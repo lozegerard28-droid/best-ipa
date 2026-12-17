@@ -9,6 +9,7 @@
 
 import Foundation
 import MapKit
+import SwiftUI
 
 // MARK: - Region enregistrée
 
@@ -96,10 +97,10 @@ final class OfflineMapStore: ObservableObject {
             let v = (1.0 - log(tan(latRad) + 1.0 / cos(latRad)) / .pi) / 2.0 * n
             return Int(min(n - 1, max(0, Double(Int(v)))))
         }
-        let minLat = max(-85.0, region.center.latitude - region.span.latitude / 2)
-        let maxLat = min(85.0, region.center.latitude + region.span.latitude / 2)
-        let minX = xOf(region.center.longitude - region.span.longitude / 2)
-        let maxX = xOf(region.center.longitude + region.span.longitude / 2)
+        let minLat = max(-85.0, region.center.latitude - region.span.latitudeDelta / 2)
+        let maxLat = min(85.0, region.center.latitude + region.span.latitudeDelta / 2)
+        let minX = xOf(region.center.longitude - region.span.longitudeDelta / 2)
+        let maxX = xOf(region.center.longitude + region.span.longitudeDelta / 2)
         let minY = yOf(maxLat)
         let maxY = yOf(minLat)
         return (min(minX, maxX)...max(minX, maxX), min(minY, maxY)...max(minY, maxY))
