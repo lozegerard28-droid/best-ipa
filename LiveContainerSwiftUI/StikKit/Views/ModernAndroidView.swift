@@ -21,9 +21,9 @@ struct AndroidLibraryEntry: Identifiable, Codable {
 }
 
 final class AndroidLibrary: ObservableObject {
-    static let shared = HuskLibrary()
+    static let shared = AndroidLibrary()
 
-    @Published private(set) var entries: [HuskLibraryEntry] = []
+    @Published private(set) var entries: [AndroidLibraryEntry] = []
 
     private let fileURL: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -34,7 +34,7 @@ final class AndroidLibrary: ObservableObject {
 
     private init() {
         if let data = try? Data(contentsOf: fileURL),
-           let decoded = try? JSONDecoder().decode([HuskLibraryEntry].self, from: data) {
+           let decoded = try? JSONDecoder().decode([AndroidLibraryEntry].self, from: data) {
             entries = decoded
         }
     }
@@ -43,7 +43,7 @@ final class AndroidLibrary: ObservableObject {
         fileURL.deletingLastPathComponent()
     }
 
-    func add(entry: HuskLibraryEntry) {
+    func add(entry: AndroidLibraryEntry) {
         entries.insert(entry, at: 0)
         persist()
     }
@@ -140,7 +140,7 @@ struct ModernAndroidView: View {
                         try FileManager.default.removeItem(at: dest)
                     }
                     try FileManager.default.copyItem(at: url, to: dest)
-                    let entry = HuskLibraryEntry(
+                    let entry = AndroidLibraryEntry(
                         id: UUID(),
                         name: url.deletingPathExtension().lastPathComponent,
                         package: "—",
