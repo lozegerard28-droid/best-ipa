@@ -51,7 +51,7 @@ enum KeepAliveMethod: String {
 
 enum KeepAliveLiveActivity {
     final class Session {
-        let id = UUID()
+        let id = String()
     }
 
     enum Work: String, Equatable {
