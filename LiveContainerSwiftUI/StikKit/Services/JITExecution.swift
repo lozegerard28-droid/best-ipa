@@ -99,7 +99,7 @@ enum JITExecution {
             }
             guard configuration == .init() else { throw CancellationError() }
             if let error = state.error { throw error }
-            if state.ready { return }
+            if state.ready { return configuration }
             Thread.sleep(forTimeInterval: 0.25)
         } while Date() < deadline
         throw NSError(domain: "Notes", code: -2, userInfo: [
