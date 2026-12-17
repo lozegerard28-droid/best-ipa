@@ -65,8 +65,12 @@ enum KeepAliveLiveActivity {
         case script
         case stoppingScript
         case scriptStopped
+        case scriptFinished
+        case scriptFailed
         case finishingJIT
         case attachFailed
+        case detachFailed
+        case jit
     }
 
     static var isAvailable: Bool { false }
@@ -77,7 +81,7 @@ enum KeepAliveLiveActivity {
 
     static func start(
         _ work: Work,
-        detail: String?,
+        detail: String? = nil,
         routeProgress: Double? = nil,
         routeMetrics: KeepAliveActivityAttributes.RouteMetrics? = nil
     ) -> Session? { nil }
