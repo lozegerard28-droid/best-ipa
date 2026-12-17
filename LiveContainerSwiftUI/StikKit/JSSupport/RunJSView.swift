@@ -251,7 +251,7 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
     }
     
     private func screenshotFileURL(preferredName: String?) throws -> URL {
-        let directory = URL.documentsDirectory.appendingPathComponent("screenshots", isDirectory: true)
+        let directory = URL.documentsDirectory15.appendingPathComponent("screenshots", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let fileManager = FileManager.default
         let initialName = sanitizedScreenshotName(from: preferredName)
