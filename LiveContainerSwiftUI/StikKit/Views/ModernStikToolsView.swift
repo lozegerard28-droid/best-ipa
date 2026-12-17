@@ -2,9 +2,9 @@
 //  ModernStikToolsView.swift
 //  Note's (StikKit)
 //
-//  ONGLET OUTILS — toutes les fonctionnalités StikDebug dans une seule interface :
-//  appairage sur l'appareil, JIT (état + méthode), console, processus, infos
-//  appareil, simulation GPS, scripts, profils & expirations.
+//  ONGLET OUTILS — débogage complet intégré à Note's : VPN de boucle locale,
+//  appairage sur l'appareil, JIT, console, processus, infos appareil,
+//  simulation GPS (carte + hors ligne), scripts, profils & expirations.
 //
 
 import SwiftUI
@@ -12,15 +12,20 @@ import UIKit
 
 struct ModernStikToolsView: View {
     @StateObject private var logManager = LogManager.shared
+    @StateObject private var vpn = StikVPNManager.shared
     @State private var txmStatus: String = "…"
     @State private var getTaskAllow: Bool?
+    @State private var jitPID: String = ""
+    @State private var jitRunning = false
+    @State private var jitMessage: String = ""
 
     var body: some View {
         NavigationView {
             List {
-                statutSection
+                vpnSection
                 appairageSection
                 jitSection
+                gpsSection
                 outilsSection
             }
             .navigationTitle("Outils")
@@ -31,9 +36,29 @@ struct ModernStikToolsView: View {
 
     // MARK: - Sections
 
-    private var statutSection: some View {
-        Section(header: Text("Appareil")) {
-            DeviceConnectionStatusView()
+    private var vpnSection: some View {
+        Section(header: Text("Boucle locale"), footer: Text("Le VPN local Note's relie l'app à ton propre appareil pour l'appairage, le JIT et le GPS. Il ne consomme aucune donnée.")) {
+            NavigationLink(destination: VPNNoteView()) {
+                HStack {
+                    Label("VPN Note's", systemImage: vpn.status.systemImage)
+                        .foregroundColor(vpn.status.color)
+                    Spacer()
+                    Text(vpn.status.label)
+                        .font(.caption)
+                        .foregroundColor(vpn.status.color)
+                }
+            }
+        }
+    }
+
+    private var appairageSection: some View {
+        Section(header: Text("Appareil"), footer: Text("L'appairage sur l'appareil génère le fichier d'appairage sans ordinateur — le VPN Note's doit être actif.")) {
+            NavigationLink(destination: OnDevicePairingView(service: OnDevicePairingService.shared)) {
+                Label("Appairage sur l'appareil", systemImage: "personalhotspot")
+            }
+            NavigationLink(destination: DeviceInfoView()) {
+                Label("Infos appareil", systemImage: "iphone.gen3")
+            }
             HStack {
                 Text("TXM / SPTM")
                 Spacer()
@@ -54,27 +79,54 @@ struct ModernStikToolsView: View {
         }
     }
 
-    private var appairageSection: some View {
-        Section(header: Text("Appairage (sans autre app)"), footer: Text("Importe un fichier d'appairage (.plist) obtenu via Finder/idevice_pair — il est stocké dans Documents/StikJIT/pairingFile.plist.")) {
-            NavigationLink(destination: OnDevicePairingView(service: OnDevicePairingService.shared)) {
-                Label("Appairage sur l'appareil", systemImage: "personalhotspot")
+    private var jitSection: some View {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour un processus en cours (les apps lancées par Note's apparaissent dans Processus). Script JS universel appliqué automatiquement si le matériel le nécessite.")) {
+            Button {
+                enableJIT(pid: getpid())
+            } label: {
+                HStack {
+                    Label("Activer le JIT pour Note's", systemImage: "bolt.fill")
+                    if jitRunning {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
             }
-            NavigationLink(destination: DeviceInfoView()) {
-                Label("Infos appareil", systemImage: "iphone.gen3")
+            .disabled(jitRunning)
+
+            HStack {
+                TextField("PID d'un processus (ex. 1042)", text: $jitPID)
+                    .keyboardType(.numberPad)
+                Button("Activer") {
+                    if let pid = Int(jitPID.trimmingCharacters(in: .whitespaces)), pid > 0 {
+                        enableJIT(pid: pid)
+                    } else {
+                        jitMessage = "PID invalide."
+                    }
+                }
+                .disabled(jitRunning || jitPID.isEmpty)
+            }
+
+            if !jitMessage.isEmpty {
+                Text(jitMessage)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            NavigationLink(destination: ConsoleLogsView()) {
+                Label("Console", systemImage: "terminal")
+                    .badge(logManager.errorCount > 0 ? String(logManager.errorCount) : "")
             }
         }
     }
 
-    private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Méthode StikDebug : Note's ouvre StikDebug avec l'identifiant et le PID du processus cible. La méthode intégrée (helper) arrive avec la phase B.")) {
-            Button {
-                openStikDebugForSelf()
-            } label: {
-                Label("Activer le JIT via StikDebug", systemImage: "bolt.fill")
+    private var gpsSection: some View {
+        Section(header: Text("Position"), footer: Text("Carte : touche un point puis « Simuler la position ». Modes conduite / marche / course / vélo pour les itinéraires. Télécharge des zones pour l'utiliser en mode avion.")) {
+            NavigationLink(destination: LocationSimulationView()) {
+                Label("Simulation GPS (carte)", systemImage: "location.circle.fill")
             }
-            NavigationLink(destination: ConsoleLogsView()) {
-                Label("Console", systemImage: "terminal")
-                    .badge(logManager.errorCount > 0 ? String(logManager.errorCount) : "")
+            NavigationLink(destination: OfflineMapsManagerView()) {
+                Label("Cartes hors ligne", systemImage: "map.fill")
             }
         }
     }
@@ -90,9 +142,6 @@ struct ModernStikToolsView: View {
             NavigationLink(destination: ProfileView()) {
                 Label("Profils & expirations", systemImage: "clock.badge.exclamationmark")
             }
-            NavigationLink(destination: StikLocationSimulationView()) {
-                Label("Simulation GPS", systemImage: "location.circle.fill")
-            }
         }
     }
 
@@ -101,38 +150,42 @@ struct ModernStikToolsView: View {
     private func refreshStatus() {
         txmStatus = ProcessInfo.processInfo.hasTXM ? "Présent" : "Absent"
         getTaskAllow = StikEntitlementChecker.hasGetTaskAllow()
+        vpn.loadTunnelPreferences()
     }
 
-    /// Ouvre StikDebug pour activer le JIT de Note's elle-même (méthode du guide,
-    /// avec bundle-id + pid ; script universal si TXM présent).
-    private func openStikDebugForSelf() {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return }
-        var components = URLComponents()
-        components.scheme = "stikdebug"
-        components.host = "enable-jit"
-        components.queryItems = [
-            URLQueryItem(name: "bundle-id", value: bundleID),
-            URLQueryItem(name: "pid", value: String(getpid()))
-        ]
-        if ProcessInfo.processInfo.hasTXM {
-            components.queryItems?.append(
-                URLQueryItem(name: "script-name", value: "universal.js")
+    private func enableJIT(pid: pid_t) {
+        jitRunning = true
+        jitMessage = "Activation…"
+        let targetPID = pid
+        DispatchQueue.global(qos: .userInitiated).async {
+            let outcome = JITExecution.run(
+                bundleID: nil,
+                pid: Int(targetPID),
+                scriptData: nil,
+                scriptName: ProcessInfo.processInfo.hasTXM ? "universal.js" : nil,
+                usesBackgroundRuntime: true,
+                onScriptReady: { model in
+                    // Lancement du script JS (matériel TXM) : console intégrée.
+                    LogManager.shared.addInfoLog("Script JIT prêt (pid \(model.pid)).")
+                }
             )
-        }
-        guard let url = components.url else { return }
-        if UIApplication.shared.canOpenURL(url) {
-            UIApplication.shared.open(url)
-        } else {
-            logManager.addErrorLog("StikDebug n'est pas installé (schéma stikdebug indisponible).")
+            DispatchQueue.main.async {
+                jitRunning = false
+                if let error = outcome.error {
+                    jitMessage = "Échec : \(error.localizedDescription)"
+                } else {
+                    jitMessage = "JIT activé pour le pid \(targetPID)."
+                    LogManager.shared.addInfoLog("JIT activé (pid \(targetPID)).")
+                }
+            }
         }
     }
 }
 
-// MARK: - Vérification d'entitlement (guide StikJIT — SecTask)
+// MARK: - Vérification d'entitlement (SecTask — guide StikJIT)
 
 enum StikEntitlementChecker {
     static func hasGetTaskAllow() -> Bool {
-        guard let bundle = Bundle.main.bundleIdentifier else { return false }
         // Profil embarqué (embedded.mobileprovision) : lecture rapide du plist.
         guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
               let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
@@ -144,7 +197,6 @@ enum StikEntitlementChecker {
             return false
         }
         return (entitlements["get-task-allow"] as? Bool) ?? false
-        // bundle est utilisé par les logs d'intégration (guide : ne jamais logger le contenu du pairing file)
     }
 
     /// Extrait le plist CMS d'un profil de provisioning (bornes « <?xml » / « </plist> »).
@@ -153,78 +205,5 @@ enum StikEntitlementChecker {
               let end = data.range(of: Data("</plist>".utf8)),
               end.upperBound > start.lowerBound else { return nil }
         return data.subdata(in: start.lowerBound..<end.upperBound)
-    }
-}
-
-// MARK: - Simulation GPS (simple, phase A)
-
-struct StikLocationSimulationView: View {
-    @State private var latitude: String = ""
-    @State private var longitude: String = ""
-    @State private var status: String = ""
-    @State private var isActive = false
-
-    var body: some View {
-        Form {
-            Section(header: Text("Position fixe"), footer: Text("Simule une position GPS sur l'appareil (l'appairage doit être actif).")) {
-                TextField("Latitude (ex. 48.8566)", text: $latitude)
-                    .keyboardType(.numbersAndPunctuation)
-                TextField("Longitude (ex. 2.3522)", text: $longitude)
-                    .keyboardType(.numbersAndPunctuation)
-                HStack {
-                    Button {
-                        start()
-                    } label: {
-                        Label("Démarrer", systemImage: "location.fill")
-                    }
-                    .disabled(!coordinatesValid)
-                    Spacer()
-                    if isActive {
-                        Button(role: .destructive) {
-                            stop()
-                        } label: {
-                            Label("Arrêter", systemImage: "location.slash")
-                        }
-                    }
-                }
-                if !status.isEmpty {
-                    Text(status).font(.caption).foregroundColor(.secondary)
-                }
-            }
-        }
-        .navigationTitle("Simulation GPS")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var coordinatesValid: Bool {
-        Double(latitude) != nil && Double(longitude) != nil
-    }
-
-    private func start() {
-        guard let lat = Double(latitude), let lon = Double(longitude) else { return }
-        let ok = StikLocationSender.send(latitude: lat, longitude: lon)
-        isActive = ok
-        status = ok
-            ? "Position active (\(String(format: "%.5f", lat)), \(String(format: "%.5f", lon)))"
-            : "Échec — vérifie l'appairage et la connexion (LocalDevVPN)."
-    }
-
-    private func stop() {
-        _ = StikLocationSender.clear()
-        isActive = false
-        status = ""
-    }
-}
-
-enum StikLocationSender {
-    static func send(latitude: Double, longitude: Double) -> Bool {
-        let path = PairingFileStore.url.path
-        guard FileManager.default.fileExists(atPath: path) else { return false }
-        let result = simulate_location(DeviceConnectionContext.targetIPAddress, latitude, longitude, path)
-        return result == 0
-    }
-
-    static func clear() -> Bool {
-        clear_simulated_location() == 0
     }
 }

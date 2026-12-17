@@ -195,7 +195,7 @@ enum ConnectionDiagnostics {
     static func connectedNotice(targetIP: String, conditions: NetworkConditions?) -> String? {
         guard targetIP == DeviceConnectionContext.defaultTargetIPAddress,
               let conditions, !conditions.wifi, !conditions.cellular else { return nil }
-        return String(localized: "Connected over Airplane Mode. You can now disable Airplane Mode if you wish, StikDebug will remain connected.")
+        return "Connecté via le mode avion — tu peux désactiver le mode avion, Note's reste connecté."
     }
 
     static func networkConditions() -> NetworkConditions? {

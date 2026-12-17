@@ -384,7 +384,7 @@ struct ModernSettingsView: View {
                     }
                 }
 
-                // MARK: 2b. Débogage & Android (StikKit / Husk)
+                // MARK: 2b. Débogage & Android (StikKit)
                 Section {
                     NavigationLink {
                         ModernStikToolsView()
@@ -396,12 +396,21 @@ struct ModernSettingsView: View {
                         )
                     }
                     NavigationLink {
-                        ModernHuskView()
+                        VPNNoteView()
+                    } label: {
+                        settingsLabel(
+                            icon: "shield.lefthalf.filled",
+                            color: .blue,
+                            title: "VPN Note's (boucle locale)"
+                        )
+                    }
+                    NavigationLink {
+                        ModernAndroidView()
                     } label: {
                         settingsLabel(
                             icon: "gamecontroller.fill",
                             color: .green,
-                            title: "Android (Husk)"
+                            title: "Android"
                         )
                     }
                 } header: {
@@ -655,6 +664,11 @@ struct ModernSettingsView: View {
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                         Text(LCUtils.getVersionInfo())
                             .font(.system(size: 11, design: .monospaced))
+                        Text("Crédits : LiveContainer • outils de débogage d'après StikDebug et Husk • StikJIT • VPN local d'après StosVPN (SideStore) • bibliothèque idevice • données de carte © OpenStreetMap contributors")
+                            .font(.system(size: 10, design: .rounded))
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 4)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 14)

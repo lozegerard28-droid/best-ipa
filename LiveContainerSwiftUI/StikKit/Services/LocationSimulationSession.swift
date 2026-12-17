@@ -136,7 +136,7 @@ final class LocationSimulationSession: ObservableObject {
             }
         }
         guard code == 0 else {
-            throw NSError(domain: "StikDebug", code: Int(code), userInfo: [
+            throw NSError(domain: "Notes", code: Int(code), userInfo: [
                 NSLocalizedDescriptionKey: String(localized: "Could not clear simulated location.")
             ])
         }

@@ -61,6 +61,10 @@ enum KeepAliveLiveActivity {
         case pairingSetup
         case paired
         case vpnConnect
+        case vpnSetup
+        case script
+        case stoppingScript
+        case finishingJIT
     }
 
     static var isAvailable: Bool { false }
@@ -114,71 +118,43 @@ final class BackgroundAudioManager {
     func requestStop() {}
 }
 
-// MARK: - RouteTravelMode (copié de StikDebug/MapSelectionView — dépendance du session)
-
-enum RouteTravelMode: String, Codable, CaseIterable {
-    case driving, walking, running, cycling
-
-    var title: String {
-        switch self {
-        case .driving: return "Conduite"
-        case .walking: return "Marche"
-        case .running: return "Course"
-        case .cycling: return "Vélo"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .driving: return "car.fill"
-        case .walking: return "figure.walk"
-        case .running: return "figure.run"
-        case .cycling: return "bicycle"
-        }
-    }
-
-    var transportType: MKDirectionsTransportType {
-        switch self {
-        case .driving: return .automobile
-        case .walking, .running: return .walking
-        case .cycling: return .cycling
-        }
-    }
-
-    var fixedSpeed: CLLocationSpeed? {
-        switch self {
-        case .driving: return nil
-        case .walking: return 3 * 0.44704
-        case .running: return 6 * 0.44704
-        case .cycling: return 13 * 0.44704
-        }
-    }
-}
-
-// MARK: - LoopbackVPNSetupView (remplacement minimal de StikDebug/SettingsView)
+// MARK: - LoopbackVPNSetupView (repli Clash Mi — profil de boucle)
 
 struct LoopbackVPNSetupView: View {
     @Environment(\.presentationMode) private var presentationMode
 
+    private let appStoreURL = URL(string: "https://apps.apple.com/app/clash-mi/id6744321968")!
+    private let profileURL = URL(string: "clashmi://install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FStikDebug%2FStikDebug%2Frefs%2Fheads%2Fmain%2Floopback.yaml&name=loopback.yaml")!
+
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("VPN locale de développement"), footer: Text("L'adresse de l'appareil (10.7.0.1) passe par cette VPN locale : elle est requise pour parler à l'outil d'assistance installé par l'appairage.")) {
+                Section(footer: Text("Importe le profil une seule fois. Dans Clash Mi, sélectionne loopback.yaml et active le VPN, puis reviens dans Note's.")) {
+                    Link(destination: appStoreURL) {
+                        Label("Télécharger Clash Mi", systemImage: "arrow.down.app")
+                    }
+                    Button {
+                        KeepAliveLiveActivity.openVPN(profileURL, work: .vpnSetup) {
+                            UIApplication.shared.open(appStoreURL)
+                        }
+                    } label: {
+                        Label("Importer le profil de boucle", systemImage: "square.and.arrow.down")
+                    }
+                    Button {
+                        if let bundled = Bundle(for: StikVPNManager.self).url(forResource: "loopback", withExtension: "yaml") {
+                            stikPresentShareSheet(items: [bundled])
+                        }
+                    } label: {
+                        Label("Exporter le profil (fichier)", systemImage: "doc.on.doc")
+                    }
+                }
+                Section(header: Text("Autres apps VPN compatibles")) {
                     Button {
                         if let url = URL(string: "localdevvpn://enable") {
                             UIApplication.shared.open(url)
                         }
                     } label: {
-                        Label("Activer LocalDevVPN", systemImage: "shield.lefthalf.filled")
-                    }
-                }
-                Section(header: Text("Alternatives")) {
-                    Button {
-                        if let url = URL(string: "clashmi://connect") {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        Label("Ouvrir ClashMI", systemImage: "bolt.horizontal.fill")
+                        Label("Ouvrir LocalDevVPN", systemImage: "shield.lefthalf.filled")
                     }
                     Button {
                         if let url = URL(string: "sing-box://") {
@@ -189,11 +165,11 @@ struct LoopbackVPNSetupView: View {
                     }
                 }
             }
-            .navigationTitle("VPN")
+            .navigationTitle("Boucle locale (repli)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Fermer") { presentationMode.wrappedValue.dismiss() }
+                    Button("OK") { presentationMode.wrappedValue.dismiss() }
                 }
             }
         }

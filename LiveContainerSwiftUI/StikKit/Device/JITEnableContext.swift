@@ -27,7 +27,7 @@ final class RemotePairingPortResolver {
         stateLock.lock()
         selectedEndpoint = endpoint
         stateLock.unlock()
-        NSLog("[StikDebug] Remote Pairing selected endpoint: %@", endpoint)
+        NSLog("[Notes] Remote Pairing selected endpoint: %@", endpoint)
     }
 
     private let discoveryQueue = DispatchQueue(label: "com.stik.remotePairingDiscovery")
@@ -48,7 +48,7 @@ final class RemotePairingPortResolver {
             return port
         }
         if !override.isEmpty {
-            NSLog("[StikDebug] Ignoring invalid manual Remote Pairing port: %@", override)
+            NSLog("[Notes] Ignoring invalid manual Remote Pairing port: %@", override)
         }
 
         let result = discover(targetIPAddress: targetIPAddress, timeout: timeout)
@@ -197,7 +197,7 @@ final class PairedDeviceDiscovery: NSObject, NetServiceBrowserDelegate, NetServi
 
     func resolve(timeout: TimeInterval = 8) throws -> Data {
         guard peerHost != nil else {
-            throw NSError(domain: "StikDebug", code: -18, userInfo: [NSLocalizedDescriptionKey: "The paired device has an invalid network address."])
+            throw NSError(domain: "Notes", code: -18, userInfo: [NSLocalizedDescriptionKey: "The paired device has an invalid network address."])
         }
         browser.searchForServices(ofType: "_remotepairing._tcp.", inDomain: "local.")
         defer {
@@ -209,7 +209,7 @@ final class PairedDeviceDiscovery: NSObject, NetServiceBrowserDelegate, NetServi
             RunLoop.current.run(until: min(deadline, Date().addingTimeInterval(0.05)))
         }
         guard let resolvedAddress else {
-            throw NSError(domain: "StikDebug", code: -19, userInfo: [NSLocalizedDescriptionKey: "Could not discover the paired device. Keep both devices on the same Wi-Fi network and try again."])
+            throw NSError(domain: "Notes", code: -19, userInfo: [NSLocalizedDescriptionKey: "Could not discover the paired device. Keep both devices on the same Wi-Fi network and try again."])
         }
         return resolvedAddress
     }
@@ -342,7 +342,7 @@ final class JITEnableContext {
 
     private func makeError(_ message: String, code: Int = -1) -> NSError {
         NSError(
-            domain: "StikDebug",
+            domain: "Notes",
             code: code,
             userInfo: [NSLocalizedDescriptionKey: message]
         )
@@ -801,7 +801,7 @@ final class JITEnableContext {
             makeClient: { [weak self] in
                 guard let self else {
                     throw NSError(
-                        domain: "StikDebug",
+                        domain: "Notes",
                         code: -1,
                         userInfo: [NSLocalizedDescriptionKey: "Debug heartbeat context is unavailable"]
                     )
@@ -828,7 +828,7 @@ final class JITEnableContext {
             },
             errorBuilder: { [weak self] ffiError, fallback in
                 self?.error(from: ffiError, fallback: fallback) ?? NSError(
-                    domain: "StikDebug",
+                    domain: "Notes",
                     code: -1,
                     userInfo: [NSLocalizedDescriptionKey: fallback]
                 )

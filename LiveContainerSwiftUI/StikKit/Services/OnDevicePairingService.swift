@@ -559,7 +559,7 @@ final class OnDevicePairingService: ObservableObject {
             detail: String(localized: "In Settings, go to Privacy & Security → Developer Mode. Then tap “Pair with \(hostname)”.")
         )
         if KeepAliveLiveActivity.isEnabled {
-            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "StikDebugPairing") { [weak self] in
+            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "NotesPairing") { [weak self] in
                 self?.endBackgroundTask()
             }
         }

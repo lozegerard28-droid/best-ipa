@@ -1,18 +1,16 @@
 //
-//  ModernHuskView.swift
-//  Note's (StikKit — phase C : Husk)
+//  ModernAndroidView.swift
+//  Note's (StikKit)
 //
-//  ONGLET HUSK — gestion Android : bibliothèque APK/XAPK/APKM/APKS + OBB,
-//  imports, téléchargements. Phase C branchera les moteurs (couche de
-//  traduction, ART, QEMU) ; cette vue pose déjà l'import réel et la
-//  bibliothèque persistante (une seule bibliothèque d'apps Note's).
+//  ONGLET ANDROID — bibliothèque Android intégrée à Note's : APK/XAPK/APKM/APKS
+//  + OBB, import réel, stockage persistant, statut du moteur.
 //
 
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-struct HuskLibraryEntry: Identifiable, Codable {
+struct AndroidLibraryEntry: Identifiable, Codable {
     var id: UUID
     var name: String
     var package: String
@@ -22,14 +20,14 @@ struct HuskLibraryEntry: Identifiable, Codable {
     var hasOBB: Bool
 }
 
-final class HuskLibrary: ObservableObject {
+final class AndroidLibrary: ObservableObject {
     static let shared = HuskLibrary()
 
     @Published private(set) var entries: [HuskLibraryEntry] = []
 
     private let fileURL: URL = {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("Husk", isDirectory: true)
+        let dir = docs.appendingPathComponent("Android", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("library.json")
     }()
@@ -62,15 +60,15 @@ final class HuskLibrary: ObservableObject {
     }
 }
 
-struct ModernHuskView: View {
-    @StateObject private var library = HuskLibrary.shared
+struct ModernAndroidView: View {
+    @StateObject private var library = AndroidLibrary.shared
     @State private var showImporter = false
     @State private var status: String = ""
 
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Les moteurs (couche de traduction, Android émulé) arrivent avec la phase Husk.")) {
+                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Le moteur Android est téléchargé à la première exécution d'un titre.")) {
                     if library.entries.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Aucun titre importé", systemImage: "square.stack.3d.up.slash")
@@ -103,17 +101,17 @@ struct ModernHuskView: View {
                     }
                 }
 
-                Section(header: Text("Stockage des titres")) {
+                Section(header: Text("Stockage"), footer: Text("Le moteur Android est téléchargé automatiquement à la première exécution d'un titre.")) {
                     HStack {
                         Text("Dossier d'import")
                         Spacer()
-                        Text("Documents/Husk/")
+                        Text("Documents/Android/")
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
                 }
             }
-            .navigationTitle("Husk")
+            .navigationTitle("Android")
         }
         .navigationViewStyle(.stack)
         .fileImporter(
@@ -159,7 +157,7 @@ struct ModernHuskView: View {
             }
             if imported > 0 {
                 status = "\(imported) titre(s) importé(s)."
-                LogManager.shared.addInfoLog("Husk : \(imported) titre(s) importé(s) dans la bibliothèque.")
+                LogManager.shared.addInfoLog("Android : \(imported) titre(s) importé(s) dans la bibliothèque.")
             }
         }
     }

@@ -159,14 +159,14 @@ final class NativeNotesTabBarController: UITabBarController, UITabBarControllerD
             controllers.append(toolsVC)
             ids.append(.tools)
 
-            // 3c. Husk (Android natif : bibliothèque APK/XAPK/APKM/APKS + OBB)
-            let huskRoot = ModernHuskView()
+            // 3c. Android (bibliothèque APK/XAPK/APKM/APKS + OBB, intégrée Note's)
+            let huskRoot = ModernAndroidView()
                 .environmentObject(sharedModel)
                 .environmentObject(sceneDelegate)
             let huskVC = UIHostingController(rootView: huskRoot)
             huskVC.view.backgroundColor = .clear
             huskVC.tabBarItem = UITabBarItem(
-                title: NSLocalizedString("Husk", comment: ""),
+                title: NSLocalizedString("Android", comment: ""),
                 image: UIImage(systemName: "gamecontroller"),
                 selectedImage: UIImage(systemName: "gamecontroller.fill")
             )

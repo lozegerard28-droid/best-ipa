@@ -50,7 +50,7 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           cd LiveContainerSwiftUI/StikKit
           FILES=$(find . -name "*.swift" | sort)
-          echo "fichiers : $(echo "$FILES" | wc -l)"
+          echo "fichiers StikKit : $(echo "$FILES" | wc -l)"
           xcrun swiftc -typecheck \
             -sdk "$SDK" \
             -target arm64-apple-ios15.0 \
@@ -58,6 +58,12 @@ jobs:
             -Xfrontend -warn-long-function-bodies=3000 \
             -Xfrontend -warn-long-expression-type-checking=3000 \
             $FILES 2>&1 | tail -120
+          echo "=== type-check TunnelProv ==="
+          cd ../../TunnelProv
+          xcrun swiftc -typecheck \
+            -sdk "$SDK" \
+            -target arm64-apple-ios15.0 \
+            PacketTunnelProvider.swift 2>&1 | tail -30
 
       - name: Archive Note's Application
         run: |

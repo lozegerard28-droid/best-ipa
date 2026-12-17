@@ -174,7 +174,7 @@ final class TunnelManager: ObservableObject {
                 _ = clear_simulated_location()
             }
         }
-        let error = ConnectionDiagnostics.annotate(NSError(domain: "StikDebug", code: -17, userInfo: [NSLocalizedDescriptionKey: "Pairing file not found."]), stage: .pairingFile, targetIP: targetIP)
+        let error = ConnectionDiagnostics.annotate(NSError(domain: "Notes", code: -17, userInfo: [NSLocalizedDescriptionKey: "Pairing file not found."]), stage: .pairingFile, targetIP: targetIP)
         finishStart(.failure(error), targetIP: targetIP,
                     diagnosis: ConnectionDiagnosis(problem: .pairingFile, isLocal: targetIP == DeviceConnectionContext.defaultTargetIPAddress),
                     showErrorUI: showErrorUI)
