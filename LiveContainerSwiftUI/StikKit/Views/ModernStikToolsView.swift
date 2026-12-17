@@ -99,7 +99,7 @@ struct ModernStikToolsView: View {
                     .keyboardType(.numberPad)
                 Button("Activer") {
                     if let pid = Int(jitPID.trimmingCharacters(in: .whitespaces)), pid > 0 {
-                        enableJIT(pid: pid)
+                        enableJIT(pid: pid_t(pid))
                     } else {
                         jitMessage = "PID invalide."
                     }
