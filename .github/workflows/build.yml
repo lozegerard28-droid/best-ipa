@@ -10,6 +10,7 @@ jobs:
   build-ipa:
     name: Compile ${{ matrix.name }} (iOS 26 / arm64)
     runs-on: macos-26
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 1
