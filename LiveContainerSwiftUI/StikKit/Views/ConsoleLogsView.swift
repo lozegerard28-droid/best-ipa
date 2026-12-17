@@ -40,7 +40,7 @@ struct ConsoleLogsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if selectedConsoleTab == .idevice {
                     jitLogsPane
@@ -110,7 +110,7 @@ struct ConsoleLogsView: View {
                 .onDisappear {
             systemLogStream.stop()
         }
-        .onChange(of: systemLogStream.lastError) { _, newError in
+        .onChange(of: systemLogStream.lastError) { newError in
             if let error = newError {
                 presentAlert(title: "Syslog Error", message: error)
                 systemLogStream.lastError = nil
@@ -167,7 +167,7 @@ struct ConsoleLogsView: View {
             .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offset in
                 updateJITBottomState(offset > -20)
             }
-            .onChange(of: logManager.logs.count) { _, _ in
+            .onChange(of: logManager.logs.count) { _ in
                 guard jitIsAtBottom, let lastLog = logManager.logs.last else { return }
                 withAnimation {
                     proxy.scrollTo(lastLog.id, anchor: .bottom)
@@ -231,7 +231,7 @@ struct ConsoleLogsView: View {
                 .onPreferenceChange(ScrollOffsetPreferenceKey.self) { offset in
                     updateSyslogBottomState(offset > -20)
                 }
-                .onChange(of: systemLogStream.entries.count) { _, _ in
+                .onChange(of: systemLogStream.entries.count) { _ in
                     guard syslogIsAtBottom, syslogSearchText.isEmpty,
                           let lastLog = systemLogStream.entries.last else { return }
                     withAnimation {
@@ -268,10 +268,9 @@ struct ConsoleLogsView: View {
     private var exportMenuOption: some View {
         let logURL = IdeviceLogFileManager.logURL
         if FileManager.default.fileExists(atPath: logURL.path) {
-            ShareLink(
-                item: logURL,
-                preview: SharePreview("idevice_log.txt", image: Image(systemName: "doc.text"))
-            ) {
+            Button {
+                stikPresentShareSheet(items: [logURL])
+            } label: {
                 Label("Export Logs", systemImage: "square.and.arrow.up")
             }
         } else {

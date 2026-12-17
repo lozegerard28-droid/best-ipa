@@ -41,7 +41,7 @@ enum DeveloperDiskImage: String {
 actor DeveloperDiskImageService {
     static let shared = DeveloperDiskImageService()
 
-    private let directoryURL = URL.documentsDirectory.appendingPathComponent("DDI", isDirectory: true)
+    private let directoryURL = URL.documentsDirectory15.appendingPathComponent("DDI", isDirectory: true)
     private let fileManager = FileManager.default
     private var downloads: [DeveloperDiskImage: Task<URL, Error>] = [:]
 

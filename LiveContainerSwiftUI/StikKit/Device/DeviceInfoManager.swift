@@ -152,15 +152,17 @@ struct DeviceInfoView: View {
 
     var filteredEntries: [(key: String, value: String)] {
         guard !searchText.isEmpty else { return mgr.entries }
-        return mgr.entries.filter {
-            $0.key.localizedCaseInsensitiveContains(searchText)
-            || $0.value.localizedCaseInsensitiveContains(searchText)
+        let matches = mgr.entries.filter { entry in
+            let inKey = entry.key.localizedCaseInsensitiveContains(searchText)
+            let inValue = entry.value.localizedCaseInsensitiveContains(searchText)
+            return inKey || inValue
         }
+        return matches
     }
     
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 if !isPaired {
                     Section {
@@ -285,11 +287,11 @@ struct DeviceInfoView: View {
                 defaultFilename: "DeviceInfo"
             ) { _ in notify("Export Complete", "Device info exported to CSV") }
             .sheet(isPresented: $showShareSheet) {
-                ActivityViewController(items: shareItems)
+                DeviceActivityViewController(items: shareItems)
             }
             .onAppear { if isPaired { mgr.initAndLoad() } }
             .onDisappear { mgr.cleanup() }
-            .onChange(of: mgr.error?.message) { _, _ in
+            .onChange(of: mgr.error?.message) { _ in
                 if let err = mgr.error {
                     fail(err.title, err.message)
                     mgr.error = nil
@@ -390,7 +392,7 @@ struct CSVDocument: FileDocument {
 
 // MARK: - UIKit Share Sheet wrapper
 
-private struct ActivityViewController: UIViewControllerRepresentable {
+private struct DeviceActivityViewController: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController {
         UIActivityViewController(activityItems: items, applicationActivities: nil)

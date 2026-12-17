@@ -100,7 +100,7 @@ struct DeviceConnectionStatusView: View {
                 .accessibilityLabel(didCopy ? "Error copied" : "Copy Error")
                 .task(id: didCopy) {
                     guard didCopy else { return }
-                    try? await Task.sleep(for: .seconds(1.2))
+                    try? await Task.sleep(nanoseconds: 1_200_000_000)
                     guard !Task.isCancelled else { return }
                     didCopy = false
                 }
@@ -112,7 +112,7 @@ struct DeviceConnectionStatusView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             tunnel.refreshDiagnosis()
         }
-        .onChange(of: errorDetail) { _, _ in didCopy = false }
+        .onChange(of: errorDetail) { _ in didCopy = false }
     }
 
     private func openLoopbackVPN() {

@@ -56,7 +56,7 @@ struct ModernStikToolsView: View {
 
     private var appairageSection: some View {
         Section(header: Text("Appairage (sans autre app)"), footer: Text("Importe un fichier d'appairage (.plist) obtenu via Finder/idevice_pair — il est stocké dans Documents/StikJIT/pairingFile.plist.")) {
-            NavigationLink(destination: OnDevicePairingView()) {
+            NavigationLink(destination: OnDevicePairingView(service: OnDevicePairingService.shared)) {
                 Label("Appairage sur l'appareil", systemImage: "personalhotspot")
             }
             NavigationLink(destination: DeviceInfoView()) {

@@ -19,7 +19,7 @@ final class LocationSimulationSession: ObservableObject {
     private var routeProgress = 0.0
     private var routeMetrics: KeepAliveActivityAttributes.RouteMetrics?
     private var activity: KeepAliveLiveActivity.Session?
-    private var lastRouteActivityUpdate = ContinuousClock.now
+    private var lastRouteActivityUpdate = Date()
 
     private init() {}
 
@@ -76,7 +76,7 @@ final class LocationSimulationSession: ObservableObject {
         routeMetrics = .init(distance: distance, duration: duration)
         routeProgress = 0
         routeCoordinates = coordinates
-        lastRouteActivityUpdate = .now
+        lastRouteActivityUpdate = Date()
         start(at: coordinate, work: .route)
         return routeID
     }
@@ -145,9 +145,9 @@ final class LocationSimulationSession: ObservableObject {
     func updateCoordinate(_ coordinate: CLLocationCoordinate2D, progress: Double) {
         self.coordinate = coordinate
         routeProgress = progress
-        let now = ContinuousClock.now
+        let now = Date()
         guard activity != nil,
-              lastRouteActivityUpdate.duration(to: now) >= .seconds(5) else { return }
+              now.timeIntervalSince(lastRouteActivityUpdate) >= 5 else { return }
         lastRouteActivityUpdate = now
         updateRouteActivity()
     }

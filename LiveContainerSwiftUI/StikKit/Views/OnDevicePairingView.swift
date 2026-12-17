@@ -109,8 +109,8 @@ struct OnDevicePairingView: View {
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
                     .multilineTextAlignment(.center)
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
-                    .onChange(of: appleTVPIN) { _, newValue in
+                    .font(.system(size: 32, weight: .semibold))
+                    .onChange(of: appleTVPIN) { newValue in
                         appleTVPIN = String(newValue.filter { $0 >= "0" && $0 <= "9" }.prefix(6))
                     }
                 Button("Pair") {
@@ -147,7 +147,7 @@ struct OnDevicePairingView: View {
                     }
                 }
                 if let exportURL = service.exportURL {
-                    ShareLink(item: exportURL) {
+                    Button { stikPresentShareSheet(items: [exportURL]) } label: {
                         Label("Export Pairing File", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -223,7 +223,7 @@ private struct PairingFilePlacementView: View {
     @State private var isError = false
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section {
                     if isLoading {

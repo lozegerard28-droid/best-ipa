@@ -7,7 +7,7 @@ import Foundation
 
 final class IdeviceLogFileManager {
     static let shared = IdeviceLogFileManager()
-    static let logURL = URL.documentsDirectory.appendingPathComponent("idevice_log.txt")
+    static let logURL = URL.documentsDirectory15.appendingPathComponent("idevice_log.txt")
 
     private static let maximumSize: UInt64 = 20 * 1024 * 1024
     private static let retainedSize: UInt64 = 10 * 1024 * 1024

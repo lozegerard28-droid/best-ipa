@@ -24,7 +24,7 @@ enum ScriptStore {
     ]
 
     static var directoryURL: URL {
-        URL.documentsDirectory.appendingPathComponent(directoryName)
+        URL.documentsDirectory15.appendingPathComponent(directoryName)
     }
 
     static func isBuiltInScript(_ url: URL) -> Bool {

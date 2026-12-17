@@ -39,7 +39,7 @@ struct ScriptListView: View {
 
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 if isPickerMode && allowsNoScript {
                     Section {
@@ -69,7 +69,8 @@ struct ScriptListView: View {
                     Section {
                         ForEach(filteredScripts, id: \.self) { script in
                             let canDelete = !isPickerMode && !ScriptStore.isBuiltInScript(script)
-                            scriptRow(script)
+                            let row = scriptRow(script)
+                            row
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     if canDelete {
                                         Button(role: .destructive) {
@@ -86,7 +87,7 @@ struct ScriptListView: View {
                                         Label("Copy Path", systemImage: "folder")
                                     }
                                     if !isPickerMode {
-                                        ShareLink(item: script) {
+                                        Button { stikPresentShareSheet(items: [script]) } label: {
                                             Label("Export", systemImage: "square.and.arrow.up")
                                         }
                                         Button { saveDefaultScript(script) } label: {

@@ -17,7 +17,7 @@ enum PairingFileStore {
     private static let legacyFileName = "rp_pairing_file.plist"
 
     static var url: URL {
-        URL.documentsDirectory.appendingPathComponent(fileName)
+        URL.documentsDirectory15.appendingPathComponent(fileName)
     }
 
     @discardableResult
@@ -79,7 +79,7 @@ enum PairingFileStore {
     }
 
     private static var legacyDocumentsURL: URL {
-        URL.documentsDirectory.appendingPathComponent(legacyFileName)
+        URL.documentsDirectory15.appendingPathComponent(legacyFileName)
     }
 
     private static func replaceItem(at destination: URL, with source: URL, fileManager: FileManager) throws {
