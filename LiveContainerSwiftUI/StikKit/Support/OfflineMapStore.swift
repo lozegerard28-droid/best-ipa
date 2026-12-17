@@ -203,7 +203,7 @@ final class OfflineMapStore: ObservableObject {
         downloadStatusText = "Téléchargement annulé"
     }
 
-    private static func fetchTile(z: Int, x: Int, y: Int) async -> Data? {
+    static func fetchTile(z: Int, x: Int, y: Int) async -> Data? {
         let urlString = "https://tile.openstreetmap.org/\(z)/\(x)/\(y).png"
         guard let url = URL(string: urlString) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 20)
@@ -254,8 +254,6 @@ final class OfflineMapStore: ObservableObject {
 final class HybridTileOverlay: MKTileOverlay {
     private let store = OfflineMapStore.shared
     private let memoryCache = NSCache<NSString, NSData>()
-
-    override var canReplaceMapContent: Bool { false }
 
     override func loadTile(
         at path: MKTileOverlayPath,
