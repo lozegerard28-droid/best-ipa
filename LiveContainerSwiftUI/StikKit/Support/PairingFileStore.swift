@@ -231,10 +231,16 @@ enum PairingFileStore {
     /// Known pairing files inside the built-in SideStore (its home is
     /// Documents/SideStore inside Note's container), ordered by active protocol.
     static func sideStorePairingURLs(fileManager: FileManager = .default) -> [URL] {
-        let roots = [
-            LCPath.docPath.appendingPathComponent("SideStore", isDirectory: true),
-            LCPath.lcGroupDocPath.appendingPathComponent("SideStore", isDirectory: true)
-        ]
+        var roots: [URL] = []
+        if let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).last {
+            roots.append(docs.appendingPathComponent("SideStore", isDirectory: true))
+            roots.append(docs.appendingPathComponent("LiveContainer/SideStore", isDirectory: true))
+        }
+        for groupID in ["group.com.SideStore.SideStore", "group.com.rileytestut.AltStore"] {
+            if let group = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+                roots.append(group.appendingPathComponent("LiveContainer/SideStore", isDirectory: true))
+            }
+        }
         var seen = Set<String>()
         var result: [URL] = []
 
