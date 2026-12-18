@@ -74,12 +74,15 @@ enum JITExecution {
     /// ou legacy.js selon le matériel — les deux vivent dans Resources/.
     private static func defaultBundledScript() -> (data: Data, name: String)? {
         let fileName = ProcessInfo.processInfo.hasTXM ? "universal" : "legacy"
-        guard let url = Bundle.main.url(forResource: fileName, withExtension: "js"),
-              let data = try? Data(contentsOf: url) else {
-            LogManager.shared.addErrorLog("Script JIT \(fileName).js introuvable dans le bundle.")
-            return nil
+        let bundles: [Bundle] = [Bundle.main, Bundle(for: JITEnableContext.self), Bundle(for: ScriptStore.self)]
+        for bundle in bundles {
+            if let url = bundle.url(forResource: fileName, withExtension: "js"),
+               let data = try? Data(contentsOf: url) {
+                return (data: data, name: "\(fileName).js")
+            }
         }
-        return (data: data, name: "\(fileName).js")
+        LogManager.shared.addErrorLog("Script JIT \(fileName).js introuvable dans le bundle.")
+        return nil
     }
 
     private static func scriptCallback(data: Data, name: String, resumeBundleID: String?,
