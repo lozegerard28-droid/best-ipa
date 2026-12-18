@@ -22,10 +22,10 @@ struct AndroidAppMetadata {
 }
 
 enum AndroidIconExtractor {
-    private static let maxManifestBytes = 8 << 20
-    private static let maxResourcesBytes = 64 << 20
-    private static let maxIconBytes = 16 << 20
-    private static let maxAdaptiveXMLBytes = 4 << 20
+    private static let maxManifestBytes: UInt = 8 << 20
+    private static let maxResourcesBytes: UInt = 64 << 20
+    private static let maxIconBytes: UInt = 16 << 20
+    private static let maxAdaptiveXMLBytes: UInt = 4 << 20
     private static let bundleExtensions: Set<String> = ["xapk", "apkm", "apks"]
 
     /// Reads metadata + icon from an imported Android package. Safe to call off the main thread.
