@@ -203,7 +203,7 @@ final class AndroidEngineManager: ObservableObject {
         string: "https://api.github.com/repos/Leviidev/Husk/releases/assets/711925305"
     )!
 
-    private var engineFileURL: URL {
+    private static var engineFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let dir = docs.appendingPathComponent("Android", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -211,7 +211,7 @@ final class AndroidEngineManager: ObservableObject {
     }
 
     private init() {
-        state = FileManager.default.fileExists(atPath: engineFileURL.path) ? .downloaded : .notDownloaded
+        state = FileManager.default.fileExists(atPath: Self.engineFileURL.path) ? .downloaded : .notDownloaded
     }
 
     func startDownload() {
@@ -237,10 +237,10 @@ final class AndroidEngineManager: ObservableObject {
                     return
                 }
                 do {
-                    if FileManager.default.fileExists(atPath: self.engineFileURL.path) {
-                        try FileManager.default.removeItem(at: self.engineFileURL)
+                    if FileManager.default.fileExists(atPath: Self.engineFileURL.path) {
+                        try FileManager.default.removeItem(at: Self.engineFileURL)
                     }
-                    try FileManager.default.moveItem(at: location, to: self.engineFileURL)
+                    try FileManager.default.moveItem(at: location, to: Self.engineFileURL)
                     self.state = .downloaded
                     self.statusText = "Moteur téléchargé ✓"
                 } catch {
@@ -265,17 +265,17 @@ final class AndroidEngineManager: ObservableObject {
 
     func cancelDownload() {
         downloadTask?.cancel()
-        state = FileManager.default.fileExists(atPath: engineFileURL.path) ? .downloaded : .notDownloaded
+        state = FileManager.default.fileExists(atPath: Self.engineFileURL.path) ? .downloaded : .notDownloaded
         statusText = ""
     }
 
     func deleteEngine() {
-        try? FileManager.default.removeItem(at: engineFileURL)
+        try? FileManager.default.removeItem(at: Self.engineFileURL)
         state = .notDownloaded
     }
 
     var engineSizeText: String {
-        let size = (try? FileManager.default.attributesOfItem(atPath: engineFileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
+        let size = (try? FileManager.default.attributesOfItem(atPath: Self.engineFileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
         return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
     }
 }
