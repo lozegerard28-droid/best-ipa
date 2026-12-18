@@ -1,0 +1,3 @@
+# launch, read the screen
+describe start
+shot start
