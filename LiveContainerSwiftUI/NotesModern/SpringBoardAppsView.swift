@@ -45,6 +45,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
 
     // IPA Import / URL / JIT / WebView State (100% LiveContainer Parity)
     @State private var choosingIPA = false
+    @State private var choosingAndroid = false
+    @StateObject private var androidLibrary = AndroidLibrary.shared
+    @State private var androidDetailEntry: AndroidLibraryEntry?
     @State private var errorShow = false
     @State private var errorInfo = ""
 
@@ -192,6 +195,15 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             },
             onDismiss: { choosingIPA = false }
         )
+        .betterFileImporter(
+            isPresented: $choosingAndroid,
+            types: [.apkUTType, .xapkUTType, .apkmUTType, .apksUTType, .archive, .data],
+            multiple: true,
+            callback: { fileUrls in
+                handleAndroidImport(fileUrls)
+            },
+            onDismiss: { choosingAndroid = false }
+        )
         .alert("Erreur", isPresented: $errorShow) {
             Button("OK", role: .cancel) {}
             Button("Copier") {
@@ -317,6 +329,50 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         .fullScreenCover(isPresented: $safariViewOpened) {
             SafariView(url: $safariViewURL)
         }
+        .sheet(item: $androidDetailEntry) { entry in
+            AndroidAppDetailSheet(entry: entry) {
+                androidLibrary.remove(id: entry.id)
+                androidDetailEntry = nil
+            }
+        }
+    }
+
+    /// Import d'un APK/XAPK/APKM/APKS : copie dans Documents/Android + inscription bibliothèque.
+    private func handleAndroidImport(_ urls: [URL]) {
+        var imported = 0
+        var lastError: String?
+        for url in urls {
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            let ext = url.pathExtension.lowercased()
+            guard ["apk", "xapk", "apkm", "apks", "obb"].contains(ext) else { continue }
+            let dest = androidLibrary.importDirectory.appendingPathComponent(url.lastPathComponent)
+            do {
+                if FileManager.default.fileExists(atPath: dest.path) {
+                    try FileManager.default.removeItem(at: dest)
+                }
+                try FileManager.default.copyItem(at: url, to: dest)
+                androidLibrary.add(entry: AndroidLibraryEntry(
+                    id: UUID(),
+                    name: url.deletingPathExtension().lastPathComponent,
+                    package: "—",
+                    fileName: url.lastPathComponent,
+                    format: ext,
+                    addedAt: Date(),
+                    hasOBB: ext == "obb"
+                ))
+                imported += 1
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+        if imported > 0 {
+            LogManager.shared.addInfoLog("Android : \(imported) titre(s) importé(s) — badge APK dans la bibliothèque.")
+        }
+        if let lastError {
+            errorInfo = "Import APK impossible : \(lastError)"
+            errorShow = true
+        }
     }
 
     // MARK: - Adaptive Home Content (paged grid sized from the REAL available space, optional Dock)
@@ -379,6 +435,24 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                             }
                         }
                     }
+                    if !androidLibrary.entries.isEmpty {
+                        // Page des titres Android — mêmes icônes, badge APK en haut à gauche
+                        VStack(spacing: 0) {
+                            LazyVGrid(columns: metrics.gridItems, spacing: metrics.rowSpacing) {
+                                ForEach(androidLibrary.entries) { entry in
+                                    AndroidAppIconCell(entry: entry, metrics: metrics) {
+                                        androidDetailEntry = entry
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, metrics.horizontalPadding)
+                            .padding(.top, 10)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: isWide ? 1200 : .infinity)
+                        .frame(maxWidth: .infinity)
+                        .tag(pages.count)
+                    }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(height: gridHeight + 10)
@@ -393,7 +467,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
 
                 Spacer(minLength: 0)
 
-                bottomPageAndSpotlightCapsule(pageCount: pages.count)
+                bottomPageAndSpotlightCapsule(pageCount: pages.count + (androidLibrary.entries.isEmpty ? 0 : 1))
                     .frame(height: bottomBarHeight - 8)
                     .padding(.bottom, docked.isEmpty ? 10 : 8)
 
@@ -468,6 +542,11 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                                 choosingIPA = true
                             } label: {
                                 Label("Importer un fichier .ipa / .tipa", systemImage: "doc.badge.plus")
+                            }
+                            Button {
+                                choosingAndroid = true
+                            } label: {
+                                Label("Importer un APK (.apk / .xapk / .apkm / .apks)", systemImage: "a.square.fill")
                             }
                             Button {
                                 Task { await startInstallFromUrl() }
@@ -755,7 +834,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                     .font(.system(size: 21, weight: .bold, design: .rounded))
                     .foregroundColor(.primary)
 
-                Text("Importez un fichier .ipa / .tipa ou explorez vos dépôts AltStore dans Sources pour installer vos applications sans limite.")
+                Text("Importez un fichier .ipa / .tipa, un APK (.apk / .xapk / .apkm / .apks), ou explorez vos dépôts AltStore dans Sources pour installer vos applications sans limite.")
                     .font(.system(size: 14))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -941,7 +1020,8 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     }
 
     private func clampCurrentPage() {
-        let maxPage = max(0, pagedApps(perPage: lastPerPage).count - 1)
+        let androidExtra = androidLibrary.entries.isEmpty ? 0 : 1
+        let maxPage = max(0, pagedApps(perPage: lastPerPage).count + androidExtra - 1)
         if currentPage > maxPage {
             currentPage = maxPage
         }

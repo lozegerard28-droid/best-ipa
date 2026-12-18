@@ -7,6 +7,9 @@ struct OnDevicePairingView: View {
     @State private var appleTVPIN = ""
     @State private var pairingAppleTV = false
     @State private var showingAppPlacement = false
+    @State private var showManualImporter = false
+    @State private var manualImportMessage: String?
+    @State private var manualImportSuccess = false
 
     var body: some View {
         Form {
@@ -19,6 +22,30 @@ struct OnDevicePairingView: View {
         .sheet(isPresented: $showingAppPlacement) {
             if let url = service.exportURL {
                 PairingFilePlacementView(pairingFileURL: url, target: service.placementTarget)
+            }
+        }
+        .fileImporter(
+            isPresented: $showManualImporter,
+            allowedContentTypes: PairingFileStore.supportedContentTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    try PairingFileStore.importFromPicker(url)
+                    manualImportSuccess = true
+                    manualImportMessage = "Fichier d'appairage installé ✓ — le JIT, le GPS et les outils sont prêts (boucle locale active requise)."
+                    LogManager.shared.addInfoLog("Fichier d'appairage importé manuellement.")
+                } catch {
+                    manualImportSuccess = false
+                    manualImportMessage = "Import impossible : \(error.localizedDescription)"
+                }
+            case .failure(let error):
+                manualImportSuccess = false
+                manualImportMessage = "Import impossible : \(error.localizedDescription)"
             }
         }
         .onDisappear {
@@ -70,7 +97,20 @@ struct OnDevicePairingView: View {
                     Label("Appairer une Apple TV", systemImage: "appletv")
                 }
             } footer: {
-                Text("Génère un fichier d'appairage sans ordinateur. L'iPhone ou iPad à appairer doit être sous iOS/iPadOS 27 ou plus. Apple TV est aussi prise en charge.")
+                Text("Appairage sur l'appareil : l'AUTRE iPhone/iPad doit être sous iOS/iPadOS 26 ou 27, sur le même Wi-Fi, avec le Mode développeur activé — il affiche alors « Pair with Note's » dans Réglages › Confidentialité et sécurité › Mode développeur. Sous iOS 17.4 à 25, Apple n'affiche pas ce réglage : utilise l'import ci-dessous avec un fichier créé sur ordinateur (iloader, Sideloadly, idevicepair).")
+            }
+
+            Section(header: Text("Fichier d'appairage existant"), footer: Text("Importe un fichier créé sur ordinateur ou par une autre app (.plist / .mobiledevicepairing). Il sera utilisé par le JIT, le GPS et les outils dès la boucle locale active.")) {
+                Button {
+                    showManualImporter = true
+                } label: {
+                    Label("Importer un fichier d'appairage", systemImage: "square.and.arrow.down")
+                }
+                if let manualImportMessage {
+                    Text(manualImportMessage)
+                        .font(.caption)
+                        .foregroundColor(manualImportSuccess ? .green : .red)
+                }
             }
 
         case .discovering:
@@ -98,10 +138,10 @@ struct OnDevicePairingView: View {
                     Text("Sur l'Apple TV : Réglages › Télécommandes et appareils › App et appareils distants.")
                 }
             } else {
-                Section {
+                Section(header: Text("En attente"), footer: Text("Garde cette page ouverte : Note's annonce sa présence tant que cet écran est actif. La boucle locale (LocalDevVPN) doit être active — c'est elle qui porte la connexion d'appairage.")) {
                     HStack(spacing: 12) {
                         ProgressView()
-                        Text("En attente de connexion d'un appareil…")
+                        Text("Note's est détectable…")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -111,9 +151,9 @@ struct OnDevicePairingView: View {
                             Label("Ouvrir Réglages", systemImage: "gear")
                         }
                     }
-                    guideStep(1, "Open Settings on the device being paired.")
-                    guideStep(2, "Navigate to Privacy & Security → Developer Mode.")
-                    guideStep(3, "Tap Pair with \(service.hostname).")
+                    guideStep(1, "Ouvre Réglages sur l'appareil à appairer (iOS 26/27 requis).")
+                    guideStep(2, "Va dans Confidentialité et sécurité → Mode développeur.")
+                    guideStep(3, "Touche « Pair with \(service.hostname) ».")
                 } header: {
                     Text("Sur l'iPhone ou l'iPad à appairer")
                 }

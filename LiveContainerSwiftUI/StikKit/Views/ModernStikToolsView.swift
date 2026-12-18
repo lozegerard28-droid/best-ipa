@@ -18,6 +18,9 @@ struct ModernStikToolsView: View {
     @State private var jitPID: String = ""
     @State private var jitRunning = false
     @State private var jitMessage: String = ""
+    @State private var showPairingImporter = false
+    @State private var pairingImportMessage: String?
+    @State private var pairingImportSuccess = false
 
     var body: some View {
         NavigationView {
@@ -32,6 +35,30 @@ struct ModernStikToolsView: View {
         }
         .navigationViewStyle(.stack)
         .onAppear(perform: refreshStatus)
+        .fileImporter(
+            isPresented: $showPairingImporter,
+            allowedContentTypes: PairingFileStore.supportedContentTypes,
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    try PairingFileStore.importFromPicker(url)
+                    pairingImportSuccess = true
+                    pairingImportMessage = "Fichier d'appairage installé ✓"
+                    LogManager.shared.addInfoLog("Fichier d'appairage importé manuellement (Outils).")
+                } catch {
+                    pairingImportSuccess = false
+                    pairingImportMessage = "Import impossible : \(error.localizedDescription)"
+                }
+            case .failure(let error):
+                pairingImportSuccess = false
+                pairingImportMessage = "Import impossible : \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: - Sections
@@ -55,6 +82,16 @@ struct ModernStikToolsView: View {
         Section(header: Text("Appareil"), footer: Text("L'appairage sur l'appareil génère le fichier d'appairage sans ordinateur — le VPN Note's doit être actif.")) {
             NavigationLink(destination: OnDevicePairingView(service: OnDevicePairingService.shared)) {
                 Label("Appairage sur l'appareil", systemImage: "personalhotspot")
+            }
+            Button {
+                showPairingImporter = true
+            } label: {
+                Label("Importer un fichier d'appairage (PC)", systemImage: "square.and.arrow.down")
+            }
+            if let pairingImportMessage {
+                Text(pairingImportMessage)
+                    .font(.caption)
+                    .foregroundColor(pairingImportSuccess ? .green : .red)
             }
             NavigationLink(destination: DeviceInfoView()) {
                 Label("Infos appareil", systemImage: "iphone.gen3")
@@ -121,7 +158,7 @@ struct ModernStikToolsView: View {
     }
 
     private var gpsSection: some View {
-        Section(header: Text("Position"), footer: Text("Carte : touche un point puis « Simuler la position ». Modes conduite / marche / course / vélo pour les itinéraires. Télécharge des zones pour l'utiliser en mode avion.")) {
+        Section(header: Text("Position"), footer: Text("Carte : touche un point puis « Simuler la position ». Itinéraires conduite / marche / course / vélo. Zones téléchargeables pour le mode avion. Nécessite un fichier d'appairage + la boucle locale (LocalDevVPN) actives.")) {
             NavigationLink(destination: LocationSimulationView()) {
                 Label("Simulation GPS (carte)", systemImage: "location.circle.fill")
             }

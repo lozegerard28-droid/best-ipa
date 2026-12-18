@@ -159,19 +159,8 @@ final class NativeNotesTabBarController: UITabBarController, UITabBarControllerD
             controllers.append(toolsVC)
             ids.append(.tools)
 
-            // 3c. Android (bibliothèque APK/XAPK/APKM/APKS + OBB, intégrée Note's)
-            let huskRoot = ModernAndroidView()
-                .environmentObject(sharedModel)
-                .environmentObject(sceneDelegate)
-            let huskVC = UIHostingController(rootView: huskRoot)
-            huskVC.view.backgroundColor = .clear
-            huskVC.tabBarItem = UITabBarItem(
-                title: NSLocalizedString("Android", comment: ""),
-                image: UIImage(systemName: "gamecontroller"),
-                selectedImage: UIImage(systemName: "gamecontroller.fill")
-            )
-            controllers.append(huskVC)
-            ids.append(.husk)
+            // Onglet Android retiré : les titres Android vivent dans la bibliothèque
+            // (onglet Apps, badge APK) et la gestion est dans Réglages › Android.
         }
 
         // 4. Réglages
