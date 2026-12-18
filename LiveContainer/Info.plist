@@ -14,6 +14,18 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Pairing File</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.anonymousdev-1.note-s.mobiledevicepairing</string>
+				<string>com.apple.property-list</string>
+				<string>public.xml</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>All Files</string>
 			<key>LSHandlerRank</key>
 			<string>Owner</string>
@@ -319,6 +331,7 @@
 		<string>_sleep-proxy._udp</string>
 		<string>_dns-sd._udp</string>
 		<string>_remotepairing-pairable-host._tcp</string>
+		<string>_remotepairing-manual-pairing._tcp</string>
 		<string>_stikpairprobe._tcp</string>
 		<string>_flux._udp</string>
 		<string>_dicom._tcp</string>
@@ -499,5 +512,30 @@
 	</array>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.anonymousdev-1.note-s.mobiledevicepairing</string>
+			<key>UTTypeDescription</key>
+			<string>Pairing File</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>mobiledevicepairing</string>
+					<string>mobiledevicepair</string>
+				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/x-apple-mobiledevice-pairing</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

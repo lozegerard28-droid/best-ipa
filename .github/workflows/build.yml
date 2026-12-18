@@ -116,6 +116,14 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist
           ls -lh Payload/LiveContainer.app/
 
+          # JIT scripts must be inside the built app (root cause of "could not confirm detach").
+          for f in universal.js legacy.js maciOS.js Geode.js; do
+            if [ ! -f "Payload/LiveContainer.app/$f" ]; then
+              echo "error: $f missing from built app bundle"
+              exit 1
+            fi
+          done
+
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
 

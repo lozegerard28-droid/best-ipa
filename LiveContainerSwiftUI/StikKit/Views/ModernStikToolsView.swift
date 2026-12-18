@@ -7,6 +7,7 @@
 //  simulation GPS (carte + hors ligne), scripts, profils & expirations.
 //
 
+import Combine
 import SwiftUI
 import UIKit
 
@@ -43,21 +44,21 @@ struct ModernStikToolsView: View {
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    try PairingFileStore.importFromPicker(url)
-                    pairingImportSuccess = true
-                    pairingImportMessage = "Fichier d'appairage installé ✓"
-                    LogManager.shared.addInfoLog("Fichier d'appairage importé manuellement (Outils).")
-                } catch {
-                    pairingImportSuccess = false
-                    pairingImportMessage = "Import impossible : \(error.localizedDescription)"
-                }
+                applyPickerResult(PairingImportAction.importFromPicker(url))
             case .failure(let error):
                 pairingImportSuccess = false
                 pairingImportMessage = "Import impossible : \(error.localizedDescription)"
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pairingFileImported)) { note in
+            let summary = note.object as? PairingFileSummary
+            pairingImportSuccess = true
+            pairingImportMessage = summary.map { "Fichier d'appairage installé ✓ — \($0.kindLabel)" }
+                ?? "Fichier d'appairage installé ✓"
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pairingFileImportFailed)) { note in
+            pairingImportSuccess = false
+            pairingImportMessage = (note.object as? String) ?? "Import du pairing impossible."
         }
     }
 
@@ -87,6 +88,11 @@ struct ModernStikToolsView: View {
                 showPairingImporter = true
             } label: {
                 Label("Importer un fichier d'appairage (PC)", systemImage: "square.and.arrow.down")
+            }
+            Button {
+                importFromSideStore()
+            } label: {
+                Label("Importer depuis SideStore", systemImage: "arrow.down.doc.fill")
             }
             if let pairingImportMessage {
                 Text(pairingImportMessage)
@@ -183,6 +189,33 @@ struct ModernStikToolsView: View {
     }
 
     // MARK: - Actions
+
+    private func applyPickerResult(_ result: Result<PairingFileSummary, Error>) {
+        switch result {
+        case .success(let summary):
+            pairingImportSuccess = true
+            pairingImportMessage = "Fichier d'appairage installé ✓ — \(summary.kindLabel)"
+        case .failure(let error):
+            pairingImportSuccess = false
+            pairingImportMessage = "Import impossible : \(error.localizedDescription)"
+        }
+    }
+
+    private func importFromSideStore() {
+        PairingImportAction.importFromSideStore { result in
+            switch result {
+            case .success(.imported(let summary)):
+                pairingImportSuccess = true
+                pairingImportMessage = "Fichier d'appairage installé ✓ (SideStore) — \(summary.kindLabel)"
+            case .success(.waitingForSideStore):
+                pairingImportSuccess = true
+                pairingImportMessage = "SideStore va renvoyer son fichier d'appairage à Note's…"
+            case .failure(let error):
+                pairingImportSuccess = false
+                pairingImportMessage = "Import SideStore impossible : \(error.localizedDescription)"
+            }
+        }
+    }
 
     private func refreshStatus() {
         txmStatus = ProcessInfo.processInfo.hasTXM ? "Présent" : "Absent"

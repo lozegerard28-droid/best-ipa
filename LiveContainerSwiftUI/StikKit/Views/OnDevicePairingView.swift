@@ -1,3 +1,4 @@
+import Combine
 import Network
 import SwiftUI
 import UIKit
@@ -35,21 +36,20 @@ struct OnDevicePairingView: View {
             switch result {
             case .success(let urls):
                 guard let url = urls.first else { return }
-                let accessing = url.startAccessingSecurityScopedResource()
-                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    try PairingFileStore.importFromPicker(url)
-                    manualImportSuccess = true
-                    manualImportMessage = "Fichier d'appairage installé ✓ — le JIT, le GPS et les outils sont prêts (boucle locale active requise)."
-                    LogManager.shared.addInfoLog("Fichier d'appairage importé manuellement.")
-                } catch {
-                    manualImportSuccess = false
-                    manualImportMessage = "Import impossible : \(error.localizedDescription)"
-                }
+                applyPickerResult(PairingImportAction.importFromPicker(url))
             case .failure(let error):
                 manualImportSuccess = false
                 manualImportMessage = "Import impossible : \(error.localizedDescription)"
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pairingFileImported)) { note in
+            let summary = note.object as? PairingFileSummary
+            manualImportSuccess = true
+            manualImportMessage = importSuccessMessage(source: "", summary: summary)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pairingFileImportFailed)) { note in
+            manualImportSuccess = false
+            manualImportMessage = (note.object as? String) ?? "Import du pairing impossible."
         }
         .onDisappear {
             service.cancel()
@@ -167,11 +167,16 @@ struct OnDevicePairingView: View {
                 Text("Appairage sur l'appareil : l'AUTRE iPhone/iPad doit être sous iOS/iPadOS 26 ou 27, sur le même Wi-Fi, avec le Mode développeur activé — il affiche alors « Pair with Note's » dans Réglages › Confidentialité et sécurité › Mode développeur. Sous iOS 17.4 à 25, Apple n'affiche pas ce réglage : utilise l'import ci-dessous avec un fichier créé sur ordinateur (iloader, Sideloadly, idevicepair).")
             }
 
-            Section(header: Text("Fichier d'appairage existant"), footer: Text("Importe un fichier créé sur ordinateur ou par une autre app (.plist / .mobiledevicepairing). Il sera utilisé par le JIT, le GPS et les outils dès la boucle locale active.")) {
+            Section(header: Text("Fichier d'appairage existant"), footer: Text("Importe un fichier créé sur ordinateur, par SideStore (intégré ou installé) ou par une autre app (.plist / .mobiledevicepairing). Il sera utilisé par le JIT, le GPS et les outils dès la boucle locale active.")) {
                 Button {
                     showManualImporter = true
                 } label: {
                     Label("Importer un fichier d'appairage", systemImage: "square.and.arrow.down")
+                }
+                Button {
+                    importFromSideStore()
+                } label: {
+                    Label("Importer depuis SideStore", systemImage: "arrow.down.doc.fill")
                 }
                 if let manualImportMessage {
                     Text(manualImportMessage)
@@ -229,11 +234,27 @@ struct OnDevicePairingView: View {
 
         case .waiting:
             Section {
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text(service.mode == .appleTV
-                         ? "Pairing with \(service.selectedAppleTVName ?? "Apple TV")…"
-                         : "Confirming the iPhone or iPad pairing…")
+                if let code = service.pairingCode {
+                    VStack(spacing: 8) {
+                        Text("Code d'appairage")
+                            .font(.headline)
+                        Text(code)
+                            .font(.system(size: 34, weight: .bold, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity)
+                        Text("Saisis ce code sur l'iPhone ou l'iPad à appairer.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text(service.mode == .appleTV
+                             ? "Pairing with \(service.selectedAppleTVName ?? "Apple TV")…"
+                             : "Confirming the iPhone or iPad pairing…")
+                    }
                 }
             }
             cancelSection
@@ -322,6 +343,39 @@ struct OnDevicePairingView: View {
                 }
             }
         }
+    }
+
+    private func applyPickerResult(_ result: Result<PairingFileSummary, Error>) {
+        switch result {
+        case .success(let summary):
+            manualImportSuccess = true
+            manualImportMessage = importSuccessMessage(source: "", summary: summary)
+        case .failure(let error):
+            manualImportSuccess = false
+            manualImportMessage = "Import impossible : \(error.localizedDescription)"
+        }
+    }
+
+    private func importFromSideStore() {
+        PairingImportAction.importFromSideStore { result in
+            switch result {
+            case .success(.imported(let summary)):
+                manualImportSuccess = true
+                manualImportMessage = importSuccessMessage(source: "SideStore", summary: summary)
+            case .success(.waitingForSideStore):
+                manualImportSuccess = true
+                manualImportMessage = "SideStore va renvoyer son fichier d'appairage à Note's…"
+            case .failure(let error):
+                manualImportSuccess = false
+                manualImportMessage = "Import SideStore impossible : \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func importSuccessMessage(source: String, summary: PairingFileSummary?) -> String {
+        let origin = source.isEmpty ? "" : " (\(source))"
+        let kind = summary.map { " — \($0.kindLabel)" } ?? ""
+        return "Fichier d'appairage installé\(origin) ✓\(kind) — le JIT, le GPS et les outils sont prêts (boucle locale active requise)."
     }
 
     private var cancelSection: some View {

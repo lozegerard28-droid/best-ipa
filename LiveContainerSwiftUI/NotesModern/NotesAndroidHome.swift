@@ -2,13 +2,83 @@
 //  NotesAndroidHome.swift
 //  Note's
 //
-//  Titres Android dans la bibliothèque unifiée : cellule identique aux apps
-//  (badge « APK » en haut à gauche), fiche de détail, moteur (téléchargé à la
-//  première exécution d'un titre).
+//  Titres Android dans la bibliothèque unifiée : icône réelle extraite de
+//  l'APK (ou repli générique), badge « APK » en haut à gauche, fiche de détail,
+//  moteur (téléchargé à la première exécution d'un titre).
 //
 
 import SwiftUI
 import UIKit
+
+// MARK: - Icône Android réutilisable (grille, liste Réglages, fiche)
+
+struct AndroidAppIconArtwork: View {
+    let entry: AndroidLibraryEntry
+    let size: CGFloat
+
+    @State private var image: UIImage?
+
+    private var iconTaskID: String {
+        "\(entry.id.uuidString)|\(entry.iconFileName ?? "")"
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: size, height: size)
+            } else {
+                LinearGradient(
+                    colors: [Color(red: 0.16, green: 0.55, blue: 0.28), Color(red: 0.10, green: 0.38, blue: 0.20)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .frame(width: size, height: size)
+                .overlay {
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: size * 0.38))
+                        .foregroundColor(.white.opacity(0.92))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.234, style: .continuous))
+        // Badge APK — coin haut-gauche, DANS l'icône : toujours visible
+        .overlay(alignment: .topLeading) {
+            apkBadge
+        }
+        .task(id: iconTaskID) {
+            loadIcon()
+        }
+    }
+
+    private var apkBadge: some View {
+        let fontSize: CGFloat = max(6.5, min(8.5, size * 0.115))
+        return Text("APK")
+            .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+            .foregroundColor(.white)
+            .padding(.horizontal, max(3.5, size * 0.06))
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
+            .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 0.7))
+            .padding(max(2, size * 0.035))
+            .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
+    }
+
+    private func loadIcon() {
+        if let url = AndroidLibrary.shared.iconURL(for: entry),
+           FileManager.default.fileExists(atPath: url.path),
+           let loaded = UIImage(contentsOfFile: url.path) {
+            image = loaded
+        } else {
+            image = nil
+            AndroidLibrary.shared.ensureIcon(for: entry.id)
+        }
+    }
+}
 
 // MARK: - Cellule de la grille (look SpringBoard + badge APK)
 
@@ -19,46 +89,22 @@ struct AndroidAppIconCell: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var iconSize: CGFloat { min(metrics.iconSize, 64) }
-
     var body: some View {
         VStack(spacing: 6) {
             Button(action: onTap) {
-                let squircle = RoundedRectangle(cornerRadius: iconSize * 0.234, style: .continuous)
-                LinearGradient(
-                    colors: [Color(red: 0.16, green: 0.55, blue: 0.28), Color(red: 0.10, green: 0.38, blue: 0.20)],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .frame(width: iconSize, height: iconSize)
-                .clipShape(squircle)
-                .overlay {
-                    Image(systemName: "gamecontroller.fill")
-                        .font(.system(size: iconSize * 0.38))
-                        .foregroundColor(.white.opacity(0.92))
-                }
-                // Bandeau APK — coin haut-gauche, DANS l'icône : toujours visible
-                .overlay(alignment: .topLeading) {
-                    Text("APK")
-                        .font(.system(size: 8, weight: .heavy, design: .rounded))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 4.5)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
-                        .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 0.7))
-                        .padding(2)
-                        .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
-                }
-                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.15), radius: 7, x: 0, y: 4)
+                AndroidAppIconArtwork(entry: entry, size: metrics.iconSize)
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.15), radius: 7, x: 0, y: 4)
             }
             .buttonStyle(.plain)
 
-            Text(entry.name)
-                .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                .foregroundColor(colorScheme == .dark ? .white : .primary)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(width: 74)
+            if metrics.showLabels {
+                Text(entry.name)
+                    .font(.system(size: metrics.labelFontSize, weight: .medium, design: .rounded))
+                    .foregroundColor(colorScheme == .dark ? .white : .primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(width: metrics.labelWidth)
+            }
         }
     }
 }
@@ -68,11 +114,17 @@ struct AndroidAppIconCell: View {
 struct AndroidAppDetailSheet: View {
     let entry: AndroidLibraryEntry
     let onDelete: () -> Void
+    @StateObject private var library = AndroidLibrary.shared
     @Environment(\.presentationMode) private var presentationMode
     @State private var showDeleteConfirm = false
 
+    /// Live copy so the extracted icon/name appear without reopening the sheet.
+    private var current: AndroidLibraryEntry {
+        library.entries.first(where: { $0.id == entry.id }) ?? entry
+    }
+
     private var fileURL: URL {
-        AndroidLibrary.shared.importDirectory.appendingPathComponent(entry.fileName)
+        library.importDirectory.appendingPathComponent(current.fileName)
     }
 
     private var fileSizeText: String {
@@ -85,30 +137,11 @@ struct AndroidAppDetailSheet: View {
             Form {
                 Section {
                     HStack(spacing: 14) {
-                        LinearGradient(
-                            colors: [Color(red: 0.16, green: 0.55, blue: 0.28), Color(red: 0.10, green: 0.38, blue: 0.20)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                        .frame(width: 60, height: 60)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay {
-                            Image(systemName: "gamecontroller.fill")
-                                .font(.system(size: 24))
-                                .foregroundColor(.white.opacity(0.92))
-                        }
-                        .overlay(alignment: .topLeading) {
-                            Text("APK")
-                                .font(.system(size: 8, weight: .heavy, design: .rounded))
-                                .foregroundColor(.white)
-                                .padding(.horizontal, 4.5)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
-                                .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 0.7))
-                                .padding(2.5)
-                        }
+                        AndroidAppIconArtwork(entry: current, size: 64)
+                            .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 3)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.name).font(.headline)
-                            Text(entry.format.uppercased() + (entry.hasOBB ? " · OBB" : ""))
+                            Text(current.name).font(.headline)
+                            Text(current.format.uppercased() + (current.hasOBB ? " · OBB" : ""))
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -116,9 +149,12 @@ struct AndroidAppDetailSheet: View {
                 }
 
                 Section(header: Text("Informations"), footer: Text("Le moteur Android est téléchargé à la première exécution d'un titre (la couche d'exécution complète est en cours d'intégration).")) {
-                    LabeledContentCompat("Fichier", value: entry.fileName)
+                    LabeledContentCompat("Fichier", value: current.fileName)
+                    if current.package != "—" && !current.package.isEmpty {
+                        LabeledContentCompat("Package", value: current.package)
+                    }
                     LabeledContentCompat("Taille", value: fileSizeText)
-                    LabeledContentCompat("Ajouté le", value: entry.addedAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContentCompat("Ajouté le", value: current.addedAt.formatted(date: .abbreviated, time: .shortened))
                 }
 
                 Section {
@@ -151,7 +187,7 @@ struct AndroidAppDetailSheet: View {
                 }
                 Button("Annuler", role: .cancel) {}
             } message: {
-                Text("Le fichier \(entry.fileName) sera retiré de Note's.")
+                Text("Le fichier \(current.fileName) sera retiré de Note's.")
             }
         }
         .navigationViewStyle(.stack)

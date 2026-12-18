@@ -47,3 +47,19 @@ extern int extractResumableCancellable(NSString* _Nonnull fileToExtract,
                                        NSString* _Nonnull statePath,
                                        BOOL* _Nullable resumed,
                                        BOOL (^_Nullable checkCancelled)(void));
+
+/// Reads one member of a ZIP/APK archive into memory. Returns nil if the entry is missing,
+/// unreadable, or larger than maxBytes.
+extern NSData* _Nullable LCZipReadEntry(NSString* _Nonnull archivePath,
+                                        NSString* _Nonnull entryName,
+                                        NSUInteger maxBytes);
+
+/// Lists file members of a ZIP/APK archive: each item has "name" (NSString) and
+/// "size" (NSNumber, uncompressed bytes). Directories are skipped.
+extern NSArray<NSDictionary<NSString*, id>*>* _Nullable LCZipListEntries(NSString* _Nonnull archivePath);
+
+/// Extracts one member of a ZIP/APK archive to destinationPath, replacing any existing file.
+/// Returns 0 on success, non-zero otherwise.
+extern int LCZipExtractEntryToFile(NSString* _Nonnull archivePath,
+                                   NSString* _Nonnull entryName,
+                                   NSString* _Nonnull destinationPath);

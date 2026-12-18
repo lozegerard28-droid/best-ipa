@@ -20,19 +20,30 @@ final class LocalDevVPNManager: ObservableObject {
     /// LocalDevVPN est-elle installée ? (rafraîchi à l'affichage)
     @Published private(set) var appInstalled: Bool = true
 
-    /// Notre premier schéma d'URL (livecontainer / notes2 / notes3…) pour le retour.
-    private(set) var ourScheme: String = "livecontainer"
+    /// Schéma d'URL utilisé pour le retour dans Note's : « notes » (ou notes2/notes3)
+    /// en priorité, jamais « livecontainer » quand un schéma Note's est déclaré.
+    private(set) var ourScheme: String = "notes"
 
     let appStoreURL = URL(string: "https://apps.apple.com/app/id6755608044")!
     private let baseSchemeURL = URL(string: "localdevvpn://")!
 
     private init() {
-        if let types = Bundle.main.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]],
-           let first = types.first,
-           let schemes = first["CFBundleURLSchemes"] as? [String],
-           let scheme = schemes.first, !scheme.isEmpty {
-            ourScheme = scheme
+        ourScheme = Self.preferredCallbackScheme()
+    }
+
+    private static func preferredCallbackScheme() -> String {
+        guard let types = Bundle.main.infoDictionary?["CFBundleURLTypes"] as? [[String: Any]] else {
+            return "notes"
         }
+        let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
+            .filter { !$0.isEmpty }
+        if let notes = schemes.first(where: { $0.lowercased().hasPrefix("notes") }) {
+            return notes
+        }
+        if let other = schemes.first(where: { !$0.lowercased().hasPrefix("livecontainer") }) {
+            return other
+        }
+        return schemes.first ?? "notes"
     }
 
     func refresh() {

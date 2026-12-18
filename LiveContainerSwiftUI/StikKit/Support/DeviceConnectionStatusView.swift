@@ -90,7 +90,7 @@ struct DeviceConnectionStatusView: View {
                 Button {
                     let diagnostics = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
                     let detected = diagnosis?.detectedSummary.map { "Detected: \($0)\n" } ?? ""
-                    UIPasteboard.general.string = "StikDebug error:\n\(detail)\n\(detected)v\(diagnostics)"
+                    UIPasteboard.general.string = "Note's error:\n\(detail)\n\(detected)v\(diagnostics)"
                     didCopy = true
                 } label: {
                     Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
@@ -120,21 +120,6 @@ struct DeviceConnectionStatusView: View {
             isShowingLoopbackVPNSetup = true
             return
         }
-        let callbackScheme = KeepAliveLiveActivity.isStandalone ? "stikdebug" : "livecontainer"
-        KeepAliveLiveActivity.openVPN(URL(string: "clashmi://connect")!, work: .vpnConnect) {
-            KeepAliveLiveActivity.openVPN(
-                URL(string: "localdevvpn://enable?scheme=\(callbackScheme)")!,
-                work: .vpnConnect,
-                detail: String(localized: "Allow the VPN connection if prompted, then return to StikDebug.")
-            ) {
-                KeepAliveLiveActivity.openVPN(
-                    URL(string: "sing-box://")!,
-                    work: .vpnConnect,
-                    detail: String(localized: "Select Loopback and tap the play icon in sing-box MT, then return.")
-                ) {
-                    isShowingLoopbackVPNSetup = true
-                }
-            }
-        }
+        LocalDevVPNManager.shared.openAndEnable()
     }
 }
