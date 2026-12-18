@@ -15,3 +15,6 @@ Status: Todo / Doing / Done / Blocked. Claim by editing Owner + Status.
 | T9 | JIT + pairing verification: confirm 2.5.3 detach fix, fix LocalDevVPN return scheme, accept/PIN/keepalive issues, add tests/diagnostics | Agent B (Freebuff) | Doing | same branch |
 | T10 | Android library integrity: dedupe, one delete path, OBB association, background copy, search when no IPA | unassigned | Todo | audit P0 |
 | T11 | Husk real execution: integrate QEMU/UEFI/kernel/ART to launch APK; compare with Husk upstream | unassigned | Todo | largest remaining gap; phase C |
+
+
+Message from the owner : When both of you finished all your tasks, you swap and reverify the other's work, then you swipe again and start over. You keep going that way until you both agree everithing and have a final version without anything else to modify.
