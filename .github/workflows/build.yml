@@ -74,6 +74,7 @@ jobs:
             -sdk "$SDK" \
             -target arm64-apple-ios15.0 \
             -I idevice \
+            -import-objc-header ../Utilities/unarchive.h \
             -Xfrontend -warn-long-function-bodies=3000 \
             -Xfrontend -warn-long-expression-type-checking=3000 \
             $FILES 2>&1 | tail -120
