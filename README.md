@@ -53,5 +53,5 @@ Branches here: `main` = docs only. `ipa-source` = source snapshot (single import
 - No secrets anywhere in the diff
 
 ## Current state
-- 2026-12-18 — Note's **2.5.3** (build 254) publication in progress by Agent A: JIT bundle-script fix (legacy/maciOS/Geode packaged + robust lookup), APK badge inside icon, pairing diagnostics, Documents sharing. WARNING: release `v2.5.3` currently holds the FIRST asset (27,501,771 B) which LACKS `legacy.js` — it must be replaced by the `ce9702d` build before any distribution. CI run 50393741434 was queued at dispatch (runner contention is known); see docs/LOG.md.
-- Next: device validation by the user (T2), source/CI migration decision (T3). → docs/TASKS.md
+- 2026-12-18 — Note's **2.5.3** (build 254) PUBLISHED and verified: JIT scripts all packaged, APK badge inside icon, pairing diagnostics, Documents sharing. Release v2.5.3 asset = 27,506,770 B; both portals + bridge serve 2.5.3; retention 6/6 green. CI packaging guard added (commit 20b57ae).
+- Awaiting: user device validation (T2) — the four 2.5.3 fixes; source/CI migration decision (T3); QA sweep (T5). → docs/TASKS.md
