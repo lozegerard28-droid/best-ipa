@@ -117,7 +117,7 @@ struct ModernStikToolsView: View {
     }
 
     private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Active le JIT pour un processus en cours (les apps lancées par Note's apparaissent dans Processus). Script JS universel appliqué automatiquement si le matériel le nécessite.")) {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour un processus en cours (les apps lancées par Note's apparaissent dans Processus). Le script JIT (universel ou legacy) est appliqué automatiquement selon le matériel — c'est lui qui confirme le détachement du débogueur.")) {
             Button {
                 enableJIT(pid: getpid())
             } label: {
@@ -196,10 +196,10 @@ struct ModernStikToolsView: View {
         let targetPID = pid
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome = JITExecution.run(
-                bundleID: nil,
+                bundleID: Bundle.main.bundleIdentifier,
                 pid: Int(targetPID),
                 scriptData: nil,
-                scriptName: ProcessInfo.processInfo.hasTXM ? "universal.js" : nil,
+                scriptName: nil,
                 usesBackgroundRuntime: true,
                 onScriptReady: { model in
                     // Lancement du script JS (matériel TXM) : console intégrée.

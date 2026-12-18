@@ -409,13 +409,24 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                     .padding(.bottom, 120)
                 }
             } else {
-                let pages = pagedApps(perPage: metrics.perPage)
+                let ipaPages = pagedApps(perPage: metrics.perPage)
+                let perPage = max(1, metrics.perPage)
+                let ipaTotal = ipaPages.reduce(0) { $0 + $1.count }
+                let totalCount = ipaTotal + androidLibrary.entries.count
+                let homePageCount = max(1, (totalCount + perPage - 1) / perPage)
                 TabView(selection: $currentPage) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { pageIdx, pageItems in
+                    ForEach(0..<homePageCount, id: \.self) { pageIdx in
                         VStack(spacing: 0) {
                             LazyVGrid(columns: metrics.gridItems, spacing: metrics.rowSpacing) {
-                                ForEach(pageItems, id: \.self) { app in
-                                    makeAppIconCell(for: app, metrics: metrics)
+                                if pageIdx < ipaPages.count {
+                                    ForEach(ipaPages[pageIdx], id: \.self) { app in
+                                        makeAppIconCell(for: app, metrics: metrics)
+                                    }
+                                }
+                                ForEach(androidItems(onPage: pageIdx, perPage: perPage, ipaTotal: ipaTotal)) { entry in
+                                    AndroidAppIconCell(entry: entry, metrics: metrics) {
+                                        androidDetailEntry = entry
+                                    }
                                 }
                             }
                             .padding(.horizontal, metrics.horizontalPadding)
@@ -435,24 +446,6 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                             }
                         }
                     }
-                    if !androidLibrary.entries.isEmpty {
-                        // Page des titres Android — mêmes icônes, badge APK en haut à gauche
-                        VStack(spacing: 0) {
-                            LazyVGrid(columns: metrics.gridItems, spacing: metrics.rowSpacing) {
-                                ForEach(androidLibrary.entries) { entry in
-                                    AndroidAppIconCell(entry: entry, metrics: metrics) {
-                                        androidDetailEntry = entry
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, metrics.horizontalPadding)
-                            .padding(.top, 10)
-                            Spacer(minLength: 0)
-                        }
-                        .frame(maxWidth: isWide ? 1200 : .infinity)
-                        .frame(maxWidth: .infinity)
-                        .tag(pages.count)
-                    }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(height: gridHeight + 10)
@@ -467,7 +460,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
 
                 Spacer(minLength: 0)
 
-                bottomPageAndSpotlightCapsule(pageCount: pages.count + (androidLibrary.entries.isEmpty ? 0 : 1))
+                bottomPageAndSpotlightCapsule(pageCount: homePageCount)
                     .frame(height: bottomBarHeight - 8)
                     .padding(.bottom, docked.isEmpty ? 10 : 8)
 
@@ -1020,11 +1013,27 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     }
 
     private func clampCurrentPage() {
-        let androidExtra = androidLibrary.entries.isEmpty ? 0 : 1
-        let maxPage = max(0, pagedApps(perPage: lastPerPage).count + androidExtra - 1)
+        let ipaPagesForClamp = pagedApps(perPage: lastPerPage)
+        let perPageForClamp = max(1, lastPerPage)
+        let totalCountForClamp = ipaPagesForClamp.reduce(0) { $0 + $1.count } + androidLibrary.entries.count
+        let maxPage = max(0, (totalCountForClamp + perPageForClamp - 1) / perPageForClamp - 1)
         if currentPage > maxPage {
             currentPage = maxPage
         }
+    }
+
+    /// Titres Android répartis sur les MÊMES pages que les apps (mêmes cases,
+    /// badge APK sur l'icône) — placés après les apps IPA.
+    private func androidItems(onPage pageIdx: Int, perPage: Int, ipaTotal: Int) -> [AndroidLibraryEntry] {
+        let androidTotal = androidLibrary.entries.count
+        guard androidTotal > 0 else { return [] }
+        let totalCount = ipaTotal + androidTotal
+        let pageStart = pageIdx * perPage
+        let pageEnd = min(pageStart + perPage, totalCount)
+        let lo = max(pageStart, ipaTotal)
+        let hi = min(pageEnd, totalCount)
+        guard lo < hi else { return [] }
+        return Array(androidLibrary.entries[(lo - ipaTotal)..<(hi - ipaTotal)])
     }
 
     private func launchAppModel(_ app: LCAppModel, multitask: Bool?) async {

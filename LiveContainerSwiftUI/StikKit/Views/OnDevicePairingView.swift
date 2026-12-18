@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 import UIKit
 
@@ -8,12 +9,14 @@ struct OnDevicePairingView: View {
     @State private var pairingAppleTV = false
     @State private var showingAppPlacement = false
     @State private var showManualImporter = false
+    @State private var loopbackStatus = -1 // -1 inconnu, 0 test, 1 OK, 2 échec
     @State private var manualImportMessage: String?
     @State private var manualImportSuccess = false
 
     var body: some View {
         Form {
             vpnPrerequisite
+            diagnosticsSection
             content
         }
         .navigationTitle("Fichier d'appairage")
@@ -74,6 +77,70 @@ struct OnDevicePairingView: View {
             } else {
                 Link(destination: vpn.appStoreURL) {
                     Label("Installer LocalDevVPN (App Store)", systemImage: "arrow.down.app")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var diagnosticsSection: some View {
+        Section(header: Text("Diagnostic"), footer: Text("Le test vérifie que la boucle locale répond réellement (lockdownd via LocalDevVPN). Sans boucle active, « Pair with Note's » ne peut pas apparaître sur l'autre appareil.")) {
+            Button {
+                testLoopback()
+            } label: {
+                Label("Tester la boucle locale", systemImage: "network.badge.shield.half.filled")
+            }
+            switch loopbackStatus {
+            case 0:
+                HStack { ProgressView(); Text("Test en cours…").foregroundColor(.secondary) }
+            case 1:
+                Label("Boucle locale ACTIVE — lance l'appairage maintenant", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+            case 2:
+                Label("Boucle locale INACTIVE — active LocalDevVPN (ci-dessus) puis re-teste", systemImage: "xmark.circle.fill").foregroundColor(.red)
+            default:
+                EmptyView()
+            }
+            HStack {
+                Text("iOS de cet appareil")
+                Spacer()
+                Text("\(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.minorVersion)")
+                    .foregroundColor(.secondary)
+            }
+            HStack {
+                Text("Fichier d'appairage")
+                Spacer()
+                Text(FileManager.default.fileExists(atPath: PairingFileStore.url.path) ? "Présent ✓" : "Absent")
+                    .foregroundColor(FileManager.default.fileExists(atPath: PairingFileStore.url.path) ? .green : .secondary)
+            }
+        }
+    }
+
+    /// Vraie vérification de la boucle : TCP vers lockdownd (10.7.0.1:62078).
+    private func testLoopback() {
+        loopbackStatus = 0
+        let connection = NWConnection(host: "10.7.0.1", port: 62078, using: .tcp)
+        let queue = DispatchQueue(label: "notes.loopback.test")
+        var settled = false
+        connection.stateUpdateHandler = { state in
+            DispatchQueue.main.async {
+                switch state {
+                case .ready:
+                    if !settled { settled = true; loopbackStatus = 1 }
+                    connection.cancel()
+                case .failed, .cancelled:
+                    if !settled { settled = true; loopbackStatus = 2 }
+                default:
+                    break
+                }
+            }
+        }
+        connection.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 3) {
+            DispatchQueue.main.async {
+                if !settled {
+                    settled = true
+                    loopbackStatus = 2
+                    connection.cancel()
                 }
             }
         }

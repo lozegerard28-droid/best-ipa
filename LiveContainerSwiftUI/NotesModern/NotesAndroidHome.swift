@@ -23,39 +23,35 @@ struct AndroidAppIconCell: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            ZStack(alignment: .topLeading) {
-                Button(action: onTap) {
-                    ZStack {
-                        let squircle = RoundedRectangle(cornerRadius: iconSize * 0.234, style: .continuous)
-                        LinearGradient(
-                            colors: [Color(red: 0.16, green: 0.55, blue: 0.28), Color(red: 0.10, green: 0.38, blue: 0.20)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                        .frame(width: iconSize, height: iconSize)
-                        .clipShape(squircle)
-                        .overlay {
-                            Image(systemName: "gamecontroller.fill")
-                                .font(.system(size: iconSize * 0.38))
-                                .foregroundColor(.white.opacity(0.92))
-                        }
-                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.15), radius: 7, x: 0, y: 4)
-
-                        // Badge APK — en haut à gauche, comme demandé
-                        Text("APK")
-                            .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
-                            .overlay(Capsule().stroke(Color.white.opacity(0.7), lineWidth: 0.8))
-                            .offset(x: -4, y: -4)
-                            .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
-                    }
+            Button(action: onTap) {
+                let squircle = RoundedRectangle(cornerRadius: iconSize * 0.234, style: .continuous)
+                LinearGradient(
+                    colors: [Color(red: 0.16, green: 0.55, blue: 0.28), Color(red: 0.10, green: 0.38, blue: 0.20)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .frame(width: iconSize, height: iconSize)
+                .clipShape(squircle)
+                .overlay {
+                    Image(systemName: "gamecontroller.fill")
+                        .font(.system(size: iconSize * 0.38))
+                        .foregroundColor(.white.opacity(0.92))
                 }
-                .buttonStyle(.plain)
+                // Bandeau APK — coin haut-gauche, DANS l'icône : toujours visible
+                .overlay(alignment: .topLeading) {
+                    Text("APK")
+                        .font(.system(size: 8, weight: .heavy, design: .rounded))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 4.5)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 0.7))
+                        .padding(2)
+                        .shadow(color: .black.opacity(0.35), radius: 1.5, x: 0, y: 1)
+                }
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.15), radius: 7, x: 0, y: 4)
             }
-            .frame(width: iconSize, height: iconSize)
+            .buttonStyle(.plain)
 
             Text(entry.name)
                 .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -102,12 +98,13 @@ struct AndroidAppDetailSheet: View {
                         }
                         .overlay(alignment: .topLeading) {
                             Text("APK")
-                                .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .font(.system(size: 8, weight: .heavy, design: .rounded))
                                 .foregroundColor(.white)
-                                .padding(.horizontal, 4)
+                                .padding(.horizontal, 4.5)
                                 .padding(.vertical, 2)
                                 .background(Capsule().fill(Color(red: 0.18, green: 0.80, blue: 0.44)))
-                                .offset(x: -6, y: -6)
+                                .overlay(Capsule().stroke(Color.white.opacity(0.8), lineWidth: 0.7))
+                                .padding(2.5)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(entry.name).font(.headline)

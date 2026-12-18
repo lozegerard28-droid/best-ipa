@@ -20,9 +20,19 @@ enum JITExecution {
         let failure: Error?
         do {
             let configuration = try waitForDevice()
-            let script = scriptData.map { (data: $0, name: scriptName ?? bundleID ?? "Script") }
-                ?? bundleID.flatMap { ScriptStore.preferredScript(for: $0) }
-            let callback: DebugAppCallback? = if ProcessInfo.processInfo.hasTXM, let script {
+            let script: (data: Data, name: String)? = {
+                if let scriptData {
+                    return (data: scriptData, name: scriptName ?? bundleID ?? "Script")
+                }
+                if let preferred = bundleID.flatMap({ ScriptStore.preferredScript(for: $0) }) {
+                    return (data: preferred.data, name: preferred.name)
+                }
+                return Self.defaultBundledScript()
+            }()
+            // Le script JS fait partie du protocole : c'est lui qui arme les points
+            // d'arrêt JIT26 et CONFIRME le détachement du débogueur. Sans script,
+            // le « D » renvoie autre chose que OK → « could not confirm detach ».
+            let callback: DebugAppCallback? = if let script {
                 scriptCallback(data: script.data, name: script.name, resumeBundleID: pid == nil ? nil : bundleID,
                                keepAlive: keepAlive, onScriptReady: onScriptReady)
             } else {
@@ -58,6 +68,18 @@ enum JITExecution {
         }
         let (work, activityEnd) = keepAlive.complete(error: failure)
         return Outcome(work: work, error: failure, activityEnd: activityEnd)
+    }
+
+    /// Script JIT par défaut embarqué : universal.js (TXM / protocole JIT26)
+    /// ou legacy.js selon le matériel — les deux vivent dans Resources/.
+    private static func defaultBundledScript() -> (data: Data, name: String)? {
+        let fileName = ProcessInfo.processInfo.hasTXM ? "universal" : "legacy"
+        guard let url = Bundle.main.url(forResource: fileName, withExtension: "js"),
+              let data = try? Data(contentsOf: url) else {
+            LogManager.shared.addErrorLog("Script JIT \(fileName).js introuvable dans le bundle.")
+            return nil
+        }
+        return (data: data, name: "\(fileName).js")
     }
 
     private static func scriptCallback(data: Data, name: String, resumeBundleID: String?,
