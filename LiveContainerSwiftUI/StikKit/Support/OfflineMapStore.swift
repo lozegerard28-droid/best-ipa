@@ -306,6 +306,7 @@ struct NoteMapView: UIViewRepresentable {
     var focusRegion: MKCoordinateRegion?
     var focusToken: Int = 0
     var onTap: ((CLLocationCoordinate2D) -> Void)?
+    var onRegionChange: ((MKCoordinateRegion) -> Void)?
 
     static let pinIdentifier = "notesPin"
     static let startIdentifier = "notesStart"
@@ -349,6 +350,10 @@ struct NoteMapView: UIViewRepresentable {
 
         init(parent: NoteMapView) {
             self.parent = parent
+        }
+
+        func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
+            parent.onRegionChange?(mapView.region)
         }
 
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {

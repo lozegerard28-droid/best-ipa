@@ -2,63 +2,65 @@
 //  VPNNoteView.swift
 //  Note's (StikKit)
 //
-//  Gestion du VPN de boucle locale Note's : statut, interrupteur, guide.
-//  Le VPN rend l'appairage, le JIT et la simulation GPS autonomes (aucune
-//  autre app requise). Solution de repli : profil Clash Mi (loopback).
+//  Boucle locale via LocalDevVPN (app gratuite) : requise pour l'appairage,
+//  le JIT et le GPS. Note's ne peut pas embarquer de VPN (entitlement
+//  packet-tunnel-provider réservé aux comptes développeurs payants).
 //
 
 import SwiftUI
 
 struct VPNNoteView: View {
-    @StateObject private var vpn = StikVPNManager.shared
+    @StateObject private var vpn = LocalDevVPNManager.shared
     @State private var showFallback = false
 
     var body: some View {
         Form {
-            Section(header: Text("VPN Note's"), footer: Text("Ce VPN local ne consomme aucune donnée : il relie uniquement Note's à ton propre appareil. Tu peux le laisser actif en permanence — le réglage « À la demande » le relance automatiquement.")) {
+            Section(header: Text("Boucle locale"), footer: Text("LocalDevVPN relie uniquement Note's à ton propre appareil (10.7.0.1) : aucune donnée ne quitte l'iPhone. Le Wi-Fi doit être connecté pour l'activer ; une fois active, elle fonctionne aussi en mode avion.")) {
                 HStack {
-                    Label("Boucle locale", systemImage: vpn.status.systemImage)
-                        .foregroundColor(vpn.status.color)
+                    Label("LocalDevVPN", systemImage: "checkmark.shield.fill")
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                     Spacer()
-                    Text(vpn.status.label)
-                        .foregroundColor(vpn.status.color)
+                    Text(vpn.appInstalled ? "Installée" : "Absente")
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                 }
 
-                Button {
-                    vpn.toggle()
-                } label: {
-                    Label(
-                        vpn.status == .connected || vpn.status == .connecting ? "Désactiver" : "Activer le VPN",
-                        systemImage: vpn.status == .connected ? "stop.circle" : "play.circle"
-                    )
-                }
-                .disabled(vpn.status == .connecting || vpn.status == .disconnecting)
-
-                if let error = vpn.lastErrorMessage {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundColor(.red)
-                }
-
-                if vpn.entitlementBlocked {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Ton certificat de signature n'inclut pas le VPN intégré.")
-                            .font(.footnote)
-                        Button("Utiliser Clash Mi (repli)") { showFallback = true }
-                            .font(.footnote)
+                if vpn.appInstalled {
+                    Button {
+                        vpn.openAndEnable()
+                    } label: {
+                        Label("Activer et revenir dans Note's", systemImage: "play.circle.fill")
                     }
-                    .foregroundColor(.secondary)
+                    Button {
+                        vpn.openApp()
+                    } label: {
+                        Label("Ouvrir LocalDevVPN", systemImage: "arrow.up.forward.app")
+                    }
+                } else {
+                    Link(destination: vpn.appStoreURL) {
+                        Label("Installer LocalDevVPN (App Store)", systemImage: "arrow.down.app")
+                    }
+                    Text("Elle était sur l'App Store avant décembre 2026 : si tu l'avais téléchargée, tu peux la récupérer dans Achats. Sinon, un compte développeur payant est requis pour la re-signer.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
+            }
+
+            Section(header: Text("Comment l'utiliser")) {
+                Label("1. Connecte le Wi-Fi", systemImage: "wifi")
+                Label("2. Appuie sur « Activer et revenir »", systemImage: "1.circle")
+                Label("3. Autorise la configuration VPN", systemImage: "checkmark.shield")
+                Label("4. Revient dans Note's : c'est prêt", systemImage: "2.circle")
+                Label("Laisse LocalDevVPN installée : elle tient en arrière-plan", systemImage: "app.badge")
             }
 
             Section(header: Text("À quoi ça sert")) {
                 Label("Appairage de l'appareil, sans ordinateur", systemImage: "personalhotspot")
                 Label("Activation du JIT pour les apps", systemImage: "bolt.fill")
-                Label("Simulation GPS et montage du disque développeur", systemImage: "location.circle.fill")
-                Label("Fonctionne en mode avion", systemImage: "airplane")
+                Label("Simulation GPS et disque développeur", systemImage: "location.circle.fill")
+                Label("Fonctionne en mode avion une fois active", systemImage: "airplane")
             }
 
-            Section(header: Text("Repli (aucun VPN intégré)")) {
+            Section(header: Text("Alternatives (repli)")) {
                 Button {
                     showFallback = true
                 } label: {
@@ -66,13 +68,13 @@ struct VPNNoteView: View {
                 }
             }
         }
-        .navigationTitle("VPN Note's")
+        .navigationTitle("Boucle locale")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showFallback) {
             LoopbackVPNSetupView()
         }
         .onAppear {
-            vpn.loadTunnelPreferences()
+            vpn.refresh()
         }
     }
 }

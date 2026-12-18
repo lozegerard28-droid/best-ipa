@@ -2215,52 +2215,43 @@ struct LocationSimulationView: View {
 
 // MARK: - Gestion des cartes hors ligne
 
-/// Télécharge la région affichée sur une mini-carte pour l'utiliser hors ligne.
+/// Télécharge les tuiles de la zone actuellement affichée pour l'utiliser hors ligne.
+/// L'estimation et la zone suivent le déplacement/zoom de la mini-carte en direct.
 struct OfflineMapsManagerView: View {
     @StateObject private var store = OfflineMapStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var regionName = ""
-    @State private var minZoom = 8
-    @State private var maxZoom = 14
-    @State private var pickerRegion = MKCoordinateRegion(
+    @State private var minZoom = 10
+    @State private var maxZoom = 15
+    @State private var visibleRegion = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 48.8566, longitude: 2.3522),
         latitudinalMeters: 20000,
         longitudinalMeters: 20000
     )
-    @State private var pickerCenter: CLLocationCoordinate2D = CLLocationCoordinate2D(latitude: 48.8566, longitude: 2.3522)
+    @State private var didReceiveRegion = false
 
     private let zoomRange = Array(5...16)
 
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("Zone à télécharger"), footer: Text("Centre la mini-carte sur la zone voulue, puis télécharge. Les tuiles resteront disponibles en mode avion.")) {
-                    ZStack {
-                        NoteMapView(
-                            pinCoordinate: pickerCenter,
-                            focusRegion: nil,
-                            focusToken: 0,
-                            onTap: { coordinate in
-                                pickerCenter = coordinate
-                                pickerRegion = MKCoordinateRegion(
-                                    center: coordinate,
-                                    latitudinalMeters: 20000,
-                                    longitudinalMeters: 20000
-                                )
-                            }
-                        )
-                        .frame(height: 220)
-                        .cornerRadius(10)
-                        VStack {
-                            Spacer()
-                            Text("Touche la carte pour centrer la zone")
-                                .font(.caption2)
-                                .padding(6)
-                                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
-                                .padding(.bottom, 6)
+                Section(header: Text("Zone à télécharger"), footer: Text("Déplace et zoome la carte sur la zone voulue : l'estimation suit en direct. Les tuiles resteront disponibles en mode avion.")) {
+                    NoteMapView(
+                        pinCoordinate: nil,
+                        routePolyline: nil,
+                        routeStart: nil,
+                        routeEnd: nil,
+                        routeCurrent: nil,
+                        showsOfflineTiles: false,
+                        focusRegion: nil,
+                        focusToken: 0,
+                        onRegionChange: { region in
+                            visibleRegion = region
+                            didReceiveRegion = true
                         }
-                        .frame(maxWidth: .infinity)
-                    }
+                    )
+                    .frame(height: 240)
+                    .cornerRadius(10)
 
                     TextField("Nom de la zone (ex. Toulouse)", text: $regionName)
 
@@ -2271,12 +2262,18 @@ struct OfflineMapsManagerView: View {
                         ForEach(zoomRange, id: \.self) { Text("\($0)") }
                     }
 
-                    let count = OfflineMapStore.tileCount(for: estimatedRegion, minZoom: minZoom, maxZoom: maxZoom)
+                    let count = estimatedTileCount
+                    let tooBig = count > OfflineMapStore.maxTilesPerRegion
                     HStack {
                         Text("\(count) tuiles estimées")
                             .font(.footnote)
-                            .foregroundColor(count > OfflineMapStore.maxTilesPerRegion ? .red : .secondary)
+                            .foregroundColor(tooBig ? .red : .secondary)
                         Spacer()
+                        if tooBig {
+                            Text("réduis la zone ou le zoom max")
+                                .font(.caption2)
+                                .foregroundColor(.red)
+                        }
                         if store.isDownloading {
                             ProgressView(value: store.downloadProgress)
                                 .frame(width: 90)
@@ -2284,11 +2281,16 @@ struct OfflineMapsManagerView: View {
                     }
 
                     Button {
-                        store.downloadRegion(name: regionName, region: estimatedRegion, minZoom: minZoom, maxZoom: maxZoom)
+                        store.downloadRegion(
+                            name: regionName.isEmpty ? suggestedName : regionName,
+                            region: visibleRegion,
+                            minZoom: minZoom,
+                            maxZoom: maxZoom
+                        )
                     } label: {
                         Label("Télécharger la zone", systemImage: "arrow.down.circle.fill")
                     }
-                    .disabled(store.isDownloading || count > OfflineMapStore.maxTilesPerRegion)
+                    .disabled(store.isDownloading || tooBig || count == 0)
 
                     if store.isDownloading {
                         Text(store.downloadStatusText)
@@ -2342,20 +2344,15 @@ struct OfflineMapsManagerView: View {
         .navigationViewStyle(.stack)
     }
 
-    private var estimatedRegion: MKCoordinateRegion {
-        MKCoordinateRegion(
-            center: pickerCenter,
-            span: MKCoordinateSpan(
-                latitudeDelta: spanForZoom(minZoom),
-                longitudeDelta: spanForZoom(minZoom)
-            )
+    private var estimatedTileCount: Int {
+        OfflineMapStore.tileCount(
+            for: visibleRegion,
+            minZoom: min(minZoom, maxZoom),
+            maxZoom: max(minZoom, maxZoom)
         )
     }
 
-    /// Étendue approximative couverte entre minZoom et maxZoom (base : zoom max).
-    private func spanForZoom(_ zoom: Int) -> Double {
-        let base = pickerRegion.span.latitudeDelta
-        let factor = pow(2.0, Double(max(0, maxZoom - minZoom)))
-        return max(0.01, base * factor)
+    private var suggestedName: String {
+        String(format: "Zone %.2f, %.2f", visibleRegion.center.latitude, visibleRegion.center.longitude)
     }
 }

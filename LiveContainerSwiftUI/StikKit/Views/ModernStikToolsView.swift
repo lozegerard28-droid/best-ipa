@@ -12,7 +12,7 @@ import UIKit
 
 struct ModernStikToolsView: View {
     @StateObject private var logManager = LogManager.shared
-    @StateObject private var vpn = StikVPNManager.shared
+    @StateObject private var vpn = LocalDevVPNManager.shared
     @State private var txmStatus: String = "…"
     @State private var getTaskAllow: Bool?
     @State private var jitPID: String = ""
@@ -37,15 +37,15 @@ struct ModernStikToolsView: View {
     // MARK: - Sections
 
     private var vpnSection: some View {
-        Section(header: Text("Boucle locale"), footer: Text("Le VPN local Note's relie l'app à ton propre appareil pour l'appairage, le JIT et le GPS. Il ne consomme aucune donnée.")) {
+        Section(header: Text("Boucle locale"), footer: Text("LocalDevVPN (app gratuite) relie l'app à ton propre appareil pour l'appairage, le JIT et le GPS. Aucune donnée ne quitte l'iPhone.")) {
             NavigationLink(destination: VPNNoteView()) {
                 HStack {
-                    Label("VPN Note's", systemImage: vpn.status.systemImage)
-                        .foregroundColor(vpn.status.color)
+                    Label("Boucle locale (LocalDevVPN)", systemImage: "checkmark.shield.fill")
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                     Spacer()
-                    Text(vpn.status.label)
+                    Text(vpn.appInstalled ? "Installée" : "Absente")
                         .font(.caption)
-                        .foregroundColor(vpn.status.color)
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                 }
             }
         }
@@ -150,7 +150,7 @@ struct ModernStikToolsView: View {
     private func refreshStatus() {
         txmStatus = ProcessInfo.processInfo.hasTXM ? "Présent" : "Absent"
         getTaskAllow = StikEntitlementChecker.hasGetTaskAllow()
-        vpn.loadTunnelPreferences()
+        vpn.refresh()
     }
 
     private func enableJIT(pid: pid_t) {

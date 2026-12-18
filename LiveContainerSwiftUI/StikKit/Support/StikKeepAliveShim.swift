@@ -151,7 +151,7 @@ struct LoopbackVPNSetupView: View {
                         Label("Importer le profil de boucle", systemImage: "square.and.arrow.down")
                     }
                     Button {
-                        if let bundled = Bundle(for: StikVPNManager.self).url(forResource: "loopback", withExtension: "yaml") {
+                        if let bundled = Bundle(for: LocalDevVPNManager.self).url(forResource: "loopback", withExtension: "yaml") {
                             stikPresentShareSheet(items: [bundled])
                         }
                     } label: {

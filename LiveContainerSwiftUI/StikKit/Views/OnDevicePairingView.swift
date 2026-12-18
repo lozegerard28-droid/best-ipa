@@ -3,7 +3,7 @@ import UIKit
 
 struct OnDevicePairingView: View {
     @ObservedObject var service: OnDevicePairingService
-    @StateObject private var vpn = StikVPNManager.shared
+    @StateObject private var vpn = LocalDevVPNManager.shared
     @State private var appleTVPIN = ""
     @State private var pairingAppleTV = false
     @State private var showingAppPlacement = false
@@ -26,22 +26,27 @@ struct OnDevicePairingView: View {
         }
     }
 
-    /// Prérequis : VPN de boucle locale actif (sinon l'appairage échoue).
+    /// Prérequis : boucle locale (LocalDevVPN) active, sinon l'appairage échoue.
     @ViewBuilder
     private var vpnPrerequisite: some View {
-        if vpn.status != .connected {
-            Section(header: Text("Prérequis — boucle locale"), footer: Text("L'appairage passe par la boucle locale de l'appareil : le VPN Note's doit être actif. Active-le, puis lance l'appairage.")) {
-                HStack {
-                    Label("VPN Note's", systemImage: vpn.status.systemImage)
-                        .foregroundColor(vpn.status.color)
-                    Spacer()
-                    Text(vpn.status.label)
-                        .foregroundColor(vpn.status.color)
-                }
+        Section(header: Text("Prérequis — boucle locale"), footer: Text("L'appairage passe par la boucle locale de l'appareil : LocalDevVPN doit être active (Wi-Fi connecté). Le bouton démarre LocalDevVPN puis revient ici automatiquement.")) {
+            HStack {
+                Label("LocalDevVPN", systemImage: "checkmark.shield.fill")
+                    .foregroundColor(vpn.appInstalled ? .green : .orange)
+                Spacer()
+                Text(vpn.appInstalled ? "Installée — active-la si besoin" : "Absente")
+                    .font(.caption)
+                    .foregroundColor(vpn.appInstalled ? .green : .orange)
+            }
+            if vpn.appInstalled {
                 Button {
-                    vpn.startVPN()
+                    vpn.openAndEnable()
                 } label: {
-                    Label("Activer le VPN maintenant", systemImage: "play.circle")
+                    Label("Activer la boucle locale maintenant", systemImage: "play.circle.fill")
+                }
+            } else {
+                Link(destination: vpn.appStoreURL) {
+                    Label("Installer LocalDevVPN (App Store)", systemImage: "arrow.down.app")
                 }
             }
         }
