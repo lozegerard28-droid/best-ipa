@@ -74,7 +74,9 @@ enum JITExecution {
     /// ou legacy.js selon le matériel — les deux vivent dans Resources/.
     private static func defaultBundledScript() -> (data: Data, name: String)? {
         let fileName = ProcessInfo.processInfo.hasTXM ? "universal" : "legacy"
-        let bundles: [Bundle] = [Bundle.main, Bundle(for: JITEnableContext.self), Bundle(for: ScriptStore.self)]
+        // ScriptStore est un enum : son bundle est celui du framework, déjà couvert
+        // par JITEnableContext. Bundle(for:) exige une classe.
+        let bundles: [Bundle] = [Bundle.main, Bundle(for: JITEnableContext.self)]
         for bundle in bundles {
             if let url = bundle.url(forResource: fileName, withExtension: "js"),
                let data = try? Data(contentsOf: url) {
