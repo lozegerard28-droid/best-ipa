@@ -37,6 +37,8 @@ final class OnDevicePairingService: ObservableObject {
     @Published private(set) var mode: OnDevicePairingMode?
     @Published private(set) var appleTVDevices: [AppleTVPairingDevice] = []
     @Published private(set) var selectedAppleTVName: String?
+    /// Code d'appairage affiché par Note's quand le protocole en demande un.
+    @Published private(set) var pairingCode: String?
     @Published private(set) var exportURL: URL?
     private(set) var placementTarget: PairingPlacementTarget?
 
@@ -64,6 +66,7 @@ final class OnDevicePairingService: ObservableObject {
 
         clearExport()
         mode = nil
+        pairingCode = nil
         let operationID = UUID()
         self.operationID = operationID
         phoneOperationID = advertisePhone ? operationID : nil
@@ -103,6 +106,7 @@ final class OnDevicePairingService: ObservableObject {
         phase = .waiting
         appleTVDiscovery.stop()
         phoneOperationID = nil
+        pairingCode = nil
         stopAdvertising()
         closeListener()
         endPairingActivity()
@@ -142,6 +146,7 @@ final class OnDevicePairingService: ObservableObject {
         appleTVPINSession = nil
         appleTVDevices = []
         selectedAppleTVName = nil
+        pairingCode = nil
         stopAdvertising()
         closeListener()
         endPairingActivity()
@@ -164,7 +169,12 @@ final class OnDevicePairingService: ObservableObject {
         let hostname = self.hostname
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Self.performPairing(hostname: hostname, listenerReady: { fd, serviceID, txt in
+            let result = Self.performPairing(hostname: hostname, pinObserved: { code in
+                DispatchQueue.main.async {
+                    guard self.phoneOperationID == operationID else { return }
+                    self.pairingCode = code
+                }
+            }, listenerReady: { fd, serviceID, txt in
                 DispatchQueue.main.sync {
                     guard self.phoneOperationID == operationID else {
                         return false
@@ -206,6 +216,7 @@ final class OnDevicePairingService: ObservableObject {
 
     private func finish(_ result: OnDevicePairingResult) {
         stopKeepAlive()
+        pairingCode = nil
         switch result {
         case .success(let device):
             endPairingActivity(completion: .paired)
@@ -235,6 +246,7 @@ final class OnDevicePairingService: ObservableObject {
 
     nonisolated private static func performPairing(
         hostname: String,
+        pinObserved: @escaping (String) -> Void,
         listenerReady: (Int32, String, [String: Data]) -> Bool,
         peerConnected: (Bool) -> Bool,
         isActive: () -> Bool
@@ -297,9 +309,35 @@ final class OnDevicePairingService: ObservableObject {
             return .failure("Pairing was cancelled.")
         }
 
-        let connection = Darwin.accept(listener, nil, nil)
+        // Attente annulable : le socket reste non bloquant et on vérifie
+        // `isActive()` toutes les 200 ms. Un `accept()` bloquant ne se
+        // réveille pas quand on ferme un dup() du descripteur.
+        let flags = Darwin.fcntl(listener, F_GETFL, 0)
+        if flags >= 0 {
+            _ = Darwin.fcntl(listener, F_SETFL, flags | O_NONBLOCK)
+        }
+        var connection: Int32 = -1
+        while isActive() {
+            var descriptor = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
+            let ready = Darwin.poll(&descriptor, 1, 200)
+            if ready > 0 {
+                if (descriptor.revents & Int16(POLLIN | POLLERR | POLLHUP)) != 0 {
+                    let accepted = Darwin.accept(listener, nil, nil)
+                    if accepted >= 0 {
+                        connection = accepted
+                        break
+                    }
+                    let code = errno
+                    if code == EINTR || code == EAGAIN || code == EWOULDBLOCK { continue }
+                    return .failure("Failed to accept pairing connection: \(posixMessage())")
+                }
+            } else if ready < 0 {
+                if errno == EINTR { continue }
+                return .failure("Failed to accept pairing connection: \(posixMessage())")
+            }
+        }
         guard connection >= 0 else {
-            return .failure(errno == EBADF ? "Pairing was cancelled." : "Failed to accept pairing connection: \(posixMessage())")
+            return .failure(isActive() ? "Failed to accept pairing connection: \(posixMessage())" : "Pairing was cancelled.")
         }
         defer { Darwin.close(connection) }
         guard let phone = phoneAddress(for: connection), peerConnected(phone.1) else {
@@ -310,14 +348,18 @@ final class OnDevicePairingService: ObservableObject {
 
         var peer: UnsafeMutablePointer<RpPairingPeerDeviceC>?
         var pairingFile: OpaquePointer?
-        let ffiError = pairable_host_accept_fd(
-            host,
-            connection,
-            { _, _ in },
-            nil,
-            &peer,
-            &pairingFile
-        )
+        let pinSession = PhonePairingPINSession(onPIN: pinObserved)
+        let pinContext = Unmanaged.passUnretained(pinSession).toOpaque()
+        let ffiError = withExtendedLifetime(pinSession) {
+            pairable_host_accept_fd(
+                host,
+                connection,
+                phonePairingPINCallback,
+                pinContext,
+                &peer,
+                &pairingFile
+            )
+        }
         if let ffiError {
             return .failure(consumePairingError(ffiError, fallback: "Pairing failed"))
         }
@@ -751,6 +793,26 @@ private final class AppleTVPairingDiscovery: NSObject, NetServiceBrowserDelegate
     nonisolated func netService(_ sender: NetService, didUpdateTXTRecord data: Data) {
         Task { @MainActor in update(sender) }
     }
+}
+
+private final class PhonePairingPINSession: @unchecked Sendable {
+    private let onPIN: (String) -> Void
+
+    init(onPIN: @escaping (String) -> Void) {
+        self.onPIN = onPIN
+    }
+
+    func handle(_ pin: String) {
+        guard !pin.isEmpty else { return }
+        onPIN(pin)
+    }
+}
+
+private let phonePairingPINCallback: @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> Void = { pin, context in
+    guard let context else { return }
+    let session = Unmanaged<PhonePairingPINSession>.fromOpaque(context).takeUnretainedValue()
+    let code = pin.flatMap { String(validatingUTF8: $0) } ?? ""
+    session.handle(code)
 }
 
 private final class AppleTVPINSession: @unchecked Sendable {

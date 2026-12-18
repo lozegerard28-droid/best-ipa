@@ -207,6 +207,13 @@ struct LCTabView: View {
             }
         }
 
+        // Pairing hand-offs (SideStore callback or "Ouvrir dans Note's" with a pairing file)
+        // must be consumed before the IPA/APK file-import path.
+        if PairingFileStore.handleIncomingURL(url) {
+            sharedModel.selectedTab = .tools
+            return
+        }
+
         repeat {
             if url.isFileURL {
                 sharedModel.selectedTab = .apps

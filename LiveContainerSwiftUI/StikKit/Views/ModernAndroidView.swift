@@ -18,6 +18,9 @@ struct AndroidLibraryEntry: Identifiable, Codable {
     var format: String       // apk / xapk / apkm / apks
     var addedAt: Date
     var hasOBB: Bool
+    /// PNG file name inside Documents/Android/Icons, extracted from the APK.
+    /// Optional so libraries saved by older versions still decode.
+    var iconFileName: String? = nil
 }
 
 final class AndroidLibrary: ObservableObject {
@@ -32,10 +35,16 @@ final class AndroidLibrary: ObservableObject {
         return dir.appendingPathComponent("library.json")
     }()
 
+    private var iconJobs = Set<UUID>()
+    private var iconFailures = Set<UUID>()
+
     private init() {
         if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode([AndroidLibraryEntry].self, from: data) {
             entries = decoded
+        }
+        DispatchQueue.main.async { [weak self] in
+            self?.prepareMissingIcons()
         }
     }
 
@@ -43,14 +52,88 @@ final class AndroidLibrary: ObservableObject {
         fileURL.deletingLastPathComponent()
     }
 
+    var iconsDirectory: URL {
+        let dir = importDirectory.appendingPathComponent("Icons", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    func iconURL(for entry: AndroidLibraryEntry) -> URL? {
+        guard let name = entry.iconFileName, !name.isEmpty else { return nil }
+        return iconsDirectory.appendingPathComponent(name)
+    }
+
     func add(entry: AndroidLibraryEntry) {
         entries.insert(entry, at: 0)
         persist()
+        prepareIconIfNeeded(for: entry.id)
     }
 
     func remove(id: UUID) {
+        if let entry = entries.first(where: { $0.id == id }), let url = iconURL(for: entry) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        iconJobs.remove(id)
+        iconFailures.remove(id)
         entries.removeAll { $0.id == id }
         persist()
+    }
+
+    /// Extracts the real icon (and label/package) when an entry has none yet.
+    func ensureIcon(for id: UUID) {
+        prepareIconIfNeeded(for: id)
+    }
+
+    private func prepareMissingIcons() {
+        for entry in entries {
+            prepareIconIfNeeded(for: entry.id)
+        }
+    }
+
+    private func prepareIconIfNeeded(for id: UUID) {
+        guard let entry = entries.first(where: { $0.id == id }) else { return }
+        if let name = entry.iconFileName, !name.isEmpty,
+           FileManager.default.fileExists(atPath: iconsDirectory.appendingPathComponent(name).path) {
+            return
+        }
+        guard !iconJobs.contains(id), !iconFailures.contains(id) else { return }
+
+        iconJobs.insert(id)
+        let sourceURL = importDirectory.appendingPathComponent(entry.fileName)
+        let format = entry.format
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let meta = AndroidIconExtractor.extract(for: sourceURL, format: format)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.iconJobs.remove(id)
+                guard let index = self.entries.firstIndex(where: { $0.id == id }) else { return }
+
+                if let label = meta?.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty {
+                    self.entries[index].name = label
+                }
+                if let package = meta?.packageName, !package.isEmpty {
+                    self.entries[index].package = package
+                }
+
+                var wroteIcon = false
+                if let png = meta?.iconPNG {
+                    let name = id.uuidString + ".png"
+                    let url = self.iconsDirectory.appendingPathComponent(name)
+                    do {
+                        try png.write(to: url, options: .atomic)
+                        self.entries[index].iconFileName = name
+                        wroteIcon = true
+                    } catch {
+                        LogManager.shared.addErrorLog("Android : impossible d'enregistrer l'icône de \(self.entries[index].name) — \(error.localizedDescription)")
+                    }
+                }
+                if !wroteIcon {
+                    self.entries[index].iconFileName = nil
+                    self.iconFailures.insert(id)
+                }
+                self.persist()
+            }
+        }
     }
 
     private func persist() {
@@ -79,16 +162,20 @@ struct ModernAndroidView: View {
                         }
                     } else {
                         ForEach(library.entries) { entry in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(entry.name)
-                                    .font(.headline)
-                                Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "")")
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
+                            HStack(spacing: 12) {
+                                AndroidAppIconArtwork(entry: entry, size: 44)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.name)
+                                        .font(.headline)
+                                    Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "")")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
                             }
                         }
                         .onDelete { offsets in
-                            for i in offsets { library.remove(id: library.entries[i].id) }
+                            let ids = offsets.map { library.entries[$0].id }
+                            for id in ids { library.remove(id: id) }
                         }
                     }
                     Button {

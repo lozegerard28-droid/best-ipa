@@ -1,6 +1,7 @@
 #import "unarchive.h"
 
 #include <unistd.h>
+#include <string.h>
 #include "archive.h"
 #include "archive_entry.h"
 
@@ -607,4 +608,137 @@ int extractResumableCancellable(NSString *fileToExtract,
     archive_write_free(ext);
 
     return 0;
+}
+
+#pragma mark - Targeted ZIP/APK readers (icon extraction)
+
+static struct archive *LCZipOpenRead(NSString *archivePath)
+{
+    struct archive *a = archive_read_new();
+    if (!a) return NULL;
+    archive_read_support_format_all(a);
+    archive_read_support_filter_all(a);
+    if (archive_read_open_filename(a, archivePath.fileSystemRepresentation, 10240) != ARCHIVE_OK) {
+        archive_read_free(a);
+        return NULL;
+    }
+    return a;
+}
+
+NSArray<NSDictionary<NSString *, id> *> *LCZipListEntries(NSString *archivePath)
+{
+    if (archivePath.length == 0) return nil;
+    struct archive *a = LCZipOpenRead(archivePath);
+    if (!a) return nil;
+
+    NSMutableArray<NSDictionary<NSString *, id> *> *entries = [NSMutableArray array];
+    struct archive_entry *entry = NULL;
+    while (entries.count < 50000) {
+        int r = archive_read_next_header(a, &entry);
+        if (r == ARCHIVE_EOF) break;
+        if (r < ARCHIVE_WARN) break;
+        const char *name = archive_entry_pathname(entry);
+        if (!name || name[0] == '\0') continue;
+        NSString *nsName = [NSString stringWithUTF8String:name];
+        if (!nsName) continue;
+        if ([nsName hasSuffix:@"/"]) continue;
+        la_int64_t size = archive_entry_size_is_set(entry) ? archive_entry_size(entry) : 0;
+        unsigned long long usize = size > 0 ? (unsigned long long)size : 0ULL;
+        [entries addObject:@{ @"name": nsName, @"size": @(usize) }];
+    }
+    archive_read_close(a);
+    archive_read_free(a);
+    return entries;
+}
+
+NSData *LCZipReadEntry(NSString *archivePath, NSString *entryName, NSUInteger maxBytes)
+{
+    if (archivePath.length == 0 || entryName.length == 0) return nil;
+    struct archive *a = LCZipOpenRead(archivePath);
+    if (!a) return nil;
+
+    const char *wanted = entryName.fileSystemRepresentation;
+    NSData *result = nil;
+    struct archive_entry *entry = NULL;
+    while (YES) {
+        int r = archive_read_next_header(a, &entry);
+        if (r == ARCHIVE_EOF) break;
+        if (r < ARCHIVE_WARN) break;
+        const char *name = archive_entry_pathname(entry);
+        if (!name || strcmp(name, wanted) != 0) {
+            archive_read_data_skip(a);
+            continue;
+        }
+        if (archive_entry_size_is_set(entry) && archive_entry_size(entry) > (la_int64_t)maxBytes) {
+            break;
+        }
+        NSMutableData *data = [NSMutableData data];
+        char buffer[65536];
+        BOOL tooBig = NO;
+        for (;;) {
+            la_ssize_t n = archive_read_data(a, buffer, sizeof(buffer));
+            if (n == 0) break;
+            if (n < 0) { tooBig = YES; break; }
+            if (data.length + (NSUInteger)n > maxBytes) { tooBig = YES; break; }
+            [data appendBytes:buffer length:(NSUInteger)n];
+        }
+        if (!tooBig) result = [data copy];
+        break;
+    }
+    archive_read_close(a);
+    archive_read_free(a);
+    return result;
+}
+
+int LCZipExtractEntryToFile(NSString *archivePath, NSString *entryName, NSString *destinationPath)
+{
+    if (archivePath.length == 0 || entryName.length == 0 || destinationPath.length == 0) return 1;
+    struct archive *a = LCZipOpenRead(archivePath);
+    if (!a) return 1;
+
+    const char *wanted = entryName.fileSystemRepresentation;
+    int status = 1;
+    struct archive_entry *entry = NULL;
+    while (YES) {
+        int r = archive_read_next_header(a, &entry);
+        if (r == ARCHIVE_EOF) break;
+        if (r < ARCHIVE_WARN) break;
+        const char *name = archive_entry_pathname(entry);
+        if (!name || strcmp(name, wanted) != 0) {
+            archive_read_data_skip(a);
+            continue;
+        }
+
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [fm removeItemAtPath:destinationPath error:nil];
+        if (![fm createFileAtPath:destinationPath contents:nil attributes:nil]) break;
+        NSFileHandle *out = [NSFileHandle fileHandleForWritingAtPath:destinationPath];
+        if (!out) {
+            [fm removeItemAtPath:destinationPath error:nil];
+            break;
+        }
+        BOOL ok = YES;
+        char buffer[65536];
+        for (;;) {
+            la_ssize_t n = archive_read_data(a, buffer, sizeof(buffer));
+            if (n == 0) break;
+            if (n < 0) { ok = NO; break; }
+            @try {
+                [out writeData:[NSData dataWithBytes:buffer length:(NSUInteger)n]];
+            } @catch (__unused NSException *exception) {
+                ok = NO;
+                break;
+            }
+        }
+        [out closeFile];
+        if (ok) {
+            status = 0;
+        } else {
+            [fm removeItemAtPath:destinationPath error:nil];
+        }
+        break;
+    }
+    archive_read_close(a);
+    archive_read_free(a);
+    return status;
 }

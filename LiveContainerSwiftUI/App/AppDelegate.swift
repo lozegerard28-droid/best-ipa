@@ -54,6 +54,16 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         self.window = (scene as? UIWindowScene)?.keyWindow
+        // Cold-start "Ouvrir dans Note's" / SideStore callback: import a pairing file
+        // even if SwiftUI's onOpenURL fires late. Non-pairing URLs are left alone.
+        let urls = connectionOptions.urlContexts.map { $0.url }
+        if !urls.isEmpty {
+            DispatchQueue.main.async {
+                for url in urls where PairingFileStore.handleIncomingURL(url) {
+                    DataManager.shared.model.selectedTab = .tools
+                }
+            }
+        }
     }
     
 }

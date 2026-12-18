@@ -10,6 +10,7 @@
 //  + helpers iOS 15 (partage, API documentsDirectory, LoopbackVPNSetupView).
 //
 
+import AVFoundation
 import Foundation
 import CoreLocation
 import MapKit
@@ -35,15 +36,29 @@ enum KeepAliveActivityAttributes {
 enum KeepAliveMethod: String {
     case silentAudio, backgroundLocation, liveActivities
 
-    static var defaultMethod: Self { .backgroundLocation }
+    private static let storageKey = "notes.keepAliveMethod"
+
+    static var defaultMethod: Self { .silentAudio }
 
     static var current: Self {
-        // Note's : pas encore de Live Activities (shim) — jamais .liveActivities,
-        // pour que les services portés empruntent le chemin « tâche de fond ».
-        .silentAudio
+        // Note's n'utilise pas encore les Live Activities : l'audio silencieux
+        // et la localisation sont les deux méthodes de survie actives.
+        let stored = UserDefaults.standard.string(forKey: storageKey).flatMap(Self.init(rawValue:)) ?? defaultMethod
+        return stored == .liveActivities ? .silentAudio : stored
     }
 
-    static func select(_ method: KeepAliveMethod) {}
+    static func select(_ method: KeepAliveMethod) {
+        let target: KeepAliveMethod = method == .liveActivities ? .silentAudio : method
+        let previous = current
+        guard target != previous else { return }
+        UserDefaults.standard.set(target.rawValue, forKey: storageKey)
+        BackgroundAudioManager.shared.configurationDidChange()
+        BackgroundLocationManager.shared.configurationDidChange()
+        if target == .backgroundLocation {
+            BackgroundLocationManager.shared.requestAuthorizationIfNeeded()
+        }
+    }
+
     static func migrateSelection() {}
 }
 
@@ -117,15 +132,160 @@ enum KeepAliveLiveActivity {
     }
 }
 
-// MARK: - BackgroundAudioManager (audio silencieux — no-op)
+// MARK: - BackgroundAudioManager (audio silencieux réel)
 
-final class BackgroundAudioManager {
+/// Garde l'app éveillée en arrière-plan (JIT, appairage, GPS) en jouant un
+/// buffer PCM silencieux en boucle, comme StikDebug. Repris de StikDebug
+/// (`BackgroundAudioManager.swift`, GPL-3.0).
+final class BackgroundAudioManager: NSObject {
     static let shared = BackgroundAudioManager()
-    private init() {}
-    func requestStart() {}
-    func requestStop() {}
-    func requestLiveActivityDebugAudio() {}
-    func releaseLiveActivityDebugAudio() {}
+
+    private var engine = AVAudioEngine()
+    private var player = AVAudioPlayerNode()
+    private var isRunning = false
+    private var activityCount = 0
+    private var liveActivityDebugCount = 0
+    private var healthCheckTimer: Timer?
+    private var isInBackground = UIApplication.shared.applicationState == .background
+
+    private override init() {
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(didEnterBackground(_:)),
+                                               name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground(_:)),
+                                               name: UIApplication.willEnterForegroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleInterruption),
+                                               name: AVAudioSession.interruptionNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleMediaServicesReset),
+                                               name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+    }
+
+    func configurationDidChange() {
+        refreshRunningState()
+    }
+
+    func requestStart() {
+        activityCount += 1
+        refreshRunningState()
+    }
+
+    func requestStop() {
+        activityCount = max(activityCount - 1, 0)
+        refreshRunningState()
+    }
+
+    func requestLiveActivityDebugAudio() {
+        liveActivityDebugCount += 1
+        refreshRunningState()
+    }
+
+    func releaseLiveActivityDebugAudio() {
+        liveActivityDebugCount = max(liveActivityDebugCount - 1, 0)
+        refreshRunningState()
+    }
+
+    private func refreshRunningState() {
+        let method = KeepAliveMethod.current
+        let shouldRun = isInBackground && (
+            (activityCount > 0 && (method == .silentAudio || method == .liveActivities)) ||
+            (liveActivityDebugCount > 0 && method == .liveActivities)
+        )
+        guard shouldRun != isRunning else {
+            if shouldRun { recoverIfNeeded() }
+            return
+        }
+
+        isRunning = shouldRun
+        if shouldRun {
+            startEngine()
+            startHealthCheck()
+        } else {
+            healthCheckTimer?.invalidate()
+            healthCheckTimer = nil
+            player.stop()
+            engine.stop()
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    @objc private func didEnterBackground(_ notification: Notification) {
+        isInBackground = true
+        refreshRunningState()
+    }
+
+    @objc private func willEnterForeground(_ notification: Notification) {
+        isInBackground = false
+        refreshRunningState()
+    }
+
+    private func startEngine() {
+        do {
+            engine.stop()
+            player.stop()
+            engine = AVAudioEngine()
+            player = AVAudioPlayerNode()
+
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, options: .mixWithOthers)
+            try session.setActive(true)
+
+            engine.attach(player)
+            let format = engine.mainMixerNode.outputFormat(forBus: 0)
+            engine.connect(player, to: engine.mainMixerNode, format: format)
+
+            scheduleSilence()
+            try engine.start()
+            player.play()
+        } catch {
+            LogManager.shared.addErrorLog("BackgroundAudioManager: \(error.localizedDescription)")
+        }
+    }
+
+    private func scheduleSilence() {
+        let format = engine.mainMixerNode.outputFormat(forBus: 0)
+        let frameCount = AVAudioFrameCount(format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return }
+        buffer.frameLength = frameCount
+        // Le buffer PCM est initialisé à zéro : silence pur.
+        player.scheduleBuffer(buffer, at: nil, options: .loops)
+    }
+
+    private func startHealthCheck() {
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            self?.recoverIfNeeded()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        healthCheckTimer = timer
+    }
+
+    private func recoverIfNeeded() {
+        guard isRunning, !engine.isRunning || !player.isPlaying else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            if !engine.isRunning {
+                try engine.start()
+            }
+            player.play()
+        } catch {
+            // Session encore tenue par une autre app — nouvel essai au prochain tick.
+        }
+    }
+
+    @objc private func handleInterruption(_ notification: Notification) {
+        guard let typeValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue),
+              type == .ended, isRunning else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if !engine.isRunning { try? engine.start() }
+        player.play()
+    }
+
+    @objc private func handleMediaServicesReset() {
+        guard isRunning else { return }
+        engine = AVAudioEngine()
+        player = AVAudioPlayerNode()
+        startEngine()
+    }
 }
 
 // MARK: - LoopbackVPNSetupView (repli Clash Mi — profil de boucle)
