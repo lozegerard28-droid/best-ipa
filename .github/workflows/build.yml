@@ -23,25 +23,25 @@ jobs:
             icon: ""
             display_name: "Note's"
             url_scheme: "livecontainer"
-          - name: "Note's 2 (chapeau rouge)"
-            artifact: Notes-2-IPA
-            ipa: Notes-2.ipa
-            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.note-s2"
-            icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconRed"
-            display_name: "Note's 2"
-            url_scheme: "notes2"
-          - name: "Note's 3 (chapeau bleu)"
-            artifact: Notes-3-IPA
-            ipa: Notes-3.ipa
-            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.note-s3"
-            icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconBlue"
-            display_name: "Note's 3"
-            url_scheme: "notes3"
-          - name: "Note's (bundle LiveContainer)"
-            artifact: Notes-LiveContainer-IPA
-            ipa: Notes-LiveContainer.ipa
-            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.kdt.livecontainer"
-            icon: ""
+  #           - name: "Note's 2 (chapeau rouge)"
+  #             artifact: Notes-2-IPA
+  #             ipa: Notes-2.ipa
+  #             id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.note-s2"
+  #             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconRed"
+  #             display_name: "Note's 2"
+  #             url_scheme: "notes2"
+  #           - name: "Note's 3 (chapeau bleu)"
+  #             artifact: Notes-3-IPA
+  #             ipa: Notes-3.ipa
+  #             id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.note-s3"
+  #             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconBlue"
+  #             display_name: "Note's 3"
+  #             url_scheme: "notes3"
+  #           - name: "Note's (bundle LiveContainer)"
+  #             artifact: Notes-LiveContainer-IPA
+  #             ipa: Notes-LiveContainer.ipa
+  #             id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.kdt.livecontainer"
+  #             icon: ""
             display_name: "Note's"
             url_scheme: "livecontainer"
     steps:
