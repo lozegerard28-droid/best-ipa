@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.5.7",
+          "buildVersion": "258",
+          "date": "2026-12-19T11:20:58Z",
+          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT réel sur TXM (iOS 26/27) : région exécutable de 256 Mio préparée via le protocole brk #0xf00d (script universal.js), alias inscriptible (vm_remap) et auto-test qui exécute du code généré. Le verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; …) » n'est affiché que si l'auto-test réussit.\n• Détachement en « Socket(ConnectionReset) » : plus un échec bloquant quand l'auto-test a prouvé l'exécution (succès avec avertissement). CS_DEBUGGED réellement mesuré avant/après (il restait « ? » en 2.5.6).\n• « Dernier essai JIT » : champ substrat= (taille, rx/rw, durée ms, ou cause précise de l'échec).\n• Inclut la 2.5.6 (crash TXM corrigé) et la 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
+          "size": 27806218,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.6",
           "buildVersion": "257",
           "date": "2026-12-19T11:20:00Z",
