@@ -268,13 +268,25 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("TRANSLATION LAYER : marqueur absent du framework : " + marker.decode())
           print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
-          for marker in (b"PrismDownloader", b"notes.prism.download", b"RouteSpeedSimulator", b"notes.gps.routespeed", b"notes.gps.osrm", b"notes.gps.preview", b"notes.gps.previewData", b"notes.gps.liveSpeed", b"notes.gps.minDistanceScale", b"notes.android.translation.jit", b"notes.health.steps", b"notes.health.manual"):
+          for marker in (b"PrismDownloader", b"notes.prism.download", b"RouteSpeedSimulator", b"notes.gps.routespeed", b"notes.gps.osrm", b"notes.gps.preview", b"notes.gps.previewData", b"notes.gps.liveSpeed", b"notes.gps.minDistanceScale", b"notes.android.translation.jit"):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.4 absent du framework : " + marker.decode())
-          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode(), "Choisis un départ.".encode(), "Arrivée atteinte.".encode(), "Ajouter des pas".encode(), "Nombre de pas".encode(), "Durée estimée".encode(), "Apple Santé".encode(), "Ajouter les pas".encode()):
+                  raise SystemExit("MARQUEUR 2.8.5 absent du framework : " + marker.decode())
+          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode(), "Choisis un départ.".encode(), "Arrivée atteinte.".encode()):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.4 absent du framework : " + marker.decode())
-          print("guard 2.8.4 OK — pas HealthKit (auto marche + ajout manuel), tracé/panneau compact, translation layer sans moteur APK présents")
+                  raise SystemExit("MARQUEUR 2.8.5 absent du framework : " + marker.decode())
+          # HealthKit retiré (2.8.5) : aucun code, marqueur ni droit santé.
+          for forbidden in (b"notes.health.steps", b"notes.health.manual", b"HKHealthStore", b"HKQuantitySample", b"NSHealthUpdateUsageDescription", b"com.apple.developer.healthkit", "Ajouter des pas".encode(), "Nombre de pas".encode(), "Durée estimée".encode(), "Apple Santé".encode(), "Ajouter les pas".encode(), "Pas (Santé)".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("HEALTHKIT : marqueur santé encore présent dans le framework : " + forbidden.decode("utf-8", "replace"))
+          for ent in ["entitlements.xml", "entitlements.catalyst.xml"] + sorted(glob.glob("**/*.entitlements", recursive=True)):
+              if "com.apple.developer.healthkit" in open(ent, encoding="utf-8").read():
+                  raise SystemExit("HEALTHKIT : droit healthkit encore présent dans " + ent)
+          for member in names:
+              if member.startswith("Payload/LiveContainer.app/") and member.endswith("Info.plist"):
+                  pl = plistlib.loads(z.read(member))
+                  if any(str(k).startswith("NSHealth") for k in pl):
+                      raise SystemExit("HEALTHKIT : clé NSHealth* encore présente dans " + member)
+          print("guard 2.8.5 OK — HealthKit retiré, tracé/panneau compact, translation layer sans moteur APK présents")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

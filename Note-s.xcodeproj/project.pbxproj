@@ -1950,9 +1950,6 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSFallDetectionUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSGKFriendListUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSHomeKitUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSIdentityUsageDescription = "The guest app is requesting for this permission.";
@@ -2018,9 +2015,6 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSFallDetectionUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSGKFriendListUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "The guest app is requesting for this permission.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSHomeKitUsageDescription = "The guest app is requesting for this permission.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSIdentityUsageDescription = "The guest app is requesting for this permission.";

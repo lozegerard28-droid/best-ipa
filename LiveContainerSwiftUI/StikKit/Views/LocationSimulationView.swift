@@ -2260,27 +2260,6 @@ struct LocationSimulationView: View {
 
     private func simulateRoute() {
         guard pairingExists,
-              routePlaybackSamples.first != nil,
-              !isBusy, !isRouteRunning else {
-            return
-        }
-        if travelMode == .walking {
-            // Autorisation Santé au premier trajet à pied ; le trajet démarre
-            // ensuite (si l'écriture est refusée, les pas sont simplement ignorés).
-            Task { @MainActor in
-                let auth = await HealthStepService.shared.ensureAuthorization()
-                if case .failure(let error) = auth {
-                    LogManager.shared.addInfoLog("Santé (notes.health.steps) : pas automatiques ignorés — \(error.localizedDescription)")
-                }
-                self.beginRouteSimulation()
-            }
-        } else {
-            beginRouteSimulation()
-        }
-    }
-
-    private func beginRouteSimulation() {
-        guard pairingExists,
               let routePlan,
               let firstCoordinate = routePlaybackSamples.first?.coordinate,
               !isBusy, !isRouteRunning else {
@@ -3092,7 +3071,7 @@ private struct RouteSimulationSettingsView: View {
     }
 
     private var travelSection: some View {
-        Section(header: Text("Déplacement"), footer: Text("À pied : la vitesse varie de façon naturelle entre les bornes ; les pas sont ajoutés à Apple Santé au prorata de la distance parcourue (~1 330 pas/km). En voiture : la vitesse suit les limitations de vitesse des routes empruntées, avec de légères variations autour de chaque limitation.")) {
+        Section(header: Text("Déplacement"), footer: Text("À pied : la vitesse varie de façon naturelle entre les bornes. En voiture : la vitesse suit les limitations de vitesse des routes empruntées, avec de légères variations autour de chaque limitation.")) {
             Picker("Déplacement", selection: $travelMode) {
                 ForEach(RouteTravelMode.selectableModes, id: \.self) { mode in
                     Label(mode.title, systemImage: mode.icon).tag(mode)
@@ -3387,9 +3366,6 @@ private struct RoutePreviewSheet: View {
                 RoutePreviewRow(title: "Distance réelle", value: RouteSpeedParser.formatDistanceKilometers(plan.realDistance))
                 RoutePreviewRow(title: "Durée réelle", value: RouteSpeedParser.formatDuration(plan.realDuration))
                 RoutePreviewRow(title: "Déplacement", value: travelMode == .driving ? "En voiture" : "À pied")
-                if travelMode != .driving {
-                    RoutePreviewRow(title: "Pas (Santé)", value: "Ajoutés à Apple Santé (~1 330 pas/km)")
-                }
                 RoutePreviewRow(title: "Itinéraire", value: pathKind.title)
             } else if isLoadingRoute {
                 HStack(spacing: 8) {
@@ -3446,7 +3422,7 @@ private struct RoutePreviewSheet: View {
     private var simulatedSection: some View {
         if let plan {
             Section(header: Text("Itinéraire simulé"),
-                    footer: Text("La vitesse de simulation peut être augmentée ou réduite (×0,5 à ×5) avec les boutons − / + pendant tout le trajet. À pied, les pas sont ajoutés à Apple Santé au prorata de la distance parcourue (~1 330 pas/km).")) {
+                    footer: Text("La vitesse de simulation peut être augmentée ou réduite (×0,5 à ×5) avec les boutons − / + pendant tout le trajet.")) {
                 RoutePreviewRow(title: "Distance simulée", value: RouteSpeedParser.formatDistanceKilometers(plan.distance))
                 RoutePreviewRow(title: "Durée simulée", value: RouteSpeedParser.formatDuration(speedPlan?.totalDuration ?? plan.expectedTravelTime))
                 if let speedPlan {

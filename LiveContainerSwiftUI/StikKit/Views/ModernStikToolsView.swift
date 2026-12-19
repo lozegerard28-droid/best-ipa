@@ -30,7 +30,6 @@ struct ModernStikToolsView: View {
                 appairageSection
                 jitSection
                 gpsSection
-                santeSection
                 outilsSection
             }
             .navigationTitle("Outils")
@@ -173,20 +172,12 @@ struct ModernStikToolsView: View {
     }
 
     private var gpsSection: some View {
-        Section(header: Text("Position"), footer: Text("Carte : touche un point puis « Simuler la position ». Itinéraires conduite / marche / course / vélo. En itinéraire à pied, les pas sont ajoutés automatiquement à Apple Santé au prorata de la distance parcourue. Zones téléchargeables pour le mode avion. Nécessite un fichier d'appairage + la boucle locale (LocalDevVPN) actives.")) {
+        Section(header: Text("Position"), footer: Text("Carte : touche un point puis « Simuler la position ». Itinéraires conduite / marche / course / vélo. Zones téléchargeables pour le mode avion. Nécessite un fichier d'appairage + la boucle locale (LocalDevVPN) actives.")) {
             NavigationLink(destination: LocationSimulationView()) {
                 Label("Simulation GPS (carte)", systemImage: "location.circle.fill")
             }
             NavigationLink(destination: OfflineMapsManagerView()) {
                 Label("Cartes hors ligne", systemImage: "map.fill")
-            }
-        }
-    }
-
-    private var santeSection: some View {
-        Section(header: Text("Santé"), footer: Text("Ajoute des pas à Apple Santé avec Note's comme source (écriture directe HealthKit, sans Raccourcis). L'ajout manuel est indépendant du simulateur GPS : la durée est proportionnelle au nombre de pas et les pas sont répartis progressivement.")) {
-            NavigationLink(destination: StepSimulationView()) {
-                Label("Ajouter des pas", systemImage: "figure.walk")
             }
         }
     }
