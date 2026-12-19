@@ -17,7 +17,8 @@ import UIKit
 /// (à l'import et dans la fiche de l'app) : toutes les fonctions de Husk vivent
 /// dans Note's, sans interface Husk séparée et sans téléchargement d'IPA Husk.
 /// Depuis 2.6.0, le moteur APK (QEMU embarqué, M3/M4) démarre réellement dans
-/// Note's ; le translation layer (M6) reste à intégrer (2.7.0).
+/// Note's ; depuis 2.7.0, le translation layer (M6, runtime natif de Husk 3.4 :
+/// le code ARM64 de l'app tourne nativement, sans invité) démarre lui aussi.
 enum AndroidEngineFeature {
     static let isExecutionEnabled = true
 }

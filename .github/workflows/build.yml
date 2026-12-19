@@ -10,7 +10,7 @@ jobs:
   build-ipa:
     name: Compile ${{ matrix.name }} (iOS 26 / arm64)
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -61,6 +61,21 @@ jobs:
         run: |
           mkdir -p Dependencies
           sh .github/prepare_dependencies.sh
+
+      - name: Fetch translation layer sources (Husk 3.4 — dépendance de build)
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o /tmp/husk34src.tar.gz \
+            "https://codeload.github.com/Leviidev/Husk/tar.gz/refs/tags/3.4"
+          echo "d7b0be3a962ee53cb908addf02e2a4441f45fde7dc0b668a791e252cab98efc4  /tmp/husk34src.tar.gz" | shasum -a 256 -c -
+          rm -rf /tmp/husk34src && mkdir -p /tmp/husk34src
+          tar -xzf /tmp/husk34src.tar.gz -C /tmp/husk34src --strip-components=1
+          rm -rf LiveContainerSwiftUI/StikKit/TL
+          mkdir -p LiveContainerSwiftUI/StikKit/TL
+          cp -R /tmp/husk34src/src/translation-layer LiveContainerSwiftUI/StikKit/TL/
+          cp -R /tmp/husk34src/src/translation-layer-next LiveContainerSwiftUI/StikKit/TL/
+          echo "translation layer : $(find LiveContainerSwiftUI/StikKit/TL \( -name '*.c' -o -name '*.m' \) | wc -l) fichiers C/ObjC, $(cat LiveContainerSwiftUI/StikKit/TL/translation-layer*/*.c LiveContainerSwiftUI/StikKit/TL/translation-layer*/*.m | wc -l) lignes"
 
       - name: Type-check StikKit (isolation — localise les hangs du type-checker)
         timeout-minutes: 8
@@ -127,6 +142,13 @@ jobs:
           codesign --force --sign - "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib"
           codesign --force --sign - "$DEST/Frameworks/libANGLE-shared.dylib"
           codesign --force --sign - "$DEST/Frameworks/MoltenVK.framework/MoltenVK"
+          # Translation layer : données système d'Android lues par les apps natives
+          # (cacerts + polices) et runtime Java de Husk (Dalvik, libcore, ICU, dex).
+          cp "$SRC/cacert.pem" "$DEST/cacert.pem"
+          rm -rf "$DEST/android-system" "$DEST/java-runtime"
+          cp -R "$SRC/android-system" "$DEST/android-system"
+          cp -R "$SRC/java-runtime" "$DEST/java-runtime"
+          du -sh "$DEST/android-system" "$DEST/java-runtime" "$DEST/Frameworks"
           ls -lh "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/vmlinuz-virt" "$DEST/initramfs-virt" "$DEST/edk2-aarch64-code.fd"
 
       - name: Package Unsigned IPA
@@ -226,6 +248,20 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("Marqueur moteur Android absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard moteur Android OK — QEMU + noyau + pc-bios embarqués")
+          tl_members = [
+              "Payload/LiveContainer.app/cacert.pem",
+              "Payload/LiveContainer.app/android-system/etc/fonts.xml",
+              "Payload/LiveContainer.app/android-system/cacerts/04f60c28.0",
+              "Payload/LiveContainer.app/java-runtime/husk-framework.dex",
+              "Payload/LiveContainer.app/java-runtime/framework-res.apk",
+          ]
+          for member in tl_members:
+              if member not in names or len(z.read(member)) == 0:
+                  raise SystemExit("TRANSLATION LAYER : ressource absente de l'IPA : " + member)
+          for marker in (b"husk_unity_launch", b"husk_cocos_launch", b"husk_flutter_launch", b"husk_java_launch", b"husk_tl_scan", b"husk_native_set_system_files", b"notes.android.translation"):
+              if marker not in fw_binary:
+                  raise SystemExit("TRANSLATION LAYER : marqueur absent du framework : " + marker.decode())
+          print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

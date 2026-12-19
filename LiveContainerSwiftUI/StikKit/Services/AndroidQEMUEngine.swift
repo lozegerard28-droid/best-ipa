@@ -120,7 +120,11 @@ final class QEMUSymbols {
             outError.pointee = "libqemu-aarch64-softmmu.dylib absent du bundle"
             return nil
         }
-        guard let handle = dlopen(qemuPath, RTLD_NOW | RTLD_LOCAL) else {
+        // RTLD_GLOBAL : le runtime natif du translation layer retrouve par
+        // dlsym(RTLD_DEFAULT) les symboles husk_ios_jit_* (get_mapping,
+        // reserve_bottom) portés par cette bibliothèque — une seule région
+        // JIT de 256 Mio, partagée entre QEMU et le natif.
+        guard let handle = dlopen(qemuPath, RTLD_NOW | RTLD_GLOBAL) else {
             let raw = dlerror()
             outError.pointee = raw != nil ? String(cString: raw!) : "dlopen refusé"
             return nil
@@ -458,7 +462,7 @@ final class AndroidQEMUEngine: ObservableObject {
     /// traité par le coordinateur de lancement.
     func startEngine(for entry: AndroidLibraryEntry) -> StartOutcome {
         guard entry.runtime == .emulation else {
-            return .failed("Moteur APK uniquement : le translation layer n'est pas encore intégré.")
+            return .failed("Moteur QEMU uniquement : le translation layer passe par AndroidTranslationEngine.")
         }
         guard let syms = ensureSymbols() else {
             return .failed("Moteur QEMU introuvable dans l'application (libqemu-aarch64-softmmu.dylib). Réinstalle Note's.")
