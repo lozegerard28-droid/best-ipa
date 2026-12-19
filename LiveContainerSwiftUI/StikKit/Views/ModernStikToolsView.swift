@@ -65,22 +65,22 @@ struct ModernStikToolsView: View {
     // MARK: - Sections
 
     private var vpnSection: some View {
-        Section(header: Text("Boucle locale"), footer: Text("LocalDevVPN (app gratuite) relie l'app à ton propre appareil pour l'appairage, le JIT et le GPS. Aucune donnée ne quitte l'iPhone.")) {
+        Section(header: Text("Boucle locale"), footer: Text("Clash Mi + loopback.yaml relie Note's à ton propre appareil (10.7.0.1) pour le JIT, le GPS et les outils. Aucune donnée ne quitte l'iPhone. Pas nécessaire pour l'appairage.")) {
             NavigationLink(destination: VPNNoteView()) {
                 HStack {
-                    Label("Boucle locale (LocalDevVPN)", systemImage: "checkmark.shield.fill")
-                        .foregroundColor(vpn.appInstalled ? .green : .orange)
+                    Label("Boucle locale (Clash Mi)", systemImage: "checkmark.shield.fill")
+                        .foregroundColor(vpn.clashMiInstalled ? .green : .orange)
                     Spacer()
-                    Text(vpn.appInstalled ? "Installée" : "Absente")
+                    Text(vpn.clashMiInstalled ? "Installée" : "Absente")
                         .font(.caption)
-                        .foregroundColor(vpn.appInstalled ? .green : .orange)
+                        .foregroundColor(vpn.clashMiInstalled ? .green : .orange)
                 }
             }
         }
     }
 
     private var appairageSection: some View {
-        Section(header: Text("Appareil"), footer: Text("L'appairage sur l'appareil génère le fichier d'appairage sans ordinateur — le VPN Note's doit être actif.")) {
+        Section(header: Text("Appareil"), footer: Text("L'appairage sur l'appareil génère le fichier d'appairage sans ordinateur (iOS 27+, réseau local). Sinon, importe un fichier créé sur ordinateur ou depuis SideStore.")) {
             NavigationLink(destination: OnDevicePairingView(service: OnDevicePairingService.shared)) {
                 Label("Appairage sur l'appareil", systemImage: "personalhotspot")
             }
@@ -123,7 +123,7 @@ struct ModernStikToolsView: View {
     }
 
     private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Active le JIT pour un processus en cours (les apps lancées par Note's apparaissent dans Processus). Le script JIT (universel ou legacy) est appliqué automatiquement selon le matériel — c'est lui qui confirme le détachement du débogueur.")) {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. Sur iOS 26 TXM, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent le protocole brk #0xf00d ; Note's lui-même utilise un simple attacher/détacher du débogueur.")) {
             Button {
                 enableJIT(pid: getpid())
             } label: {
@@ -227,9 +227,12 @@ struct ModernStikToolsView: View {
         jitRunning = true
         jitMessage = "Activation…"
         let targetPID = pid
+        // Le script assigné (TXM) se choisit par bundle id : celui de Note's
+        // pour son propre PID, sinon aucun script par défaut (attacher/détacher).
+        let targetBundleID: String? = targetPID == getpid() ? Bundle.main.bundleIdentifier : nil
         DispatchQueue.global(qos: .userInitiated).async {
             let outcome = JITExecution.run(
-                bundleID: Bundle.main.bundleIdentifier,
+                bundleID: targetBundleID,
                 pid: Int(targetPID),
                 scriptData: nil,
                 scriptName: nil,

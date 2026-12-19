@@ -203,6 +203,7 @@
 				legacy.js,
 				maciOS.js,
 				Geode.js,
+				loopback.yaml,
 				"AltIcons/AppIconBlack.png",
 				"AltIcons/AppIconBlack@2x.png",
 				"AltIcons/AppIconBlack@3x.png",
@@ -955,7 +956,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\nINFO_PLIST=\"${TARGET_BUILD_DIR}\"/\"${INFOPLIST_PATH}\"\n\n# Get current Git branch and commit hash\nCONFIG_BRANCH=$(git rev-parse --abbrev-ref HEAD)\nCONFIG_COMMIT=$(git log -1 --format=%h)\n\n# Combine values into a version info string\nLCVersionInfo=\"$CONFIGURATION ($CONFIG_BRANCH/$CONFIG_COMMIT)\"\n\n/usr/libexec/PlistBuddy -c \"Add :LCVersionInfo string $LCVersionInfo\" \"${INFO_PLIST}\"\ncp -n -r \"$SRCROOT\"/Resources/*.lproj \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\necho 1\n\n# Copy JIT scripts (universal/legacy) and bundled scripts into the app bundle.\nfor f in universal.js legacy.js maciOS.js Geode.js; do\n    if [ ! -f \"$SRCROOT/Resources/$f\" ]; then\n        echo \"error: missing Resources/$f\"\n        exit 1\n    fi\n    cp -f \"$SRCROOT/Resources/$f\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/$f\"\ndone\n";
+			shellScript = "# Type a script or drag a script file from your workspace to insert its path.\nINFO_PLIST=\"${TARGET_BUILD_DIR}\"/\"${INFOPLIST_PATH}\"\n\n# Get current Git branch and commit hash\nCONFIG_BRANCH=$(git rev-parse --abbrev-ref HEAD)\nCONFIG_COMMIT=$(git log -1 --format=%h)\n\n# Combine values into a version info string\nLCVersionInfo=\"$CONFIGURATION ($CONFIG_BRANCH/$CONFIG_COMMIT)\"\n\n/usr/libexec/PlistBuddy -c \"Add :LCVersionInfo string $LCVersionInfo\" \"${INFO_PLIST}\"\ncp -n -r \"$SRCROOT\"/Resources/*.lproj \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\necho 1\n\n# Copy JIT scripts (universal/legacy) and bundled scripts into the app bundle.\nfor f in universal.js legacy.js maciOS.js Geode.js loopback.yaml; do\n    if [ ! -f \"$SRCROOT/Resources/$f\" ]; then\n        echo \"error: missing Resources/$f\"\n        exit 1\n    fi\n    cp -f \"$SRCROOT/Resources/$f\" \"$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/$f\"\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

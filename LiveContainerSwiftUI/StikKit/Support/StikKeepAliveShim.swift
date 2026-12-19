@@ -335,7 +335,7 @@ struct LoopbackVPNSetupView: View {
                     }
                 }
             }
-            .navigationTitle("Boucle locale (repli)")
+            .navigationTitle("Boucle locale (Clash Mi)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

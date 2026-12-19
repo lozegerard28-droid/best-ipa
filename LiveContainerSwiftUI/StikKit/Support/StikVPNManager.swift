@@ -2,12 +2,14 @@
 //  StikVPNManager.swift
 //  Note's (StikKit)
 //
-//  Intégration LocalDevVPN : l'app gratuite (App Store, id6755608044) fournit
-//  la boucle 10.7.0.1 requise par l'appairage, le JIT et le GPS. Note's ne
-//  peut pas embarquer sa propre VPN : l'entitlement packet-tunnel-provider
-//  exige un compte développeur PAYANT — le sideload (SideStore/AltStore)
-//  ne peut pas l'obtenir. LocalDevVPN ouvre un schéma d'URL avec retour :
-//  localdevvpn://enable?scheme=<notre> démarre le VPN et revient ici.
+//  Boucle locale 10.7.0.1 requise par le JIT, le GPS et le disque développeur.
+//  Note's ne peut pas embarquer sa propre VPN : l'entitlement
+//  packet-tunnel-provider exige un compte développeur PAYANT.
+//
+//  Méthode actuelle (comme StikDebug 3.3+ / Husk) : Clash Mi avec le profil
+//  loopback.yaml. LocalDevVPN (retirée de l'App Store en décembre 2026) reste
+//  proposée si elle est déjà installée, ainsi que sing-box en dernier recours.
+//  L'appairage sur l'appareil, lui, n'a PAS besoin de cette boucle locale.
 //
 
 import Foundation
@@ -17,15 +19,26 @@ import UIKit
 final class LocalDevVPNManager: ObservableObject {
     static let shared = LocalDevVPNManager()
 
-    /// LocalDevVPN est-elle installée ? (rafraîchi à l'affichage)
-    @Published private(set) var appInstalled: Bool = true
+    /// LocalDevVPN est-elle encore installée ? (legacy, rafraîchi à l'affichage)
+    @Published private(set) var appInstalled: Bool = false
+    /// Clash Mi est-elle installée ? (méthode recommandée)
+    @Published private(set) var clashMiInstalled: Bool = false
 
     /// Schéma d'URL utilisé pour le retour dans Note's : « notes » (ou notes2/notes3)
     /// en priorité, jamais « livecontainer » quand un schéma Note's est déclaré.
     private(set) var ourScheme: String = "notes"
 
     let appStoreURL = URL(string: "https://apps.apple.com/app/id6755608044")!
+    let clashMiAppStoreURL = URL(string: "https://apps.apple.com/app/clash-mi/id6744321968")!
+    let clashMiProfileURL = URL(
+        string: "https://raw.githubusercontent.com/StikDebug/StikDebug/refs/heads/main/loopback.yaml"
+    )!
+    let clashMiInstallProfileURL = URL(
+        string: "clashmi://install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FStikDebug%2FStikDebug%2Frefs%2Fheads%2Fmain%2Floopback.yaml&name=loopback.yaml"
+    )!
+    let clashMiConnectURL = URL(string: "clashmi://connect")!
     private let baseSchemeURL = URL(string: "localdevvpn://")!
+    private let clashMiSchemeURL = URL(string: "clashmi://")!
 
     private init() {
         ourScheme = Self.preferredCallbackScheme()
@@ -47,6 +60,7 @@ final class LocalDevVPNManager: ObservableObject {
     }
 
     func refresh() {
+        clashMiInstalled = UIApplication.shared.canOpenURL(clashMiSchemeURL)
         appInstalled = UIApplication.shared.canOpenURL(baseSchemeURL)
     }
 
@@ -63,5 +77,45 @@ final class LocalDevVPNManager: ObservableObject {
     /// Ouvre simplement LocalDevVPN (réglages, statut, journal).
     func openApp() {
         UIApplication.shared.open(baseSchemeURL)
+    }
+
+    /// Ouvre Clash Mi (l'utilisateur active le VPN loopback.yaml s'il ne l'est pas).
+    func openClashMi() {
+        UIApplication.shared.open(clashMiSchemeURL)
+    }
+
+    /// Demande à Clash Mi de se connecter au profil loopback.yaml.
+    func connectClashMi() {
+        UIApplication.shared.open(clashMiConnectURL)
+    }
+
+    /// Ouvre l'import du profil loopback.yaml dans Clash Mi (ou l'App Store).
+    func importClashMiProfile() {
+        refresh()
+        if clashMiInstalled {
+            UIApplication.shared.open(clashMiInstallProfileURL)
+        } else {
+            UIApplication.shared.open(clashMiAppStoreURL)
+        }
+    }
+
+    /// Ouvre l'app de boucle locale la plus adaptée, comme StikDebug :
+    /// Clash Mi (loopback.yaml) d'abord, LocalDevVPN si installée, puis sing-box.
+    /// `fallback` est appelé si aucune app n'est disponible (→ assistant).
+    func openLoopbackChain(fallback: @escaping () -> Void) {
+        refresh()
+        if clashMiInstalled {
+            connectClashMi()
+            return
+        }
+        if appInstalled {
+            openAndEnable()
+            return
+        }
+        if let sing = URL(string: "sing-box://"), UIApplication.shared.canOpenURL(sing) {
+            UIApplication.shared.open(sing)
+            return
+        }
+        fallback()
     }
 }

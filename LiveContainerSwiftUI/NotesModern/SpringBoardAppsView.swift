@@ -48,6 +48,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     @State private var choosingAndroid = false
     @StateObject private var androidLibrary = AndroidLibrary.shared
     @State private var androidDetailEntry: AndroidLibraryEntry?
+    @State private var androidLaunchEntry: AndroidLibraryEntry?
+    @State private var androidPreparedImport: AndroidImporter.Prepared?
+    @State private var showAndroidRuntimeChoice = false
     @State private var errorShow = false
     @State private var errorInfo = ""
 
@@ -335,43 +338,45 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 androidDetailEntry = nil
             }
         }
-    }
-
-    /// Import d'un APK/XAPK/APKM/APKS : copie dans Documents/Android + inscription bibliothèque.
-    private func handleAndroidImport(_ urls: [URL]) {
-        var imported = 0
-        var lastError: String?
-        for url in urls {
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            let ext = url.pathExtension.lowercased()
-            guard ["apk", "xapk", "apkm", "apks", "obb"].contains(ext) else { continue }
-            let dest = androidLibrary.importDirectory.appendingPathComponent(url.lastPathComponent)
-            do {
-                if FileManager.default.fileExists(atPath: dest.path) {
-                    try FileManager.default.removeItem(at: dest)
+        .fullScreenCover(item: $androidLaunchEntry) { entry in
+            AndroidLaunchView(entry: entry)
+        }
+        .sheet(isPresented: $showAndroidRuntimeChoice, onDismiss: { androidPreparedImport = nil }) {
+            if let prepared = androidPreparedImport {
+                AndroidRuntimeChoiceSheet(entries: prepared.packages) { runtimes in
+                    AndroidImporter.commit(prepared, runtimes: runtimes, into: androidLibrary)
+                    showAndroidRuntimeChoice = false
+                    let count = prepared.packages.count
+                    let translation = prepared.packages.filter { (runtimes[$0.id] ?? .emulation) == .translation }.count
+                    var text = "\(count) titre(s) importé(s)"
+                    if translation > 0 { text += " — \(translation) en translation layer, \(count - translation) en moteur APK" }
+                    if !prepared.obbs.isEmpty { text += " · OBB rattaché(s)" }
+                    LogManager.shared.addInfoLog("Android : \(text).")
+                } onCancel: {
+                    showAndroidRuntimeChoice = false
                 }
-                try FileManager.default.copyItem(at: url, to: dest)
-                androidLibrary.add(entry: AndroidLibraryEntry(
-                    id: UUID(),
-                    name: url.deletingPathExtension().lastPathComponent,
-                    package: "—",
-                    fileName: url.lastPathComponent,
-                    format: ext,
-                    addedAt: Date(),
-                    hasOBB: ext == "obb"
-                ))
-                imported += 1
-            } catch {
-                lastError = error.localizedDescription
             }
         }
-        if imported > 0 {
-            LogManager.shared.addInfoLog("Android : \(imported) titre(s) importé(s) — badge APK dans la bibliothèque.")
-        }
-        if let lastError {
-            errorInfo = "Import APK impossible : \(lastError)"
+    }
+
+    /// Import d'un APK/XAPK/APKM/APKS (+ OBB) : copie dans Documents/Android,
+    /// puis demande la méthode de lancement (Moteur APK ou Translation layer).
+    private func handleAndroidImport(_ urls: [URL]) {
+        let prepared = AndroidImporter.prepare(urls: urls, into: androidLibrary)
+        if !prepared.errors.isEmpty {
+            errorInfo = "Import APK impossible : \(prepared.errors.joined(separator: " ; "))"
             errorShow = true
+        }
+        if !prepared.packages.isEmpty {
+            androidPreparedImport = prepared
+            showAndroidRuntimeChoice = true
+        } else if !prepared.obbs.isEmpty {
+            var attached = 0
+            for obb in prepared.obbs where androidLibrary.attachOBB(named: obb) { attached += 1 }
+            if attached == 0 {
+                errorInfo = "OBB copié, mais aucune app correspondante dans la bibliothèque."
+                errorShow = true
+            }
         }
     }
 
@@ -425,7 +430,15 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                                 }
                                 ForEach(androidItems(onPage: pageIdx, perPage: perPage, ipaTotal: ipaTotal)) { entry in
                                     AndroidAppIconCell(entry: entry, metrics: metrics) {
-                                        androidDetailEntry = entry
+                                        if isJiggling {
+                                            androidDetailEntry = androidLibrary.entry(withID: entry.id) ?? entry
+                                        } else {
+                                            // Lancement direct avec la méthode choisie à l'import
+                                            // (la vue de lancement active le JIT si besoin).
+                                            androidLaunchEntry = androidLibrary.entry(withID: entry.id) ?? entry
+                                        }
+                                    } onInfo: {
+                                        androidDetailEntry = androidLibrary.entry(withID: entry.id) ?? entry
                                     }
                                 }
                             }
@@ -1532,7 +1545,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     func jitLaunch(withPID pid: Int, withScript script: String?, appName: String) async {
         await MainActor.run {
             let encodedData = script?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
-            if let jitEnabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType")) {
+            if let jitEnabler = Optional(JITEnablerType.current(in: LCUtils.appGroupUserDefault)) {
                 if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
                     let encoded = encodedData.map { "&script=\($0)" } ?? ""
                     if let url = URL(string: "stosdebug://enableJIT?bundleId=\(Bundle.main.bundleIdentifier!)&appName=\(appName)&pid=\(pid)&forcePID=true\(encoded)") {

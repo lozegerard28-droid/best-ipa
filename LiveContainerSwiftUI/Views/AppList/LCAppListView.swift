@@ -1084,7 +1084,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             let encodedData = script?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
                 
             
-            if let jitEnabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType")) {
+            if let jitEnabler = Optional(JITEnablerType.current(in: LCUtils.appGroupUserDefault)) {
                 if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
                     let encoded = encodedData.map { "&script=\($0)" } ?? ""
                     if jitEnabler == .StosDebugLC {

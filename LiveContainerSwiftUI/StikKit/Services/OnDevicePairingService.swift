@@ -3,6 +3,7 @@ import Darwin
 import Foundation
 import Network
 import UIKit
+import dnssd
 import idevice
 
 enum OnDevicePairingPhase: Equatable {
@@ -33,6 +34,14 @@ enum OnDevicePairingMode: Equatable {
 final class OnDevicePairingService: ObservableObject {
     static let shared = OnDevicePairingService()
 
+    /// L'appairage sans ordinateur (héberger un hôte appairable) exige iOS 27+.
+    static var isPhonePairingSupported: Bool {
+        if #available(iOS 27.0, *) { return true }
+        return false
+    }
+    /// Comme Husk : un appairage laissé ouvert est arrêté au bout de 5 minutes.
+    private static let pairingTimeout: TimeInterval = 300
+
     @Published private(set) var phase: OnDevicePairingPhase = .idle
     @Published private(set) var mode: OnDevicePairingMode?
     @Published private(set) var appleTVDevices: [AppleTVPairingDevice] = []
@@ -44,7 +53,8 @@ final class OnDevicePairingService: ObservableObject {
 
     private let localNetwork = PairingLocalNetworkAuthorization()
     private let appleTVDiscovery = AppleTVPairingDiscovery()
-    private var netService: NetService?
+    private var dnsService: DNSServiceRef?
+    private var timeoutTimer: Timer?
     private var listenerFD: Int32 = -1
     private var operationID: UUID?
     private var phoneOperationID: UUID?
@@ -67,11 +77,16 @@ final class OnDevicePairingService: ObservableObject {
         clearExport()
         mode = nil
         pairingCode = nil
+        if advertisePhone && !Self.isPhonePairingSupported {
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            phase = .failed("L'appairage sans ordinateur nécessite iOS 27 ou ultérieur (cet appareil : \(version.majorVersion).\(version.minorVersion)). Importe un fichier d'appairage créé sur ordinateur (ou depuis SideStore), ou utilise un autre appareil sous iOS 27.")
+            return
+        }
         let operationID = UUID()
         self.operationID = operationID
         phoneOperationID = advertisePhone ? operationID : nil
         phase = .discovering
-        if advertisePhone, #available(iOS 27.0, *) {
+        if advertisePhone {
             startPairingActivity()
             startKeepAlive()
         }
@@ -93,9 +108,26 @@ final class OnDevicePairingService: ObservableObject {
                 self.appleTVDiscovery.start()
             }
             if advertisePhone {
+                self.scheduleTimeout(operationID: operationID)
                 self.runPairing(operationID: operationID)
             }
         }
+    }
+
+    private func scheduleTimeout(operationID: UUID) {
+        timeoutTimer?.invalidate()
+        let timer = Timer(timeInterval: Self.pairingTimeout, repeats: false) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.phoneOperationID == operationID else { return }
+                self.operationID = nil
+                self.phoneOperationID = nil
+                self.closeListener()
+                self.stopAdvertising()
+                self.finish(.failure("Délai d'appairage dépassé (5 min). Relance l'appairage quand tu es prêt à valider dans Réglages."))
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        timeoutTimer = timer
     }
 
     func pairAppleTV(_ device: AppleTVPairingDevice) {
@@ -141,6 +173,8 @@ final class OnDevicePairingService: ObservableObject {
     func cancel() {
         operationID = nil
         phoneOperationID = nil
+        timeoutTimer?.invalidate()
+        timeoutTimer = nil
         appleTVDiscovery.stop()
         appleTVPINSession?.cancel()
         appleTVPINSession = nil
@@ -215,6 +249,8 @@ final class OnDevicePairingService: ObservableObject {
     }
 
     private func finish(_ result: OnDevicePairingResult) {
+        timeoutTimer?.invalidate()
+        timeoutTimer = nil
         stopKeepAlive()
         pairingCode = nil
         switch result {
@@ -551,22 +587,68 @@ final class OnDevicePairingService: ObservableObject {
         ))
     }
 
+    /// Publie le service `_remotepairing-pairable-host._tcp` via mDNSResponder
+    /// (dns_sd), comme Husk : seul le Réseau local est requis, pas l'entitlement
+    /// multicast. Les erreurs de publication remontent à l'écran (au lieu d'un
+    /// échec silencieux).
     private func startAdvertising(serviceID: String, port: UInt16, txt: [String: Data]) {
         stopAdvertising()
-        let service = NetService(
-            domain: "",
-            type: "_remotepairing-pairable-host._tcp.",
-            name: serviceID,
-            port: Int32(port)
+        var record = TXTRecordRef()
+        TXTRecordCreate(&record, 0, nil)
+        defer { TXTRecordDeallocate(&record) }
+        for (key, value) in txt where key.utf8.count <= 255 {
+            let length = UInt8(min(value.count, 255))
+            value.withUnsafeBytes { raw in
+                _ = TXTRecordSetValue(&record, key, length, raw.baseAddress)
+            }
+        }
+
+        PairingAdvertisingRelay.shared.handler = { [weak self] error in
+            self?.advertisingFailed(error)
+        }
+        var service: DNSServiceRef?
+        let error = DNSServiceRegister(
+            &service,
+            0,
+            0,
+            serviceID,
+            "_remotepairing-pairable-host._tcp",
+            nil,
+            nil,
+            port.bigEndian,
+            TXTRecordGetLength(&record),
+            TXTRecordGetBytesPtr(&record),
+            pairingAdvertisingCallback,
+            nil
         )
-        service.setTXTRecord(NetService.data(fromTXTRecord: txt))
-        netService = service
-        service.publish()
+        guard error == DNSServiceErrorType(kDNSServiceErr_NoError), let service else {
+            advertisingFailed(error)
+            return
+        }
+        DNSServiceSetDispatchQueue(service, .main)
+        dnsService = service
+    }
+
+    private func advertisingFailed(_ error: DNSServiceErrorType) {
+        guard phase.isRunning else { return }
+        let message: String
+        if error == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) {
+            message = "Note's n'a pas l'autorisation Réseau local. Autorise-la dans Réglages › Apps › Note's, puis relance l'appairage."
+        } else {
+            message = "Impossible d'annoncer Note's sur le réseau local (Bonjour \(error)). Vérifie que le Wi-Fi est activé, puis relance l'appairage."
+        }
+        operationID = nil
+        phoneOperationID = nil
+        closeListener()
+        stopAdvertising()
+        finish(.failure(message))
     }
 
     private func stopAdvertising() {
-        netService?.stop()
-        netService = nil
+        if let service = dnsService {
+            DNSServiceRefDeallocate(service)
+            dnsService = nil
+        }
     }
 
     private func closeListener() {
@@ -600,10 +682,11 @@ final class OnDevicePairingService: ObservableObject {
             .pairingSetup,
             detail: String(localized: "In Settings, go to Privacy & Security → Developer Mode. Then tap “Pair with \(hostname)”.")
         )
-        if KeepAliveLiveActivity.isEnabled {
-            backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "NotesPairing") { [weak self] in
-                self?.endBackgroundTask()
-            }
+        // Toujours demander le délai de grâce en arrière-plan : même sans Live
+        // Activity, Note's reste éveillé le temps que l'utilisateur passe dans
+        // Réglages (l'audio silencieux prend ensuite le relais).
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "NotesPairing") { [weak self] in
+            self?.endBackgroundTask()
         }
     }
 
@@ -813,6 +896,20 @@ private let phonePairingPINCallback: @convention(c) (UnsafePointer<CChar>?, Unsa
     let session = Unmanaged<PhonePairingPINSession>.fromOpaque(context).takeUnretainedValue()
     let code = pin.flatMap { String(validatingUTF8: $0) } ?? ""
     session.handle(code)
+}
+
+/// Relaie les erreurs de publication Bonjour (callback C, thread mDNSResponder)
+/// vers le service sur le main actor.
+final class PairingAdvertisingRelay: @unchecked Sendable {
+    static let shared = PairingAdvertisingRelay()
+    var handler: ((DNSServiceErrorType) -> Void)?
+}
+
+private let pairingAdvertisingCallback: DNSServiceRegisterReply = { _, _, errorCode, _, _, _, _ in
+    guard errorCode != DNSServiceErrorType(kDNSServiceErr_NoError) else { return }
+    DispatchQueue.main.async {
+        PairingAdvertisingRelay.shared.handler?(errorCode)
+    }
 }
 
 private final class AppleTVPINSession: @unchecked Sendable {

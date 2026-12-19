@@ -18,7 +18,14 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
     case SideStore = 4
     case StosDebug = 5
     case StosDebugLC = 6
-    
+
+    /// Valeur enregistrée. Si l'utilisateur n'a jamais choisi de moteur,
+    /// StikDebug est le défaut (seul moteur compatible iOS 26+ avec LiveContainer).
+    static func current(in defaults: UserDefaults) -> JITEnablerType {
+        guard defaults.object(forKey: "LCJITEnablerType") != nil else { return .StikJIT }
+        return JITEnablerType(rawValue: defaults.integer(forKey: "LCJITEnablerType")) ?? .StikJIT
+    }
+
     var displayName: String {
         switch self {
         case .StikJIT: "StikDebug"
@@ -56,7 +63,7 @@ struct LCSettingsView: View {
     
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .StikJIT
     
     @State var store : Store = .Unknown
     

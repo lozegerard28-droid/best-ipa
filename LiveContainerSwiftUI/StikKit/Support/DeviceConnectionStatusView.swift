@@ -120,6 +120,8 @@ struct DeviceConnectionStatusView: View {
             isShowingLoopbackVPNSetup = true
             return
         }
-        LocalDevVPNManager.shared.openAndEnable()
+        LocalDevVPNManager.shared.openLoopbackChain {
+            isShowingLoopbackVPNSetup = true
+        }
     }
 }

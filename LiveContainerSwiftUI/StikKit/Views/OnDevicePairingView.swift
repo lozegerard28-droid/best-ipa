@@ -5,18 +5,18 @@ import UIKit
 
 struct OnDevicePairingView: View {
     @ObservedObject var service: OnDevicePairingService
-    @StateObject private var vpn = LocalDevVPNManager.shared
     @State private var appleTVPIN = ""
     @State private var pairingAppleTV = false
     @State private var showingAppPlacement = false
     @State private var showManualImporter = false
+    @State private var showLoopbackSetup = false
     @State private var loopbackStatus = -1 // -1 inconnu, 0 test, 1 OK, 2 échec
     @State private var manualImportMessage: String?
     @State private var manualImportSuccess = false
 
     var body: some View {
         Form {
-            vpnPrerequisite
+            loopbackInfoSection
             diagnosticsSection
             content
         }
@@ -56,54 +56,49 @@ struct OnDevicePairingView: View {
         }
     }
 
-    /// Prérequis : boucle locale (LocalDevVPN) active, sinon l'appairage échoue.
+    /// Info : la boucle locale ne sert PAS à l'appairage (réseau local uniquement),
+    /// elle sert ensuite au JIT, au GPS et aux outils.
     @ViewBuilder
-    private var vpnPrerequisite: some View {
-        Section(header: Text("Prérequis — boucle locale"), footer: Text("L'appairage passe par la boucle locale de l'appareil : LocalDevVPN doit être active (Wi-Fi connecté). Le bouton démarre LocalDevVPN puis revient ici automatiquement.")) {
-            HStack {
-                Label("LocalDevVPN", systemImage: "checkmark.shield.fill")
-                    .foregroundColor(vpn.appInstalled ? .green : .orange)
-                Spacer()
-                Text(vpn.appInstalled ? "Installée — active-la si besoin" : "Absente")
-                    .font(.caption)
-                    .foregroundColor(vpn.appInstalled ? .green : .orange)
+    private var loopbackInfoSection: some View {
+        Section(header: Text("Boucle locale (pour le JIT ensuite)"), footer: Text("L'appairage passe par le Wi-Fi / réseau local, pas par le VPN : aucune boucle locale n'est nécessaire pour appairer. La boucle locale (10.7.0.1) sert ensuite au JIT, au GPS et aux outils — configure-la avec Clash Mi et le profil loopback.yaml.")) {
+            Button {
+                showLoopbackSetup = true
+            } label: {
+                Label("Configurer la boucle locale (Clash Mi)", systemImage: "network")
             }
-            if vpn.appInstalled {
-                Button {
-                    vpn.openAndEnable()
-                } label: {
-                    Label("Activer la boucle locale maintenant", systemImage: "play.circle.fill")
-                }
-            } else {
-                Link(destination: vpn.appStoreURL) {
-                    Label("Installer LocalDevVPN (App Store)", systemImage: "arrow.down.app")
-                }
+            .sheet(isPresented: $showLoopbackSetup) {
+                LoopbackVPNSetupView()
             }
         }
     }
 
+    private var osVersionText: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(v.majorVersion).\(v.minorVersion)"
+    }
+
     @ViewBuilder
     private var diagnosticsSection: some View {
-        Section(header: Text("Diagnostic"), footer: Text("Le test vérifie que la boucle locale répond réellement (lockdownd via LocalDevVPN). Sans boucle active, « Pair with Note's » ne peut pas apparaître sur l'autre appareil.")) {
+        Section(header: Text("Diagnostic"), footer: Text("Le test vérifie que la boucle locale (10.7.0.1) répond pour le JIT — l'appairage lui-même n'en a pas besoin.")) {
             Button {
                 testLoopback()
             } label: {
-                Label("Tester la boucle locale", systemImage: "network.badge.shield.half.filled")
+                Label("Tester la boucle locale (JIT)", systemImage: "network.badge.shield.half.filled")
             }
             switch loopbackStatus {
             case 0:
                 HStack { ProgressView(); Text("Test en cours…").foregroundColor(.secondary) }
             case 1:
-                Label("Boucle locale ACTIVE — lance l'appairage maintenant", systemImage: "checkmark.circle.fill").foregroundColor(.green)
+                Label("Boucle locale ACTIVE — prête pour le JIT", systemImage: "checkmark.circle.fill").foregroundColor(.green)
             case 2:
-                Label("Boucle locale INACTIVE — active LocalDevVPN (ci-dessus) puis re-teste", systemImage: "xmark.circle.fill").foregroundColor(.red)
+                Label("Boucle locale INACTIVE — configure Clash Mi (ci-dessus) puis re-teste", systemImage: "xmark.circle.fill").foregroundColor(.red)
             default:
                 EmptyView()
             }
             HStack {
                 Text("iOS de cet appareil")
                 Spacer()
-                Text("\(ProcessInfo.processInfo.operatingSystemVersion.majorVersion).\(ProcessInfo.processInfo.operatingSystemVersion.minorVersion)")
+                Text(osVersionText)
                     .foregroundColor(.secondary)
             }
             HStack {
@@ -151,11 +146,16 @@ struct OnDevicePairingView: View {
         switch service.phase {
         case .idle:
             Section {
-                Button {
-                    pairingAppleTV = false
-                    service.start(discoverAppleTVs: false)
-                } label: {
-                    Label("Appairer un iPhone ou iPad", systemImage: "iphone")
+                if OnDevicePairingService.isPhonePairingSupported {
+                    Button {
+                        pairingAppleTV = false
+                        service.start(discoverAppleTVs: false)
+                    } label: {
+                        Label("Appairer cet iPhone / iPad", systemImage: "iphone")
+                    }
+                } else {
+                    Label("Appairage sur l'appareil : iOS 27 requis (cet appareil : \(osVersionText))", systemImage: "exclamationmark.triangle")
+                        .foregroundColor(.orange)
                 }
                 Button {
                     pairingAppleTV = true
@@ -164,7 +164,7 @@ struct OnDevicePairingView: View {
                     Label("Appairer une Apple TV", systemImage: "appletv")
                 }
             } footer: {
-                Text("Appairage sur l'appareil : l'AUTRE iPhone/iPad doit être sous iOS/iPadOS 26 ou 27, sur le même Wi-Fi, avec le Mode développeur activé — il affiche alors « Pair with Note's » dans Réglages › Confidentialité et sécurité › Mode développeur. Sous iOS 17.4 à 25, Apple n'affiche pas ce réglage : utilise l'import ci-dessous avec un fichier créé sur ordinateur (iloader, Sideloadly, idevicepair).")
+                Text("Sans ordinateur (iOS/iPadOS 27 ou ultérieur) : touche « Appairer cet iPhone / iPad », puis va dans Réglages › Confidentialité et sécurité › Mode développeur › « Pair with Note's » et saisis le code affiché ici. Tu peux aussi appairer un autre iPhone/iPad sous iOS 27+ sur le même Wi-Fi. Sous iOS 17.4 à 26, Apple n'affiche pas ce réglage : importe un fichier créé sur ordinateur (iloader, Sideloadly, SideStore) ou depuis SideStore.")
             }
 
             Section(header: Text("Fichier d'appairage existant"), footer: Text("Importe un fichier créé sur ordinateur, par SideStore (intégré ou installé) ou par une autre app (.plist / .mobiledevicepairing). Il sera utilisé par le JIT, le GPS et les outils dès la boucle locale active.")) {
@@ -210,7 +210,7 @@ struct OnDevicePairingView: View {
                     Text("Sur l'Apple TV : Réglages › Télécommandes et appareils › App et appareils distants.")
                 }
             } else {
-                Section(header: Text("En attente"), footer: Text("Garde cette page ouverte : Note's annonce sa présence tant que cet écran est actif. La boucle locale (LocalDevVPN) doit être active — c'est elle qui porte la connexion d'appairage.")) {
+                Section(header: Text("En attente de l'appareil"), footer: Text("L'appairage utilise le réseau local (Wi-Fi), pas le VPN. Note's continue de fonctionner en arrière-plan quand tu passes dans Réglages.")) {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text("Note's est détectable…")
@@ -223,11 +223,12 @@ struct OnDevicePairingView: View {
                             Label("Ouvrir Réglages", systemImage: "gear")
                         }
                     }
-                    guideStep(1, "Ouvre Réglages sur l'appareil à appairer (iOS 26/27 requis).")
-                    guideStep(2, "Va dans Confidentialité et sécurité → Mode développeur.")
+                    guideStep(1, "Ouvre Réglages sur cet iPhone/iPad (ou l'autre appareil à appairer, sous iOS/iPadOS 27 ou ultérieur).")
+                    guideStep(2, "Confidentialité et sécurité → Mode développeur.")
                     guideStep(3, "Touche « Pair with \(service.hostname) ».")
+                    guideStep(4, "Saisis le code affiché par Note's.")
                 } header: {
-                    Text("Sur l'iPhone ou l'iPad à appairer")
+                    Text("Pair with \(service.hostname)")
                 }
             }
             cancelSection
@@ -252,9 +253,16 @@ struct OnDevicePairingView: View {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text(service.mode == .appleTV
-                             ? "Pairing with \(service.selectedAppleTVName ?? "Apple TV")…"
-                             : "Confirming the iPhone or iPad pairing…")
+                             ? "Appairage avec \(service.selectedAppleTVName ?? "Apple TV")…"
+                             : "Confirmation de l'appairage…")
                     }
+                }
+            }
+            if service.pairingCode == nil {
+                Section {
+                    Text("Confirme sur l'iPhone/iPad dans Réglages › Mode développeur si demandé. Le code s'affiche ici dès qu'il est requis.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
             }
             cancelSection

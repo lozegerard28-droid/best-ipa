@@ -20,19 +20,15 @@ enum JITExecution {
         let failure: Error?
         do {
             let configuration = try waitForDevice()
-            let script: (data: Data, name: String)? = {
-                if let scriptData {
-                    return (data: scriptData, name: scriptName ?? bundleID ?? "Script")
-                }
-                if let preferred = bundleID.flatMap({ ScriptStore.preferredScript(for: $0) }) {
-                    return (data: preferred.data, name: preferred.name)
-                }
-                return Self.defaultBundledScript()
-            }()
-            // Le script JS fait partie du protocole : c'est lui qui arme les points
-            // d'arrêt JIT26 et CONFIRME le détachement du débogueur. Sans script,
-            // le « D » renvoie autre chose que OK → « could not confirm detach ».
-            let callback: DebugAppCallback? = if let script {
+            let script = scriptData.map { (data: $0, name: scriptName ?? bundleID ?? "Script") }
+                ?? bundleID.flatMap { ScriptStore.preferredScript(for: $0) }
+            // Un script n'est nécessaire que sur TXM/SPTM (iOS 26+), et seulement pour
+            // les apps qui implémentent le protocole brk #0xf00d (scriptData explicite
+            // ou script assigné/auto). Pour Note's lui-même ou une app ordinaire, un
+            // simple vAttach + D suffit : forcer universal.js bloquait le script en
+            // attente d'un brk qui n'arrive jamais (→ « detach » non confirmé).
+            // Comportement identique à StikDebug upstream.
+            let callback: DebugAppCallback? = if ProcessInfo.processInfo.hasTXM, let script {
                 scriptCallback(data: script.data, name: script.name, resumeBundleID: pid == nil ? nil : bundleID,
                                keepAlive: keepAlive, onScriptReady: onScriptReady)
             } else {
@@ -68,23 +64,6 @@ enum JITExecution {
         }
         let (work, activityEnd) = keepAlive.complete(error: failure)
         return Outcome(work: work, error: failure, activityEnd: activityEnd)
-    }
-
-    /// Script JIT par défaut embarqué : universal.js (TXM / protocole JIT26)
-    /// ou legacy.js selon le matériel — les deux vivent dans Resources/.
-    private static func defaultBundledScript() -> (data: Data, name: String)? {
-        let fileName = ProcessInfo.processInfo.hasTXM ? "universal" : "legacy"
-        // ScriptStore est un enum : son bundle est celui du framework, déjà couvert
-        // par JITEnableContext. Bundle(for:) exige une classe.
-        let bundles: [Bundle] = [Bundle.main, Bundle(for: JITEnableContext.self)]
-        for bundle in bundles {
-            if let url = bundle.url(forResource: fileName, withExtension: "js"),
-               let data = try? Data(contentsOf: url) {
-                return (data: data, name: "\(fileName).js")
-            }
-        }
-        LogManager.shared.addErrorLog("Script JIT \(fileName).js introuvable dans le bundle.")
-        return nil
     }
 
     private static func scriptCallback(data: Data, name: String, resumeBundleID: String?,

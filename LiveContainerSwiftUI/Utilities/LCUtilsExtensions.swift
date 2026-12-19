@@ -215,16 +215,17 @@ extension LCUtils {
             return true
         }
         
-        guard let groupUserDefaults = UserDefaults(suiteName: LCSharedUtils.appGroupID()),
-              let jitEnabler = JITEnablerType(rawValue: groupUserDefaults.integer(forKey: "LCJITEnablerType")) else {
+        guard let groupUserDefaults = UserDefaults(suiteName: LCSharedUtils.appGroupID()) else {
             return false
         }
+        let jitEnabler = JITEnablerType.current(in: groupUserDefaults)
         
         if(jitEnabler == .SideJITServer){
             guard
                   let sideJITServerAddress = groupUserDefaults.string(forKey: "LCSideJITServerAddress"),
                   let deviceUDID = groupUserDefaults.string(forKey: "LCDeviceUDID"),
                   !sideJITServerAddress.isEmpty && !deviceUDID.isEmpty else {
+                onServerMessage?("Aucun serveur JIT configuré : renseigne l'adresse du serveur et l'UDID dans Réglages › Exécution & Multitâche, ou choisis StikDebug comme moteur JIT.")
                 return false
             }
             
@@ -300,6 +301,13 @@ extension LCUtils {
                 launchURLStr += "&script=\(script)"
             }
             
+            if jitEnabler == .StosDebug {
+                guard let schemeURL = URL(string: "stosdebug://") else { return false }
+                if !UIApplication.shared.canOpenURL(schemeURL) {
+                    onServerMessage?("StosDebug n'est pas installé (ou son schéma stosdebug:// n'est pas déclaré).")
+                    return false
+                }
+            }
             if jitEnabler == .StosDebugLC {
                 let encodedStr = Data(launchURLStr.utf8).base64EncodedString()
 
@@ -409,7 +417,12 @@ extension LCUtils {
                 onServerMessage?("JIT acquisition will continue in another LiveContainer.")
                 
             } else {
-                launchURL = URL(string: launchURLStr)!
+                guard let url = URL(string: launchURLStr) else { return false }
+                guard UIApplication.shared.canOpenURL(url) else {
+                    onServerMessage?("StikDebug n'est pas installé sur cet iPhone (aucune app ne répond à stikjit://). Installe StikDebug, ou utilise SideStore/une autre méthode dans Réglages › Moteur JIT.")
+                    return false
+                }
+                launchURL = url
                 onServerMessage?("JIT acquisition will continue in StikDebug.")
             }
             await UIApplication.shared.open(launchURL)

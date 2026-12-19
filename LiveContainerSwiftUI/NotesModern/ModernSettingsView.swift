@@ -47,7 +47,7 @@ struct ModernSettingsView: View {
 
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var sideJITServerAddress: String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID: String = ""
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .SideJITServer
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
     @AppStorage("LCSelected32BitEmulator", store: LCUtils.appGroupUserDefault) private var selected32BitEmulator: String = ""
 
     // Developer Settings
@@ -457,6 +457,10 @@ struct ModernSettingsView: View {
                             title: "Moteur JIT"
                         )
                     }
+
+                    Text("Choisis le moteur externe qui active le JIT au lancement d'une app. Pour activer le JIT de Note's sans app externe : Outils › Activer le JIT pour Note's (appairage + boucle locale requis).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
 
                     if jitEnabler == .SideJITServer || jitEnabler == .JITStreamerEBLegacy {
                         HStack {
