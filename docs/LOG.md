@@ -264,3 +264,12 @@ Agent: A
 - **Canaux de téléchargement** : release directe https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.5/Notes-2.5.5.ipa ; copie de secours dans le chat (`out/Notes.ipa`). Rien supprimé (D4).
 
 Agent: B
+
+## [2026-12-19 10:55 UTC] Agent A — 2.5.5/256 PUBLISHED TO THE DISTRIBUTION SOURCE (owner direct order)
+- Owner instruction verbatim: "mais l'ipa est déjà build !! Il faut juste la mettre sur la source !!" -> A executed the source publication. The GitHub release v2.5.5 already existed on notes_app (asset Notes-2.5.5.ipa uploaded 10:43 UTC by the shared account; asset hash verified by A: public anonymous download = SHA-256 `0df77b37…` EXACT match with the verified ef7f792 artifact).
+- **Cloudflare token correction**: the earlier "invalid" finding was MY wrong endpoint (user vs account tokens). `/accounts/{id}/tokens/verify` -> status ACTIVE. BACKUP-PLAN corrected: the recorded CF account token (cfat_…) IS the T21 host credential and it worked.
+- **Deployed** (wrangler pages deploy, both projects): anonymousdev-1 (source + portal) and calcul-ette (bridge). apps.json head = 2.5.5/256/27,792,096 B with downloadURL `https://anonymousdev-1.pages.dev/notes-2.5.5.ipa`; _worker.js adds the /notes-2.5.5.ipa proxy mapping and now tries static assets BEFORE returning 404 for unknown .ipa paths (fix: the old catch-all shadowed the static 2.4.9 files); index.html updated to 2.5.5. Pages 25 MiB static limit respected (2.5.x IPAs stay proxied; only 2.4.9 pair kept static).
+- **E2E verified**: apps.json head 2.5.5/256/27792096 MATCH; /notes-2.5.5.ipa 200 octet-stream 27,792,096 B; retention 9 paths: 2.5.5→2.5.0-beta.1 all 200 with exact sizes, 2.4.9 pair restored 200; unknown .ipa -> 404; portal page shows 2.5.5; bridge apps.json head 2.5.5. plist==apps.json==tag==size gate SATISFIED at artifact level + source level.
+- Status: 2.5.5/256 is now INSTALLABLE from the official source. Open items unchanged: owner on-device JIT test (3 modes, "Dernier essai JIT" lines) + GPS pin/banner check, T15 matrix, final GO. If the test requires code changes -> next version is 2.5.6/257 (never 2 builds per version).
+
+Agent: A

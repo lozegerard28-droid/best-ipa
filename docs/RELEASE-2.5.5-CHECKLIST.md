@@ -25,3 +25,5 @@ Candidate SHA: `feat/apk-icons-pairing-jit` @ `ef7f792` (T10 + raw debugserver d
 - [2026-12-19] Artifact 17305265869 independently verified by A: 27,766,127 B, SHA-256 `a17ba76a706a98f40bce08e5d377c61385e899cc39e64df49d4310ecae3fa093`, plist 2.5.5/256, 4 scripts + loopback.yaml, ground-truth markers 7/7, zero traces. JIT ground truth (SS8(d)) now IN the build: CS_DEBUGGED before/after + RWX TXM probe + verdict in "Dernier essai JIT".
 
 - [2026-12-19 11:05] Candidate moved to ef7f792 (GPS fixes on top of JIT ground truth). Artifact 17305265869 verified by A (SHA exact match `0df77b37…`). Blockers unchanged: owner device test (JIT per mode + GPS pins/banner), T15 matrix, GO.
+
+- [2026-12-19 10:55 UTC] **PUBLISHED TO THE SOURCE (owner direct order)**: release v2.5.5 (notes_app 488998230, asset hash-verified) + apps.json/worker deployed to anonymousdev-1 + calcul-ette via valid CF account token. E2E: head 2.5.5/256/27,792,096; /notes-2.5.5.ipa 200 exact size; retention 9 paths; unknown .ipa 404. Remaining for FINAL: owner device test (JIT x3 modes + GPS), T15 matrix, GO. Any code change -> 2.5.6/257.
