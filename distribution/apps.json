@@ -147,18 +147,27 @@
       "name": "Note's",
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
-      "subtitle": "Lanceur d'apps caché — JIT, Android natif (translation layer), VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.5 :\n• Version propre : retrait complet de l'ajout de pas dans Santé (non disponible avec une signature gratuite). Le simulateur GPS reste inchangé.\n• Translation layer natif pour les apps Android (le moteur APK/émulation est retiré).\n• Onglet Outils : appairage sur l'appareil, JIT, console, processus, infos appareil, GPS hors ligne, scripts, profils.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
+      "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — beta StikKit (phase A de l'intégration) :\n• Onglet Outils : appairage sur l'appareil, activation du JIT, console, processus, infos appareil, simulation GPS, scripts, profils et expirations — nativement, sans autre app.\n• Onglet Husk : bibliothèque Android avec import .apk / .xapk / .apkm / .apks (les moteurs d'exécution arrivent avec la phase suivante).\n• Réglages › Débogage & Android.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Le code secret, les notes et les apps invitées existants sont conservés à la mise à jour.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.6",
+          "buildVersion": "272",
+          "date": "2026-12-19T22:07:05Z",
+          "localizedDescription": "**Note's 2.8.6** (272) — Texte net : rendu natif du translation layer\n\n• RENDU NATIF (correctif du texte flou) : la base Husk rendait l'écran Android en 2× ; sur un écran 3× le texte était agrandi par le GPU et paraissait flou. Note's rend maintenant avec tous les pixels de l'écran (blit 1:1) — le texte est net.\n• Réglages › Android › « Résolution de rendu » : Native (recommandé), Qualité 2×, Équilibrée 1,5×, Performance 1× (si un jeu manque de fluidité). Pris en compte au prochain lancement de l'app.\n• CI : 4 variantes vertes + garde 2.8.6 (marqueurs TL/GPS/Prism + « Résolution de rendu » ; HealthKit toujours retiré ; moteur APK toujours retiré).\n• Tout le reste inchangé : translation layer natif, GPS carte + hors ligne, tracé au-dessus des tuiles, panneau compact, Prism, JIT + diagnostic, appairage.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
+          "size": 103720239,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.5",
           "buildVersion": "271",
-          "date": "2026-12-19T20:50:00Z",
-          "localizedDescription": "**Note's 2.8.5** (271) — Version propre : ajout de pas dans Santé retiré\n\n• RETRAIT COMPLET de l'ajout de pas dans Santé (Outils › Ajouter des pas et pas automatiques pendant les trajets à pied) : ce droit n'est pas disponible avec une signature Apple gratuite. Le simulateur GPS reste inchangé (aperçu, vitesse − / +, voiture / à pied).\n• MOTEUR APK TOUJOURS RETIRÉ : translation layer natif uniquement, plus de disque de 2,06 Go à télécharger (disque existant libéré au lancement).\n• Inclut 2.8.4/2.8.3 : translation layer seul, tracé d'itinéraire visible au-dessus des tuiles, panneau du bas compact, Prism, appairage, JIT, GPS hors ligne.\n• IPA ~103,7 Mo.",
+          "date": "2026-12-19T20:59:27Z",
+          "localizedDescription": "**Note's 2.8.5** (271) — Version propre : HealthKit entièrement retiré\n\n• HEALTHKIT RETIRÉ (code, droit, interface) : plus de pas Apple Santé, plus d'« Ajouter des pas », plus d'autorisation Santé — la signature ne peut plus jeter un droit inutile.\n• Tout le reste de la 2.8.4 est conservé : translation layer native (jeux arm64) seule mode, GPS carte + hors ligne, tracé au-dessus des tuiles + panneau compact, Prism, JIT avec diagnostic, appairage SideStore/PIN.\n• IPA 103,7 Mo. Garde CI run 50537428171 SUCCESS : aucun marqueur santé, aucun droit healthkit, TL/GPS/Prism présents.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.5.ipa",
           "size": 103716076,
           "minOSVersion": "15.0"
@@ -371,11 +380,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.8.5",
-      "versionDate": "2026-12-19T20:50:00Z",
-      "versionDescription": "**Note's 2.8.5** (271) — Version propre : ajout de pas dans Santé retiré\n\n• RETRAIT COMPLET de l'ajout de pas dans Santé (Outils › Ajouter des pas et pas automatiques pendant les trajets à pied) : ce droit n'est pas disponible avec une signature Apple gratuite. Le simulateur GPS reste inchangé (aperçu, vitesse − / +, voiture / à pied).\n• MOTEUR APK TOUJOURS RETIRÉ : translation layer natif uniquement, plus de disque de 2,06 Go à télécharger (disque existant libéré au lancement).\n• Inclut 2.8.4/2.8.3 : translation layer seul, tracé d'itinéraire visible au-dessus des tuiles, panneau du bas compact, Prism, appairage, JIT, GPS hors ligne.\n• IPA ~103,7 Mo.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.5.ipa",
-      "size": 103716076
+      "version": "2.8.4",
+      "versionDate": "2026-12-19T20:45:00Z",
+      "versionDescription": "**Note's 2.8.4** (270) — Pas Apple Santé + moteur retiré\n\n• SANTÉ (HealthKit, source « Note's », sans Raccourcis) : pendant une simulation à pied, les pas s'ajoutent au prorata de la distance (~1 330 pas/km), par petits blocs aléatoires ; Outils › Ajouter des pas : un nombre exact de pas réparti en blocs aléatoires à intervalles légèrement variables (~110 pas/min) jusqu'au total exact — indépendant du GPS, avec progression et annulation. Autorisation au premier usage (Réglages › Santé › Note's › Pas). ⚠️ le droit HealthKit doit être conservé par ta signature (Impactor/iloader le gardent ; SideStore peut le retirer — la page Diagnose affiche les droits).\n• MOTEUR APK RETIRÉ : plus d'émulation, plus de disque à télécharger, plus de choix de méthode à l'import — le translation layer natif est le seul mode (améliorations à venir).\n• Reprend la 2.8.3 : tracé au-dessus des tuiles, panneau compact, moteur GPS complet, Prism, version en bas des réglages.\n• IPA allégée de 22 Mo. Entitlement healthkit vérifié dans la signature (CI run 50533917020 SUCCESS).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.4.ipa",
+      "size": 103783567
     }
   ]
 }
