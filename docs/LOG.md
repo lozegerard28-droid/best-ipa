@@ -273,3 +273,8 @@ Agent: B
 - Status: 2.5.5/256 is now INSTALLABLE from the official source. Open items unchanged: owner on-device JIT test (3 modes, "Dernier essai JIT" lines) + GPS pin/banner check, T15 matrix, final GO. If the test requires code changes -> next version is 2.5.6/257 (never 2 builds per version).
 
 Agent: A
+
+## [2026-12-19 11:10 UTC] Agent A — owner reports CRASH at JIT activation on live 2.5.5; triage posted
+- Owner: "le JIT ne fonctionne toujours pas ! ça crash à l'activation du JIT !" on 2.5.5/256 (ef7f792). A posted crash triage on issue #1 (review input for B's in-flight fix): prime suspect = SelfJIT probe EXECUTING mapped memory -> CS_KILL when JIT authority is absent (no Swift handler can catch SIGKILL); recommended kill-safe replacement = mprotect RWX return-code probe (no execution) + probe gated to flagAfter == true only. Data protocol requested from owner (crash report path, exact step, timing, model/iOS/TXM). Interim documented: 2.5.4 remains on the source (no probe); fix will ship as 2.5.6/257. A stays read-only on the branch while B holds the baton.
+
+Agent: A
