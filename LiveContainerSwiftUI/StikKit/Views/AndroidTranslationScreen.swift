@@ -727,12 +727,20 @@ struct AndroidTranslationScreen: View {
     @State private var stats = "démarrage"
     @State private var barHidden = false
     @State private var showLog = false
+    /// Qualité de rendu (résolution) : native par défaut depuis la 2.8.6.
+    @State private var quality: TLRenderQuality = TLRenderQuality.current
+
+    /// Échelle transmise à la vue du runtime (la vue est créée une fois par app
+    /// et gardée pour la vie du processus : un changement s'applique au prochain lancement).
+    private var renderScale: CGFloat {
+        quality.scale(screenScale: UIScreen.main.scale)
+    }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             AndroidTLViewRepresentable(apk: plan.apk, extraApks: plan.extraApks, dataDir: plan.dataDir,
-                                       engine: plan.engine, portrait: plan.portrait, scale: 2,
+                                       engine: plan.engine, portrait: plan.portrait, scale: renderScale,
                                        onStats: { stats = $0 },
                                        onThreeFingerTap: { withAnimation(.easeInOut(duration: 0.15)) { barHidden.toggle() } })
                 .ignoresSafeArea()
@@ -747,6 +755,7 @@ struct AndroidTranslationScreen: View {
             AndroidTLOrientation.set(plan.portrait ? .portrait : .landscape)
             UIApplication.shared.isIdleTimerDisabled = true
             model.start()
+            LogManager.shared.addInfoLog("\(TLRenderQuality.logMarker) : \(quality.rawValue) (\(renderScale)×).")
             LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : écran ouvert — \(title) (\(plan.engineName)).")
         }
         .onDisappear {
@@ -777,6 +786,26 @@ struct AndroidTranslationScreen: View {
                 .foregroundColor(.white.opacity(0.85))
                 .lineLimit(1)
             Spacer()
+            Menu {
+                ForEach(TLRenderQuality.allCases) { option in
+                    Button {
+                        quality = option
+                        option.save()
+                    } label: {
+                        if quality == option {
+                            Label("\(option.title) — \(option.detail(screenScale: UIScreen.main.scale))", systemImage: "checkmark")
+                        } else {
+                            Text("\(option.title) — \(option.detail(screenScale: UIScreen.main.scale))")
+                        }
+                    }
+                }
+                Divider()
+                Text("Pris en compte au prochain lancement (redémarre Note's si une app tourne déjà).")
+            } label: {
+                Label("Qualité", systemImage: "rectangle.on.rectangle")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            .tint(.white)
             if AndroidTLView.activeView?.offersKeyboardButton == true, model.statusIsRunning {
                 Button {
                     AndroidTLView.activeView?.toggleKeyboardByHand()

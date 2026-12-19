@@ -18,6 +18,62 @@
 import Foundation
 import UIKit
 
+// MARK: - Qualité de rendu (résolution)
+
+/// Résolution à laquelle le translation layer dessine sa surface.
+/// Note's 2.8.6 : le défaut passe à la résolution native de l'écran (3× sur
+/// iPhone Pro). Husk 3.4 reste à 2× par défaut, ce qui rasterisait tout en 2×
+/// puis laissait iOS agrandir l'image : le texte paraissait mou. Les autres
+/// choix reprennent ceux de Husk (haute 2×, moyenne 1,5×, basse 1×).
+/// Marqueur CI : notes.tl.renderQuality
+enum TLRenderQuality: String, CaseIterable, Identifiable {
+    case native
+    case high
+    case medium
+    case low
+
+    static let defaultsKey = "notes.tl.renderQuality"
+    static let logMarker = "notes.tl.renderQuality"
+
+    var id: String { rawValue }
+
+    static var current: TLRenderQuality {
+        TLRenderQuality(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .native
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: Self.defaultsKey)
+    }
+
+    var title: String {
+        switch self {
+        case .native: return "Native"
+        case .high: return "2×"
+        case .medium: return "1,5×"
+        case .low: return "1×"
+        }
+    }
+
+    func detail(screenScale: CGFloat) -> String {
+        switch self {
+        case .native: return String(format: "%.0f× — résolution de l'écran, texte net", max(1, screenScale))
+        case .high: return "2× — qualité par défaut de Husk 3.4"
+        case .medium: return "1,5× — plus léger"
+        case .low: return "1× — le plus rapide"
+        }
+    }
+
+    /// Échelle demandée au runtime (pixels de la surface par point).
+    func scale(screenScale: CGFloat) -> CGFloat {
+        switch self {
+        case .native: return max(1, screenScale)
+        case .high: return 2
+        case .medium: return 1.5
+        case .low: return 1
+        }
+    }
+}
+
 // MARK: - Moteurs du runtime natif
 
 /// Les moteurs que le runtime natif pilote. Chacun dessine dans une
@@ -123,7 +179,8 @@ extension TLReport {
     /// nativement. Même logique que Husk 3.4 (TLReport.nativeEngine).
     var nativeEngine: TLNativeEngine? {
         guard ok else { return nil }
-        // Code natif pour d'autres processeurs uniquement (x86, MIPS) : rien ne peut le lancer ici.
+        // Code natif pour d'autres processeurs uniquement (x86, MIPS, RISC-V) : rien ne peut le lancer ici.
+        // Le code ARM 32 bits (armeabi-v7a / armeabi) est traduit en ARM64 par Husk (husk-tl-arm32.c).
         if !abis.isEmpty && !abis.contains("arm64-v8a") && !abis.contains("armeabi-v7a") && !abis.contains("armeabi") { return nil }
         // App avec du code Java et aucun code natif : runtime Java de Husk.
         if abis.isEmpty { return dexCount > 0 && !isWebApp ? .java : nil }
@@ -168,13 +225,17 @@ extension TLReport {
 
     /// Explication honnête quand aucun moteur ne correspond.
     var unsupportedReason: String {
-        guard ok else { return error ?? "APK illisible" }
-        if isWebApp { return "application web (\(engine ?? "web")) : non prise en charge dans Note's" }
-        if !abis.isEmpty && !abis.contains("arm64-v8a") && !abis.contains("armeabi-v7a") && !abis.contains("armeabi") {
-            return "code natif non ARM (\(abis.joined(separator: ", "))) : le translation layer exige ARM64"
+        guard ok else { return error ?? "APK illisible par le translation layer." }
+        if isWebApp {
+            return "Application web (\(engine ?? "web")) : non prise en charge dans Note's — le translation layer n'exécute pas les pages d'une WebView."
         }
-        if abis.isEmpty && dexCount == 0 { return "aucun code exécutable (ni Java, ni natif)" }
-        return "moteur non reconnu (\(engine ?? "inconnu")) — \(summary)"
+        let arm = ["arm64-v8a", "armeabi-v7a", "armeabi"]
+        if !abis.isEmpty && !abis.contains(where: { arm.contains($0) }) {
+            return "Code natif pour un autre processeur (\(abis.joined(separator: ", "))) : le translation layer de Note's exige du code ARM (arm64 ou ARM 32 bits traduit)."
+        }
+        if abis.isEmpty && dexCount == 0 { return "Aucun code exécutable (ni Java, ni natif) dans cet APK." }
+        if abis.isEmpty { return "APK sans code natif ni moteur reconnu — \(summary)" }
+        return "Moteur non reconnu (\(engine ?? "inconnu")) — \(summary)"
     }
 }
 
@@ -193,6 +254,8 @@ struct AndroidTranslationPlan: Identifiable {
     /// Vrai si l'écran doit être en portrait.
     let portrait: Bool
     let summary: String
+    /// Vrai si l'app n'embarque que du code natif ARM 32 bits (traduit en ARM64 par Husk).
+    let translated32: Bool
 }
 
 // MARK: - Préparation (analyse + décompression)
@@ -306,10 +369,15 @@ final class AndroidTranslationEngine {
         let apk = apkPaths[0]
         let extra = Array(apkPaths.dropFirst())
         let portrait = Self.drawsPortrait(engine: engine, apk: apk)
-        LogManager.shared.addInfoLog("\(Self.logMarker) : \(entry.name) — moteur \(report.nativeEngineName), \(apkPaths.count) APK, \(portrait ? "portrait" : "paysage").")
+        // ARM 32 bits seulement : Husk le traduit en ARM64, on le dit dans le nom du moteur.
+        let onlyARM32 = !report.abis.isEmpty && !report.abis.contains("arm64-v8a") && report.abis.contains(where: { $0 == "armeabi-v7a" || $0 == "armeabi" })
+        let translated32 = onlyARM32
+        let engineName = report.nativeEngineName + (translated32 ? " · 32 bits traduit" : "")
+        LogManager.shared.addInfoLog("\(Self.logMarker) : \(entry.name) — moteur \(engineName), \(apkPaths.count) APK, \(portrait ? "portrait" : "paysage").")
         return .ready(AndroidTranslationPlan(apk: apk, extraApks: extra, dataDir: dataDir,
-                                             engine: engine, engineName: report.nativeEngineName,
-                                             portrait: portrait, summary: report.summary))
+                                             engine: engine, engineName: engineName,
+                                             portrait: portrait, summary: report.summary,
+                                             translated32: translated32))
     }
 
     /// Ordre des APK d'un bundle : la base d'abord (manifeste confirmé), puis

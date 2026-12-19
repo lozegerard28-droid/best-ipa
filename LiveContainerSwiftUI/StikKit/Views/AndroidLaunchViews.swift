@@ -152,6 +152,8 @@ final class AndroidLaunchCoordinator: ObservableObject {
     @Published var engineState: StepState = .pending
     @Published var launchState: StepState = .pending
     @Published var translationPlan: AndroidTranslationPlan?
+    /// Raison lisible quand l'APK n'est pas exécutable par le translation layer.
+    @Published var unsupportedReason: String?
     @Published var entry: AndroidLibraryEntry
 
     init(entry: AndroidLibraryEntry) {
@@ -165,6 +167,7 @@ final class AndroidLaunchCoordinator: ObservableObject {
         guard launchState != .running else { return }
         launchState = .running
         engineState = .pending
+        unsupportedReason = nil
         await enableJITIfNeeded()
         guard case .ok = jitState else {
             engineState = .failed("JIT requis pour l'exécution Android (TXM).")
@@ -193,6 +196,7 @@ final class AndroidLaunchCoordinator: ObservableObject {
             launchState = .ok("Translation layer : \(entryToLaunch.name) démarre nativement (\(plan.engineName)).")
         case .failed(let message):
             engineState = .failed(message)
+            unsupportedReason = message
             launchState = .failed("Translation layer non démarré.")
         }
     }
@@ -263,6 +267,18 @@ struct AndroidLaunchView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     stepRow("Démarrage de l'app", state: coordinator.launchState)
+                }
+
+                if let why = coordinator.unsupportedReason {
+                    Section(header: Text("Non pris en charge")) {
+                        Text(why)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("Le translation layer natif lance les APK à code ARM (64 bits, ou ARM 32 bits traduit) et les apps Java. L'ancien moteur APK (émulation) n'existe plus dans Note's depuis la 2.8.4.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 Section {

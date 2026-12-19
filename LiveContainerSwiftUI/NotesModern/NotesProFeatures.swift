@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.8.5"
+    static let currentFeatureVersion = "2.8.6"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,12 +550,12 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
-        Feature(icon: "bolt.horizontal.circle", color: .blue, title: "Émulation retirée, place au translation layer",
-                detail: "L'émulation Android complète et son disque de 2,06 Go sont retirés : plus de téléchargement de moteur, et l'espace éventuellement occupé est libéré au lancement. Les apps Android importées passent uniquement par le translation layer natif, qui sera amélioré ensuite."),
-        Feature(icon: "map.fill", color: .green, title: "Simulation GPS : aperçu de l'itinéraire",
-                detail: "Dès que le trajet est calculé, un aperçu s'affiche : carte du tracé, distance et durée réelles, distance minimale proposée strictement supérieure à la distance réelle (précision 500 m à pied ou 1 km en voiture, puis 1 à 5 km), résumé de la vitesse et bouton Démarrer."),
-        Feature(icon: "speedometer", color: .orange, title: "Vitesse modifiable pendant le trajet",
-                detail: "Pendant que l'itinéraire est en cours, les boutons − / + augmentent ou réduisent la vitesse de simulation (×0,5 à ×5). Les limitations de vitesse ne sont recherchées qu'après avoir choisi le mode voiture ; en mode à pied, aucune recherche n'est faite.")
+        Feature(icon: "textformat.size", color: .blue, title: "Translation layer : texte net et qualité réglable",
+                detail: "Le translation layer dessine maintenant à la résolution native de l'écran (3× sur iPhone Pro) au lieu de 2× agrandi par iOS : le texte des apps Android est net. Un menu Qualité dans la barre du translation layer choisit Native (défaut), 2×, 1,5× ou 1× pour les jeux lourds."),
+        Feature(icon: "character.cursor.ibeam", color: .purple, title: "Rendu Android plus fidèle",
+                detail: "Polices variables Roboto : toutes les graisses et l'italique sont appliqués. Les retours à la ligne tiennent compte de l'espacement des lettres. Deux correctifs du runtime (strerror_r pour OpenSSL, readdir_r pour les listes de fichiers) améliorent la compatibilité des apps."),
+        Feature(icon: "exclamationmark.triangle", color: .orange, title: "Messages clairs pour les APK non pris en charge",
+                detail: "Un APK x86/MIPS ou une application web (Capacitor, Cordova) affiche une explication nette, à la place d'un échec sec. Le code ARM 32 bits est traduit et les apps Java tournent sur le runtime Java : ces cas restent pris en charge.")
     ]
 
     var body: some View {

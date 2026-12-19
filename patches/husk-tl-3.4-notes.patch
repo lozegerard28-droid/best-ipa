@@ -1,0 +1,337 @@
+--- a/translation-layer-next/husk-tl-dvm-graphics.c
++++ b/translation-layer-next/husk-tl-dvm-graphics.c
+@@ -26,6 +26,7 @@
+ #include "husk-tl-internal.h"
+ 
+ const char *tl_path_resolve(const char *path, char *buf, size_t n);
++void tl_log_line(const char *fmt, ...);
+ 
+ /* ================================================================== the Paint packet (android.graphics.Paint.mP) */
+ 
+@@ -148,8 +149,16 @@
+     CTFontRef base;                 /* at 12 pt; sized copies are cached below */
+     int style;                      /* Typeface.BOLD 1, ITALIC 2 */
+     int weight;
++    bool synth_bold;                /* weight >= 600 asked but the face has no bold: drawn bold by stroke (Skia's fake bold) */
+ } gface;
+ 
++/* Note's 2.8.6 : marqueur CI du correctif texte (graisses/italiques variables, retours a la ligne avec letterSpacing). */
++static void notes_text_marker(void)
++{
++    static bool logged;
++    if (!logged) { logged = true; tl_log_line("notes.tl.text.v2 : CoreText (graisses variables, italique, letterSpacing)"); }
++}
++
+ static CTFontRef roboto(void)
+ {
+     static CTFontRef f; static bool tried;
+@@ -168,31 +177,82 @@
+     return f;
+ }
+ 
+-/* A variable font (Roboto is one) at a weight: its 'wght' axis; others get the bold trait from 700 up. */
++/* Whether the face already draws bold: the bold trait, or a variable 'wght' axis set to 600 or more. */
++static bool face_is_bold(CTFontRef f)
++{
++    if (CTFontGetSymbolicTraits(f) & kCTFontBoldTrait) return true;
++    bool bold = false;
++    CFDictionaryRef var = CTFontCopyVariation(f);
++    if (var) {
++        int tag = 0x77676874; /* 'wght' */
++        CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
++        CFNumberRef v = k ? CFDictionaryGetValue(var, k) : NULL;
++        double w = 0;
++        if (v && CFNumberGetValue(v, kCFNumberDoubleType, &w) && w >= 600) bold = true;
++        if (k) CFRelease(k);
++        CFRelease(var);
++    }
++    return bold;
++}
++
++/* A variable font (Roboto is one) at a weight and slant: its 'wght' and 'ital' axes where the font has them (Roboto has
++ * both); other fonts get the bold/italic traits. Note's 2.8.6: before, italic was lost on variable fonts and the weights
++ * were fixed at the default of the axis. A face with no bold at all is flagged synth_bold and stroked at draw time. */
+ static CTFontRef with_weight(CTFontRef f, int weight, bool italic)
+ {
+     CTFontRef out = NULL;
+     CFArrayRef axes = CTFontCopyVariationAxes(f);
+-    if (axes && CFArrayGetCount(axes) > 0 && weight != 400) {
+-        int tag = 0x77676874; /* 'wght' */
+-        CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
+-        double w = weight;
+-        CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
+-        CFDictionaryRef var = CFDictionaryCreate(NULL, (const void **)&k, (const void **)&v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+-        const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
+-        CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+-        CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
+-        out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
+-        CFRelease(d); CFRelease(attrs); CFRelease(var); CFRelease(v); CFRelease(k);
++    CFIndex n = axes ? CFArrayGetCount(axes) : 0;
++    bool has_wght = false, has_ital = false;
++    double wlo = 1, whi = 1000, ihi = 1;
++    for (CFIndex i = 0; i < n; i++) {
++        CFDictionaryRef a = CFArrayGetValueAtIndex(axes, i);
++        CFNumberRef tn = CFDictionaryGetValue(a, kCTFontVariationAxisIdentifierKey);
++        int tag = 0;
++        if (!tn || !CFNumberGetValue(tn, kCFNumberIntType, &tag)) continue;
++        CFNumberRef mn = CFDictionaryGetValue(a, kCTFontVariationAxisMinimumValueKey);
++        CFNumberRef mx = CFDictionaryGetValue(a, kCTFontVariationAxisMaximumValueKey);
++        double lo = 0, hi = 0;
++        if (mn) CFNumberGetValue(mn, kCFNumberDoubleType, &lo);
++        if (mx) CFNumberGetValue(mx, kCFNumberDoubleType, &hi);
++        if (tag == 0x77676874) { has_wght = true; wlo = lo; whi = hi; }
++        else if (tag == 0x6974616C) { has_ital = true; ihi = hi; }
+     }
+     if (axes) CFRelease(axes);
++    if (has_wght || (has_ital && italic)) {
++        const void *keys[2], *vals[2];
++        CFTypeRef refs[4];
++        int nk = 0, nr = 0;
++        if (has_wght) {
++            int tag = 0x77676874;
++            double w = weight; if (w < wlo) w = wlo; if (w > whi) w = whi;
++            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
++            CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
++            if (k && v) { keys[nk] = k; vals[nk] = v; nk++; refs[nr++] = k; refs[nr++] = v; }
++            else { if (k) CFRelease(k); if (v) CFRelease(v); }
++        }
++        if (has_ital && italic) {
++            int tag = 0x6974616C;
++            double v = ihi > 0 ? ihi : 1;
++            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
++            CFNumberRef vn = CFNumberCreate(NULL, kCFNumberDoubleType, &v);
++            if (k && vn) { keys[nk] = k; vals[nk] = vn; nk++; refs[nr++] = k; refs[nr++] = vn; }
++            else { if (k) CFRelease(k); if (vn) CFRelease(vn); }
++        }
++        if (nk) {
++            CFDictionaryRef var = CFDictionaryCreate(NULL, keys, vals, nk, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++            const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
++            CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++            CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
++            out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
++            CFRelease(d); CFRelease(attrs); CFRelease(var);
++        }
++        for (int i = 0; i < nr; i++) CFRelease(refs[i]);
++    }
+     if (!out) {
+         CTFontSymbolicTraits t = (weight >= 600 ? kCTFontBoldTrait : 0) | (italic ? kCTFontItalicTrait : 0);
+         if (t) out = CTFontCreateCopyWithSymbolicTraits(f, 12, NULL, t, t);
+         if (!out) { CFRetain(f); out = f; }
+-    } else if (italic) {
+-        CTFontRef it = CTFontCreateCopyWithSymbolicTraits(out, 12, NULL, kCTFontItalicTrait, kCTFontItalicTrait);
+-        if (it) { CFRelease(out); out = it; }
+     }
+     return out;
+ }
+@@ -203,6 +263,7 @@
+     if (!weight) weight = (style & 1) ? 700 : 400;
+     g->base = with_weight(base, weight, (style & 2) != 0);
+     g->style = style; g->weight = weight;
++    g->synth_bold = weight >= 600 && !face_is_bold(g->base);
+     return g;
+ }
+ 
+@@ -220,6 +281,7 @@
+     else if (strstr(fam, "serif") && !strstr(fam, "sans")) { base = CTFontCreateWithName(CFSTR("Georgia"), 12, NULL); own = true; }
+     else if ((base = roboto())) own = false;
+     else { base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12, NULL); own = true; }
++    notes_text_marker();
+     gface *g = face_make(base, style, weight);
+     if (own) CFRelease(base);
+     return g;
+@@ -717,7 +779,7 @@
+         float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1, skew = pf(p, P_SKEWX);
+         CGContextSetTextMatrix(c, CGAffineTransformMake(sx, 0, -skew, -1, 0, 0));
+         int style = p[P_STYLE];
+-        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0;
++        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0 || (g && g->synth_bold);
+         if (bold || style != 0) {
+             CGContextSetLineWidth(c, style != 0 ? pf(p, P_STROKE) : pf(p, P_TEXTSIZE) / 24);
+             CGContextSetTextDrawingMode(c, style == 1 ? kCGTextStroke : kCGTextFillStroke);
+@@ -1254,15 +1316,19 @@
+     CFStringRef s = cfstr(a[0].l, a[1].i, a[2].i);
+     const int32_t *p = paint_of(a[4].l);
+     CTFontRef f = sized((gface *)(uintptr_t)a[5].j, pf(p, P_TEXTSIZE));
+-    const void *k[] = { kCTFontAttributeName }; const void *v[] = { f };
+-    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++    /* Note's 2.8.6: the break has to measure the same kerning that make_line() draws, letterSpacing included. */
++    float ls = pf(p, P_LSPACE) * pf(p, P_TEXTSIZE);
++    CFNumberRef kern = CFNumberCreate(NULL, kCFNumberFloatType, &ls);
++    const void *k[] = { kCTFontAttributeName, kCTKernAttributeName };
++    const void *v[] = { f, kern };
++    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, ls != 0 ? 2 : 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+     CFAttributedStringRef as = CFAttributedStringCreate(NULL, s, attrs);
+     CTTypesetterRef ts = CTTypesetterCreateWithAttributedString(as);
+     float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1;
+     double w = a[3].f / sx;
+     CFIndex n = a[6].z ? CTTypesetterSuggestLineBreak(ts, 0, w) : CTTypesetterSuggestClusterBreak(ts, 0, w);
+     *ret = Ii((int32_t)n);
+-    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(s); CFRelease(f);
++    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(kern); CFRelease(s); CFRelease(f);
+     return true;
+ }
+ /* (String, int start, int end, int[] paint, long typeface, float[] out) -> advances per UTF-16 unit */
+--- a/translation-layer-next/husk-tl-bionic-io.c
++++ b/translation-layer-next/husk-tl-bionic-io.c
+@@ -994,15 +994,40 @@
+ /* ------------------------------------------------------------ directories */
+ 
+ typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; char d_name[256]; } guest_dirent;
+-typedef struct { DIR *dir; guest_dirent ent; char **names; uint8_t *types; size_t n, pos; } guest_dir;
++typedef struct { DIR *dir; guest_dirent ent; char **names; uint8_t *types; size_t n, pos; pthread_mutex_t lock; } guest_dir;
++
++static guest_dir *guest_dir_new(void)
++{
++    guest_dir *g = calloc(1, sizeof(*g));
++    int err = g ? pthread_mutex_init(&g->lock, NULL) : ENOMEM;
++    if (err) {
++        free(g);
++        tl_set_guest_errno(tl_errno_to_guest(err));
++        return NULL;
++    }
++    return g;
++}
++
++static int b_closedir(void *dp)
++{
++    guest_dir *g = dp;
++    int r = g->dir ? closedir(g->dir) : 0;
++    pthread_mutex_destroy(&g->lock);
++    for (size_t i = 0; i < g->n; i++) free(g->names[i]);
++    free(g->names);
++    free(g->types);
++    free(g);
++    return r;
++}
+ 
+ /* A folder inside an APK ("jar:file:///.../base.apk!/assets"), listed from the zip: what is directly in it, files and folders.
+  * Unity 6 lists its StreamingAssets this way through System.IO (Wordscapes boots from it). */
+ static guest_dir *jar_opendir(const char *p)
+ {
+     jar_entry j;
+-    if (!jar_lookup(p, &j) || !j.found || !j.dir) return NULL;
+-    guest_dir *g = calloc(1, sizeof(*g));
++    if (!jar_lookup(p, &j) || !j.found || !j.dir) { tl_set_guest_errno(2); return NULL; }
++    guest_dir *g = guest_dir_new();
++    if (!g) return NULL;
+     size_t cap = 0, len = strlen(j.entry);
+     pthread_mutex_lock(&g_jar_lock);
+     for (size_t i = 0; i < g_jar_zip.count; i++) {
+@@ -1025,43 +1050,66 @@
+ 
+ static void *b_opendir(const char *p)
+ {
+-    if (p && strstr(p, "jar:file:")) { guest_dir *jd = jar_opendir(p); ftrace("opendir", p, jd ? 0 : -1, jd ? 0 : ENOENT); if (!jd) tl_set_guest_errno(2); return jd; }
++    if (p && strstr(p, "jar:file:")) { guest_dir *jd = jar_opendir(p); ftrace("opendir", p, jd ? 0 : -1, jd ? 0 : *tl_guest_errno_ptr()); return jd; }
++    guest_dir *g = guest_dir_new();
++    if (!g) return NULL;
+     char b[1024];
+-    TL_ERRNO_BEGIN(); DIR *d = opendir(tl_path_resolve(p, b, sizeof(b))); int e = errno; TL_ERRNO_END();
+-    ftrace("opendir", p, d ? 0 : -1, e);
+-    if (!d) return NULL;
+-    guest_dir *g = calloc(1, sizeof(*g));
+-    g->dir = d;
++    TL_ERRNO_BEGIN(); g->dir = opendir(tl_path_resolve(p, b, sizeof(b))); int e = errno; TL_ERRNO_END();
++    ftrace("opendir", p, g->dir ? 0 : -1, e);
++    if (!g->dir) { b_closedir(g); return NULL; }
+     return g;
+ }
+ static void *b_fdopendir(int fd)
+ {
+-    TL_ERRNO_BEGIN(); DIR *d = fdopendir(fd); int e = errno; TL_ERRNO_END();
+-    ftrace("fdopendir", "", d ? 0 : -1, e);
+-    if (!d) return NULL;
+-    guest_dir *g = calloc(1, sizeof(*g));
+-    g->dir = d;
++    guest_dir *g = guest_dir_new();
++    if (!g) return NULL;
++    TL_ERRNO_BEGIN(); g->dir = fdopendir(fd); int e = errno; TL_ERRNO_END();
++    ftrace("fdopendir", "", g->dir ? 0 : -1, e);
++    if (!g->dir) { b_closedir(g); return NULL; }
+     return g;
+ }
+ static int b_dirfd(void *dp) { guest_dir *g = dp; if (!g->dir) { tl_set_guest_errno(95); return -1; } return dirfd(g->dir); }
+-static void b_rewinddir(void *dp) { guest_dir *g = dp; if (g->dir) rewinddir(g->dir); else g->pos = 0; }
++static void b_rewinddir(void *dp)
++{
++    guest_dir *g = dp;
++    pthread_mutex_lock(&g->lock);
++    if (g->dir) rewinddir(g->dir); else g->pos = 0;
++    pthread_mutex_unlock(&g->lock);
++}
++static int b_readdir_r(void *dp, guest_dirent *entry, guest_dirent **result)
++{
++    guest_dir *g = dp;
++    const char *name = NULL;
++    int err = 0;
++    pthread_mutex_lock(&g->lock);
++    if (g->dir) {
++        errno = 0;
++        struct dirent *e = readdir(g->dir);
++        if (e) {
++            entry->d_ino = e->d_ino; entry->d_off = 0; entry->d_type = e->d_type;
++            name = e->d_name;
++        } else if (errno) err = tl_errno_to_guest(errno);
++    } else if (g->pos < g->n) {
++        size_t i = g->pos++;
++        entry->d_ino = i + 1; entry->d_off = (int64_t)i + 1; entry->d_type = g->types[i];
++        name = g->names[i];
++    }
++    if (name) {
++        entry->d_reclen = sizeof(*entry);
++        snprintf(entry->d_name, sizeof(entry->d_name), "%s", name);
++    }
++    *result = name ? entry : NULL;
++    pthread_mutex_unlock(&g->lock);
++    return err;
++}
+ static void *b_readdir(void *dp)
+ {
+     guest_dir *g = dp;
+-    if (!g->dir) {
+-        if (g->pos >= g->n) return NULL;
+-        g->ent.d_ino = g->pos + 1; g->ent.d_off = (int64_t)g->pos + 1; g->ent.d_reclen = sizeof(guest_dirent); g->ent.d_type = g->types[g->pos];
+-        snprintf(g->ent.d_name, sizeof(g->ent.d_name), "%s", g->names[g->pos]);
+-        g->pos++;
+-        return &g->ent;
+-    }
+-    TL_ERRNO_BEGIN(); struct dirent *e = readdir(g->dir); TL_ERRNO_END();
+-    if (!e) return NULL;
+-    g->ent.d_ino = e->d_ino; g->ent.d_off = 0; g->ent.d_reclen = sizeof(guest_dirent); g->ent.d_type = e->d_type;
+-    snprintf(g->ent.d_name, sizeof(g->ent.d_name), "%s", e->d_name);
+-    return &g->ent;
++    guest_dirent *result;
++    int err = b_readdir_r(dp, &g->ent, &result);
++    if (err) tl_set_guest_errno(err);
++    return result;
+ }
+-static int b_closedir(void *dp) { guest_dir *g = dp; int r = g->dir ? closedir(g->dir) : 0; for (size_t i = 0; i < g->n; i++) free(g->names[i]); free(g->names); free(g->types); free(g); return r; }
+ 
+ /* scandir: the entries of a directory, optionally filtered and sorted by functions of the guest's own (the same ISA, so they are called directly). */
+ static int b_alphasort(const guest_dirent **a, const guest_dirent **b) { return strcoll((*a)->d_name, (*b)->d_name); }
+@@ -2080,6 +2128,7 @@
+     TL_WRAP("stat", b_stat), TL_WRAP("fstatat", b_fstatat), TL_WRAP("fstatat64", b_fstatat), TL_WRAP("lstat", b_lstat), TL_WRAP("fstat", b_fstat), TL_WRAP("lstat64", b_lstat), TL_WRAP("fstat64", b_fstat), TL_WRAP("statfs", b_statfs), TL_WRAP("statfs64", b_statfs), TL_WRAP("fstatfs", b_fstatfs), TL_WRAP("fstatfs64", b_fstatfs),
+     TL_WRAP("fcntl", b_fcntl), TL_WRAP("ioctl", b_ioctl),
+     TL_WRAP("scandir", b_scandir), TL_WRAP("alphasort", b_alphasort), TL_WRAP("versionsort", b_alphasort), TL_WRAP("opendir", b_opendir), TL_WRAP("fdopendir", b_fdopendir), TL_WRAP("dirfd", b_dirfd), TL_WRAP("rewinddir", b_rewinddir), TL_WRAP("readdir", b_readdir), TL_WRAP("closedir", b_closedir),
++    TL_WRAP("readdir_r", b_readdir_r), TL_WRAP("readdir64_r", b_readdir_r),
+     TL_WRAP("mmap", b_mmap), TL_WRAP("mmap64", b_mmap), TL_WRAP("readdir64", b_readdir), TL_WRAP("munmap", b_munmap), TL_WRAP("mprotect", b_mprotect), TL_WRAP("madvise", b_madvise),
+     TL_WRAP("mremap", b_mremap),
+     TL_WRAP("clock_gettime", b_clock_gettime), TL_WRAP("clock_getres", b_clock_getres), TL_WRAP("gettimeofday", b_gettimeofday),
+--- a/translation-layer-next/husk-tl-bionic-str.c
++++ b/translation-layer-next/husk-tl-bionic-str.c
+@@ -577,7 +577,15 @@
+ static const char *b_strerror(int e) { return strerror(tl_errno_from_guest(e)); }
+ static int b_strerror_r(int e, char *buf, size_t n)
+ {
++    int saved_errno = errno;
+     int r = strerror_r(tl_errno_from_guest(e), buf, n);
++    /* Bionic formats unknown errors successfully; Darwin writes a message but returns EINVAL. OpenSSL probes Linux-only
++     * error numbers (e.g. 117) at startup, and its compatibility wrapper mistakes that nonzero result for a string pointer. */
++    if (r == EINVAL) {
++        int len = snprintf(buf, n, "Unknown error %d", e);
++        r = len < 0 || (size_t)len >= n ? ERANGE : 0;
++    }
++    errno = saved_errno;
+     return r ? tl_errno_to_guest(r) : 0;
+ }
+ static const char *b_strsignal(int sig)
