@@ -849,6 +849,9 @@ struct LocationSimulationView: View {
     @State private var focusRegionToken = 0
     @State private var offlineTilesEnabled = true
     @State private var showOfflineManager = false
+    /// Zoom automatique sur la position actuelle de l'appareil (une fois par visite).
+    @State private var didAutoFocusCurrentLocation = false
+    private let deviceLocationProvider = DeviceLocationProvider.shared
 
     @State private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     @State private var routeLoadTask: Task<Void, Never>?
@@ -1270,6 +1273,7 @@ struct LocationSimulationView: View {
                 }
             }
             hasRestoredSimulation = true
+            autoFocusOnCurrentLocationIfNeeded()
         }
         .onDisappear {
             locationConnectionNotice = nil
@@ -1279,6 +1283,18 @@ struct LocationSimulationView: View {
                 resetRoutePlan()
             }
             endBackgroundTask()
+        }
+    }
+
+    /// À l'ouverture du menu, si aucun itinéraire ni aucune simulation ne cadrent
+    /// déjà la carte, demande la position réelle de l'appareil et zoome dessus.
+    private func autoFocusOnCurrentLocationIfNeeded() {
+        guard !didAutoFocusCurrentLocation else { return }
+        if isRouteMode || simulationSession.coordinate != nil || coordinate != nil { return }
+        didAutoFocusCurrentLocation = true
+        deviceLocationProvider.requestCurrentLocation { location in
+            guard let location else { return }
+            focusOnCoordinate(location, meters: 1000)
         }
     }
 
