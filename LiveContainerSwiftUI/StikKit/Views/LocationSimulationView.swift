@@ -351,9 +351,21 @@ private func buildPlaybackSamples(
     speedWays: [OpenStreetMapWay],
     fallbackSpeedMetersPerSecond: CLLocationSpeed,
     savedSegmentSpeeds: [CLLocationSpeed]?,
+    speedConfig: RouteSpeedConfig?,
+    travelMode: RouteTravelMode = .driving,
     onProgress: @Sendable (Int) async -> Void
 ) async -> (samples: [RoutePlaybackSample], segmentSpeeds: [CLLocationSpeed]?) {
     guard let firstCoordinate = displayCoordinates.first else { return ([], nil) }
+
+    // Simulateur GPS v2 : profil de vitesse variable (docs/SPEC-GPS-SIMULATOR-V2.md).
+    // nil = comportement historique (délais constants par portion).
+    var profile: RouteSpeedProfile?
+    if let speedConfig {
+        profile = RouteSpeedProfile(
+            mode: travelMode == .driving ? .car : .walk,
+            config: speedConfig
+        )
+    }
 
     var samples = [RoutePlaybackSample(coordinate: firstCoordinate, delayFromPrevious: 0, distanceAlongRoute: 0)]
     let segmentCount = displayCoordinates.count - 1
@@ -376,9 +388,11 @@ private func buildPlaybackSamples(
         let clampedSpeed = max(roadSpeed ?? fallbackSpeedMetersPerSecond, RouteSimulationDefaults.minimumSpeedMetersPerSecond)
         segmentSpeeds.append(clampedSpeed)
         guard segmentDistance > 0 else { continue }
-        let segmentTravelTime = segmentDistance / clampedSpeed
-        let segmentStepCount = max(1, Int(ceil(segmentTravelTime / RouteSimulationDefaults.playbackTickInterval)))
-        let stepDelay = segmentTravelTime / Double(segmentStepCount)
+
+        // Estimation du nombre d'étapes : vitesse de base (cible, limitation ou repli).
+        let estimate = profile?.targetAverageMPS ?? clampedSpeed
+        let segmentStepCount = max(1, Int(ceil(segmentDistance / max(estimate, RouteSimulationDefaults.minimumSpeedMetersPerSecond) / RouteSimulationDefaults.playbackTickInterval)))
+        let subDistance = segmentDistance / Double(segmentStepCount)
 
         for index in 1...segmentStepCount {
             let fraction = Double(index) / Double(segmentStepCount)
@@ -387,10 +401,24 @@ private func buildPlaybackSamples(
                 to: end,
                 fraction: fraction
             )
+            // v2 : la vitesse varie à CHAQUE étape (bruit borné + contrôleur de moyenne).
+            let delayFromPrevious: TimeInterval
+            if var speedProfile = profile {
+                let v = speedProfile.instantaneousSpeed(
+                    segmentLimit: roadSpeed,
+                    fallback: fallbackSpeedMetersPerSecond,
+                    dt: RouteSimulationDefaults.playbackTickInterval
+                )
+                delayFromPrevious = subDistance / max(v, RouteSimulationDefaults.minimumSpeedMetersPerSecond)
+                speedProfile.advance(distance: subDistance, dt: delayFromPrevious)
+                profile = speedProfile
+            } else {
+                delayFromPrevious = subDistance / clampedSpeed
+            }
             if samples.last.map({ CoordinateSnapshot($0.coordinate) }) != CoordinateSnapshot(coordinate) {
                 samples.append(RoutePlaybackSample(
                     coordinate: coordinate,
-                    delayFromPrevious: stepDelay,
+                    delayFromPrevious: delayFromPrevious,
                     distanceAlongRoute: distanceBeforeSegment + segmentDistance * fraction
                 ))
             }
@@ -407,6 +435,8 @@ private func prefetchRoutePlaybackSamples(
     fallbackSpeedMetersPerSecond: CLLocationSpeed,
     fetchRoadSpeeds: Bool,
     savedSegmentSpeeds: [CLLocationSpeed]?,
+    speedConfig: RouteSpeedConfig?,
+    travelMode: RouteTravelMode,
     onProgress: @Sendable (Int) async -> Void
 ) async -> (samples: [RoutePlaybackSample], segmentSpeeds: [CLLocationSpeed]?) {
     let speedWays = fetchRoadSpeeds && savedSegmentSpeeds == nil
@@ -417,6 +447,8 @@ private func prefetchRoutePlaybackSamples(
         speedWays: speedWays,
         fallbackSpeedMetersPerSecond: fallbackSpeedMetersPerSecond,
         savedSegmentSpeeds: savedSegmentSpeeds,
+        speedConfig: speedConfig,
+        travelMode: travelMode,
         onProgress: onProgress
     )
 }
@@ -838,20 +870,26 @@ final class LocationSearchCompleter: NSObject, ObservableObject, MKLocalSearchCo
 }
 
 struct LocationSimulationView: View {
-    // La simulation GPS ouvre son propre tunnel RPPairing (simulate_location) :
-    // l'état de connexion affiché ici est celui de ce tunnel, pas celui du tunnel JIT.
+    @ObservedObject private var tunnel = TunnelManager.shared
+    @State private var showConnectedStatus = false
     @State private var locationConnectionNotice: String?
     @State private var connectionErrorMessage: String?
-    @State private var didCopyGPSDiagnostic = false
+    private var isDeviceConnected: Bool {
+        tunnel.isConnected && !tunnel.isStarting && tunnel.lastError == nil && connectionErrorMessage == nil
+    }
+    private var needsConnectionStatus: Bool {
+        if tunnel.isStarting {
+            return !tunnel.hasConnectedThisSession || connectionErrorMessage != nil
+        }
+        return !isDeviceConnected
+    }
     @ObservedObject private var simulationSession = LocationSimulationSession.shared
     @State private var coordinate: CLLocationCoordinate2D?
+    @State private var previousNeedsConnectionStatus = false
     @State private var focusRegionRequest: MKCoordinateRegion?
     @State private var focusRegionToken = 0
     @State private var offlineTilesEnabled = true
     @State private var showOfflineManager = false
-    /// Zoom automatique sur la position actuelle de l'appareil (une fois par visite).
-    @State private var didAutoFocusCurrentLocation = false
-    private let deviceLocationProvider = DeviceLocationProvider.shared
 
     @State private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     @State private var routeLoadTask: Task<Void, Never>?
@@ -878,6 +916,15 @@ struct LocationSimulationView: View {
     @State private var showCoordinateImporter = false
     @State private var isRouteMode = false
     @State private var travelMode: RouteTravelMode = .driving
+    // Simulateur GPS v2 — vitesse variable (docs/SPEC-GPS-SIMULATOR-V2.md)
+    @State private var speedV2Enabled = true
+    @State private var speedFormat = 2 // 0 = km/h, 1 = allure, 2 = Auto
+    @State private var speedAverageText = ""
+    @State private var paceMinutesText = ""
+    @State private var paceSecondsText = ""
+    @State private var speedMinText = ""
+    @State private var speedMaxText = ""
+    @State private var walkAutoPreset: WalkAutoPreset = .normal
     @State private var importedTrack: [CLLocationCoordinate2D]?
     @State private var routeStartSelection: RouteSearchSelection?
     @State private var routeEndSelection: RouteSearchSelection?
@@ -1027,6 +1074,46 @@ struct LocationSimulationView: View {
                 searchField("Rechercher un lieu…", icon: "mappin", color: .red, field: .pin, text: $searchText)
             }
 
+            DisclosureGroup("Vitesse variable") {
+                Toggle("Activer (v2)", isOn: $speedV2Enabled)
+                if speedV2Enabled {
+                    Picker("Format", selection: $speedFormat) {
+                        Text("km/h").tag(0)
+                        Text("Allure").tag(1)
+                        Text("Auto").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    if speedFormat == 0 {
+                        TextField("Vitesse moyenne (km/h)", text: $speedAverageText)
+                            .keyboardType(.decimalPad)
+                    } else if speedFormat == 1 {
+                        HStack(spacing: 4) {
+                            TextField("min", text: $paceMinutesText).keyboardType(.numberPad).frame(width: 44)
+                            Text("'")
+                            TextField("sec", text: $paceSecondsText).keyboardType(.numberPad).frame(width: 44)
+                            Text("\"/km")
+                        }
+                    } else if travelMode == .walking {
+                        Picker("Allure", selection: $walkAutoPreset) {
+                            ForEach(WalkAutoPreset.allCases, id: \.self) { preset in
+                                Text(preset.rawValue).tag(preset)
+                            }
+                        }
+                    }
+                    HStack(spacing: 4) {
+                        TextField("min km/h", text: $speedMinText).keyboardType(.decimalPad)
+                        Text("—")
+                        TextField("max km/h", text: $speedMaxText).keyboardType(.decimalPad)
+                    }
+                    Text(travelMode == .driving
+                         ? "Voiture : suit les limitations de la route, jamais plus de +15 % au-dessus."
+                         : "À pied : variations lentes et naturelles dans la plage choisie.")
+                        .font(.footnote).foregroundColor(.secondary)
+                    Text("La moyenne demandée est un objectif sur tout le trajet : les variations s'ajustent pour l'atteindre.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
+            } .font(.subheadline)
+
             if !showBookmarks, let field = focusedSearchField, let completer = activeSearchCompleter,
                !completer.results.isEmpty,
                completer.query == searchQuery(for: field).trimmingCharacters(in: .whitespacesAndNewlines) {
@@ -1086,8 +1173,7 @@ struct LocationSimulationView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             NoteMapView(
-                pinCoordinate: coordinate,
-                activeCoordinate: simulatedCoordinate,
+                pinCoordinate: simulatedCoordinate ?? coordinate,
                 routePolyline: routePolyline,
                 routeStart: routeStartCoordinate,
                 routeEnd: routeEndCoordinate,
@@ -1122,22 +1208,16 @@ struct LocationSimulationView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 8) {
-                if !pairingExists || locationConnectionNotice != nil || connectionErrorMessage != nil {
+                if tunnel.isRetrying || locationConnectionNotice != nil || needsConnectionStatus ||
+                    (showConnectedStatus && isDeviceConnected) || tunnel.connectionNotice != nil {
                     Group {
-                        if !pairingExists {
-                            gpsStatusBanner(
-                                icon: "doc.badge.plus",
-                                color: .orange,
-                                title: "Fichier d'appairage introuvable",
-                                detail: "Importe ton fichier d'appairage dans Réglages › Outils, puis reviens ici."
-                            )
-                        } else if let notice = locationConnectionNotice {
+                        if let notice = locationConnectionNotice, !tunnel.isRetrying {
                             Label(notice, systemImage: "airplane")
                                 .font(.subheadline)
                                 .foregroundStyle(.green)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                        } else if let error = connectionErrorMessage {
-                            gpsErrorBanner(error)
+                        } else {
+                            DeviceConnectionStatusView(errorMessage: connectionErrorMessage)
                         }
                     }
                     .padding(12)
@@ -1151,7 +1231,16 @@ struct LocationSimulationView: View {
             .padding(.horizontal)
             .padding(.top, 4)
         }
-        .onChange(of: connectionErrorMessage) { _ in didCopyGPSDiagnostic = false }
+        .onChange(of: needsConnectionStatus) { isVisible in
+            showConnectedStatus = previousNeedsConnectionStatus && !isVisible && isDeviceConnected
+            previousNeedsConnectionStatus = isVisible
+        }
+        .task(id: showConnectedStatus) {
+            guard showConnectedStatus else { return }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard !Task.isCancelled else { return }
+            showConnectedStatus = false
+        }
         .onReceive(NotificationCenter.default.publisher(for: .locationTunnelConnected).receive(on: DispatchQueue.main)) { notification in
             locationConnectionNotice = notification.object as? String
         }
@@ -1273,9 +1362,9 @@ struct LocationSimulationView: View {
                 }
             }
             hasRestoredSimulation = true
-            autoFocusOnCurrentLocationIfNeeded()
         }
         .onDisappear {
+            showConnectedStatus = false
             locationConnectionNotice = nil
             searchRequests.removeAll()
             dismissLocationSearch()
@@ -1283,18 +1372,6 @@ struct LocationSimulationView: View {
                 resetRoutePlan()
             }
             endBackgroundTask()
-        }
-    }
-
-    /// À l'ouverture du menu, si aucun itinéraire ni aucune simulation ne cadrent
-    /// déjà la carte, demande la position réelle de l'appareil et zoome dessus.
-    private func autoFocusOnCurrentLocationIfNeeded() {
-        guard !didAutoFocusCurrentLocation else { return }
-        if isRouteMode || simulationSession.coordinate != nil || coordinate != nil { return }
-        didAutoFocusCurrentLocation = true
-        deviceLocationProvider.requestCurrentLocation { location in
-            guard let location else { return }
-            focusOnCoordinate(location, meters: 1000)
         }
     }
 
@@ -1658,6 +1735,44 @@ struct LocationSimulationView: View {
         prepareRoute(displayCoordinates, requestID: requestID)
     }
 
+    /// Construit la configuration de vitesse v2 depuis l'état de la vue.
+    /// - Format km/h ou allure -> moyenne cible explicite.
+    /// - Auto -> nil (voiture : suivre les limitations ; à pied : sous-mode prédéfini).
+    private func resolvedRouteSpeedConfig() -> RouteSpeedConfig? {
+        guard speedV2Enabled else { return nil }
+        let isWalk = travelMode != .driving
+        let defaultMin = isWalk ? 4.0 : 30.0
+        let defaultMax = isWalk ? 6.5 : 140.0
+        func kmh(_ raw: String, _ fallback: Double) -> Double {
+            guard let v = Double(raw.replacingOccurrences(of: ",", with: ".")), v > 0 else { return fallback }
+            return v
+        }
+        var minKmh = kmh(speedMinText, defaultMin)
+        var maxKmh = kmh(speedMaxText, defaultMax)
+        if minKmh > maxKmh { swap(&minKmh, &maxKmh) }
+        var targetKmh: Double?
+        switch speedFormat {
+        case 0:
+            targetKmh = kmh(speedAverageText, isWalk ? 5.0 : 80.0)
+        case 1:
+            let minutes = Double(paceMinutesText) ?? 0
+            let seconds = Double(paceSecondsText) ?? 0
+            targetKmh = RoutePaceFormat.kmh(fromPaceMinutes: Int(minutes), seconds: Int(seconds))
+        default:
+            targetKmh = nil // Auto
+        }
+        if let t = targetKmh {
+            targetKmh = max(minKmh, min(maxKmh, t))
+        }
+        return RouteSpeedConfig(
+            targetAverageMPS: targetKmh.map { $0 / 3.6 },
+            minMPS: minKmh / 3.6,
+            maxMPS: maxKmh / 3.6,
+            minimumDistanceMeters: 0,
+            walkAutoPreset: walkAutoPreset
+        )
+    }
+
     private func prepareRoute(_ displayCoordinates: [CLLocationCoordinate2D], requestID: UUID,
                               savedSegmentSpeeds: [CLLocationSpeed]? = nil) {
         guard displayCoordinates.count > 1 else { return }
@@ -1674,14 +1789,16 @@ struct LocationSimulationView: View {
         }
 
         prefetchRouteSpeeds(for: displayCoordinates, fallbackSpeed: fallbackSpeed, requestID: requestID,
-                           savedSegmentSpeeds: savedSegmentSpeeds)
+                           savedSegmentSpeeds: savedSegmentSpeeds,
+                           speedConfig: resolvedRouteSpeedConfig())
     }
 
     private func prefetchRouteSpeeds(
         for displayCoordinates: [CLLocationCoordinate2D],
         fallbackSpeed: CLLocationSpeed,
         requestID: UUID,
-        savedSegmentSpeeds: [CLLocationSpeed]? = nil
+        savedSegmentSpeeds: [CLLocationSpeed]? = nil,
+        speedConfig: RouteSpeedConfig? = nil
     ) {
         routeSpeedPrefetchTask?.cancel()
         routeSpeedPrefetchPercent = nil
@@ -1692,7 +1809,9 @@ struct LocationSimulationView: View {
                 displayCoordinates: displayCoordinates,
                 fallbackSpeedMetersPerSecond: fallbackSpeed,
                 fetchRoadSpeeds: fetchRoadSpeeds,
-                savedSegmentSpeeds: savedSegmentSpeeds
+                savedSegmentSpeeds: savedSegmentSpeeds,
+                speedConfig: speedConfig,
+                travelMode: travelMode
             ) { percent in
                 await MainActor.run {
                     guard !Task.isCancelled, routeRequestID == requestID else { return }
@@ -1719,92 +1838,12 @@ struct LocationSimulationView: View {
         showAlert = true
     }
 
-    private func gpsErrorMessage(code: Int32) -> String {
-        switch code {
-        case 1:
-            return "L'adresse IP cible est invalide. Vérifie Réglages › Outils (adresse par défaut : 10.7.0.1)."
-        case 2:
-            return "Le fichier d'appairage est introuvable ou illisible. Réimporte-le dans Réglages › Outils."
-        case 3:
-            return "Impossible de créer le tunnel vers l'appareil. Vérifie que LocalDevVPN est activé et que le Wi-Fi est connecté."
-        case 9:
-            return "Impossible de joindre le service d'appairage de l'appareil. Vérifie que LocalDevVPN est activé, que le Wi-Fi est connecté et que l'appareil est déverrouillé."
-        case 10:
-            return "Le service de localisation simulée n'est pas disponible. Vérifie que l'image du développeur (DDI) est montée."
-        case 11:
-            return "L'appareil a refusé la position demandée."
-        case 12:
-            return "Impossible d'effacer la position simulée."
-        default:
-            return "Erreur inconnue."
-        }
-    }
-
-    private func gpsStatusBanner(icon: String, color: Color, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .foregroundStyle(color)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.subheadline)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func gpsErrorBanner(_ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Connexion à l'appareil impossible")
-                    .font(.subheadline)
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            Button {
-                let details = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
-                UIPasteboard.general.string = "Note's GPS:\n\(detail)\n\(details)"
-                didCopyGPSDiagnostic = true
-            } label: {
-                Image(systemName: didCopyGPSDiagnostic ? "checkmark" : "doc.on.doc")
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(didCopyGPSDiagnostic ? "Erreur copiée" : "Copier l'erreur")
-            .task(id: didCopyGPSDiagnostic) {
-                guard didCopyGPSDiagnostic else { return }
-                try? await Task.sleep(nanoseconds: 1_200_000_000)
-                guard !Task.isCancelled else { return }
-                didCopyGPSDiagnostic = false
-            }
-        }
-    }
-
     @ViewBuilder
     private var pinControls: some View {
         if let coord = coordinate {
             Text(String(format: "%.6f, %.6f", coord.latitude, coord.longitude))
                 .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
-            if let active = simulatedCoordinate, !NoteMapView.sameCoordinate(active, coord) {
-                Label(
-                    String(format: "Position active : %.6f, %.6f — « Simuler la position » la déplace ici.", active.latitude, active.longitude),
-                    systemImage: "location.fill"
-                )
-                .font(.caption.monospaced())
-                .foregroundStyle(.blue)
-                .multilineTextAlignment(.center)
-            }
         } else {
             Text("Touche la carte ou cherche un lieu.")
                 .font(.footnote)
@@ -1911,7 +1950,9 @@ struct LocationSimulationView: View {
         guard pairingExists, let coord = coordinate, !isBusy else { return }
         replaceSimulation(at: coord,
             errorTitle: "Simulation impossible",
-            errorMessage: { code in gpsErrorMessage(code: code) }
+            errorMessage: { code in
+                "Could not simulate location (error \(code)). Make sure the device is connected and the DDI is mounted."
+            }
         ) {
             routePlaybackCoordinate = nil
             beginBackgroundTask()
@@ -1929,7 +1970,9 @@ struct LocationSimulationView: View {
         }
         replaceSimulation(at: firstCoordinate,
             errorTitle: "Simulation d'itinéraire impossible",
-            errorMessage: { code in gpsErrorMessage(code: code) }
+            errorMessage: { code in
+                "Could not start route simulation (error \(code)). Make sure the device is connected and the DDI is mounted."
+            }
         ) {
             beginBackgroundTask()
             isShowingCompletedRoute = false
@@ -1982,8 +2025,8 @@ struct LocationSimulationView: View {
                 } else {
                     onFailure()
                     alertTitle = errorTitle
-                    alertMessage = "\(errorMessage(code)) (code \(code))"
-                    connectionErrorMessage = alertMessage
+                    alertMessage = errorMessage(code)
+                    connectionErrorMessage = "Code \(code): \(alertMessage)"
                     locationConnectionNotice = nil
                     showAlert = true
                 }
@@ -1998,7 +2041,7 @@ struct LocationSimulationView: View {
         LocationSimulationSession.shared.clearRoute()
         runLocationCommand(
             errorTitle: "Échec de l'arrêt",
-            errorMessage: { code in gpsErrorMessage(code: code) },
+            errorMessage: { code in "Impossible d'arrêter la simulation (erreur \(code))." },
             operation: clear_simulated_location
         ) {
             endBackgroundTask()
