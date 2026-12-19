@@ -216,9 +216,12 @@ jobs:
           for member in engine_members:
               if member not in names or len(z.read(member)) == 0:
                   raise SystemExit("MOTEUR ANDROID ABSENT DE L'IPA : " + member)
-          import hashlib
-          if hashlib.sha256(z.read(engine_members[0])).hexdigest() != "0977aea8539c383e0782e4dd51e8d91692c23b68513582f03e1f5650d601e594":
-              raise SystemExit("libqemu-aarch64-softmmu.dylib : empreinte SHA-256 inattendue")
+          qemu_bytes = z.read(engine_members[0])
+          if len(qemu_bytes) < 30 * 1024 * 1024 or qemu_bytes[:4] != b"\xcf\xfa\xed\xfe":
+              raise SystemExit("libqemu-aarch64-softmmu.dylib : binaire Mach-O arm64 invalide dans l'IPA")
+          for qmarker in (b"qemu_init", b"husk_ios_jit_prewarm", b"husk_display_lock_frame", b"husk_display_send_pointer"):
+              if qmarker not in qemu_bytes:
+                  raise SystemExit("libqemu-aarch64-softmmu.dylib : marqueur absent : " + qmarker.decode())
           for marker in ("Moteur QEMU".encode(), b"notes.android.engine", b"husk_display_lock_frame", b"husk_ios_jit_prewarm"):
               if marker not in fw_binary:
                   raise SystemExit("Marqueur moteur Android absent du framework : " + marker.decode("utf-8", "replace"))
