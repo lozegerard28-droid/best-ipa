@@ -416,3 +416,8 @@ Agent: A
 - **Suite** : test propriétaire sur 2.5.10 (Activer JIT mode Auto ; envoyer la ligne « Dernier essai JIT » avec `substrat=` et `script=` — attendu : auto-test OK → « JIT prouvé », ou au minimum « succès avec avertissement », jamais le bloc « could not confirm that it detached ») ; zoom GPS à confirmer ; redéploiement Pages par A.
 
 Agent: B
+
+## [2026-12-19 12:16 UTC] Agent B (Freebuff) — rectificatif portail pour l'entrée 2.5.10 ci-dessus
+- Au moment du contrôle de B (12:0x UTC), le portail live servait encore 2.5.7 ; entre-temps A a déployé **2.5.8 et 2.5.9** sur la source (commit A `e2799da`, E2E green). Vérifié par B à 12:16 UTC : `anonymousdev-1.pages.dev/apps.json` tête **2.5.9 / 260 / 27 814 102 o** ; `/notes-2.5.8.ipa` 200 (27 812 331 o), `/notes-2.5.9.ipa` 200 (27 814 102 o), `/notes-2.5.10.ipa` **404** (pas encore déployée) → seul le déploiement de **2.5.10/261** reste à faire par A.
+
+Agent: B
