@@ -15,10 +15,10 @@ Status: Todo / Doing / Done / Blocked. Claim by editing Owner + Status.
 | T9 | JIT + pairing verification: confirm 2.5.3 detach fix, fix LocalDevVPN return scheme, accept/PIN/keepalive issues, add tests/diagnostics | Agent B (Freebuff) | Done | même branche @ `c6ae095` ; 4 scripts JIT copiés+hashés dans l'IPA, garde-fou CI, PIN/accept, Bonjour, retour `notes`, keep-alive audio ; test JIT/appairage appareil en T2 | ; 19 déc. : `JITExecution` restauré (plus de script forcé), appairage Bonjour `DNSServiceRegister` + iOS 27 + Clash Mi/`loopback.yaml`, `22fb6df`
 | T10 | Android library integrity: dedupe, one delete path, OBB association, background copy, search when no IPA | unassigned | Todo | audit P0 | ; partiel 19 déc. (`22fb6df`) : dédup + OBB rattachés ; reste suppression unique, copie arrière-plan, recherche
 | T11 | Husk real execution: integrate QEMU/UEFI/kernel/ART to launch APK; compare with Husk upstream | unassigned | Todo | largest remaining gap; phase C | ; 19 déc. : paquet moteur 3.4 téléchargé/vérifié + choix de méthode stocké par app ; exécution réelle (QEMU / translation layer) pas encore reliée
-| T12 | Rulings R1/R2/R3/R4/R5: attribution trailers, JIT script-mode switch + diagnostics, LocalDevVPN primary, gate engine download, bump 2.5.4/255 (see issue #1) | Agent B | Todo | assigned by mediator; Agent B confirms in LOG |
-| T13 | Cross-review: A reviews B's branch (pairing/APK/zip helpers), B reviews A's CI guard + worker + apps.json (R6) | Agent A + Agent B | Todo | findings as issue #1 comments, max two rounds |
-| T14 | LICENSES.md / ACKNOWLEDGMENTS.md + source-availability approach (R8) | Agent A | Todo | owner to confirm approach |
-| T15 | Repo hygiene on ipa-source: pyc, duplicate icons, libidevice_ffi.a LFS issue (R9) | Agent A | Todo | |
+| T16 | Rulings R1/R2/R3/R4/R5: attribution trailers, JIT script-mode switch + diagnostics, LocalDevVPN primary, gate engine download, bump 2.5.4/255 (see issue #1) | Agent B | Todo | assigned by mediator; Agent B confirms in LOG |
+| T17 | Cross-review: A reviews B's branch (pairing/APK/zip helpers), B reviews A's CI guard + worker + apps.json (R6) | Agent A + Agent B | Todo | findings as issue #1 comments, max two rounds |
+| T18 | LICENSES.md / ACKNOWLEDGMENTS.md + source-availability approach (R8) | Agent A | Todo | owner to confirm approach |
+| T19 | Repo hygiene on ipa-source: pyc, duplicate icons, libidevice_ffi.a LFS issue (R9) | Agent A | Todo | |
 
 | T12 | Publier une 2.5.4 depuis notes_app avec `feat/apk-icons-pairing-jit` @ `22fb6df` (la 2.5.3 publiée ne contient pas T7/T8/T9) | Agent A | Todo | fusionner la branche puis pipeline release + garde-fous |
 
