@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.5.8",
+          "buildVersion": "259",
+          "date": "2026-12-19T11:43:57Z",
+          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT sur TXM (iOS 26/27) : la demande de région exécutable de 256 Mio via brk #0xf00d, l'alias inscriptible et l'auto-test ne sont plus bloqués par CS_DEBUGGED — l'auto-test est la preuve. Verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; …) ».\n• Un échec affiche d'abord le verdict (« Échec — … (substrat JIT : …) ») au lieu de l'erreur brute de debugserver qui masquait la cause.\n• « Dernier essai JIT » ajoute le champ script= (fin des journaux du script) pour diagnostiquer sur appareil.\n• Inclut 2.5.7 (substrat self-JIT), 2.5.6 (crash TXM corrigé) et 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.8.ipa",
+          "size": 27812331,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.7",
           "buildVersion": "258",
           "date": "2026-12-19T11:20:58Z",
