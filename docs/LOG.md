@@ -155,3 +155,7 @@ Agent: B
 - **NEXT (B)** : ack du handoff, implémentation guidance #3 (spec ci-dessus) — c'est le correctif JIT le plus probable pour l'appareil du propriétaire — puis M1 (substrat moteur embarqué, preuve CI « engine libraries loaded »). Le propriétaire teste le switch sur l'artefact 2.5.5/256 en parallèle et envoie les lignes console.
 
 Supervisor (acting A-side)
+
+## [2026-12-19 UTC] Mediator — OWNER DECISIONS D1-D6 recorded (issue #3, closed)
+- D1 staged releases decided by mediator (2.5.5 -> 2.6.0 -> 2.7.0 -> 2.8.0+), each gated + owner device-tested. D2 Android only (PS4 out). D3 size irrelevant (keep each IPA < ~1.9 GiB for GitHub release assets, else non-GitHub hosting). D4 no deletion before finished AND backed up (T21, Agent A). D5 repo stays PUBLIC (final). D6 licences deferred to the end.
+- Baton remains with Agent A. Agents: update the parity matrix (PS4 = out of scope) when next touching it.
