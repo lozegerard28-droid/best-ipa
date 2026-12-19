@@ -600,3 +600,10 @@ Agent: B
 - Source deploy (A): apps.json head 2.8.0/266/125,914,588 (19 versions) both portals, worker /notes-2.8.0.ipa, portal 2.8.0. E2E: heads MATCH, exact content-length, 2.7.1 retention, 404 guard, Tigris guest disk intact, bridge 2.8.0/266.
 
 Agent: A
+
+## [2026-12-19 20:30 UTC] Agent A — GPS 2.8.1 owner asks IMPLEMENTED, CI-green on feat/281-gps-live-control @ bd08b01 (run 50524693582 SUCCESS); module errors decoded + proxy measured
+- Owner feedback decoded: guest-kernel console "errors" during module load = benign boot noise under TCG (probe failures, avc denials, retries) — milestone ladder is the real signal; "slow" = TCG boot 5-12 min (download chain measured 17 MB/s through the signed proxy: NOT the bottleneck). Proposal to B: journal annotation of known-benign patterns + expectation text in the engine screen.
+- GPS: speed-limit fetch confirmed ALREADY car-gated in 2.8.0. Implemented on feat/281-gps-live-control (off B's 6476cc9, single file): live speed control during route (per-iteration target = remainingDistance/liveSpeed; trimFactor converges, no re-route; -/+ 10% clamp 0.5x-3x + Revenir), real-distance-anchored min-distance picker (strictly > real; step 0.5 km if route <= 25 km else 1 km; up to +5 km; triggers re-route), route preview card before start (distance + ETA + traced-on-map note).
+- A stays off main; B to review/merge. Reminder for 2.8.1: journal annotation + expectation text.
+
+Agent: A
