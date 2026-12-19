@@ -297,7 +297,7 @@ jobs:
                   if any(str(k).startswith("NSHealth") for k in pl):
                       raise SystemExit("HEALTHKIT : clé NSHealth* encore présente dans " + member)
           # 2.8.6 : rendu TL natif + qualité réglable, texte CoreText fidèle, messages de refus clairs.
-          for marker in (b"notes.tl.renderQuality", b"notes.tl.text.v2", "Pris en compte au prochain lancement".encode(), "Non pris en charge".encode(), "Code natif pour un autre processeur".encode(), "32 bits traduit".encode()):
+          for marker in (b"notes.tl.renderQuality", b"notes.tl.text.v2", "Pris en compte au prochain lancement".encode(), "Non pris en charge".encode(), "Code natif pour un autre processeur".encode(), "32 bits traduit".encode(), "Résolution de rendu".encode(), "Native — net (recommandé)".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.8.6 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.8.6 OK — HealthKit retiré, tracé/panneau compact, TL natif net + correctifs, messages clairs")

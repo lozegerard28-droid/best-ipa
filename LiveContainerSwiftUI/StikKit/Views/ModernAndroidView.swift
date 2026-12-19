@@ -363,6 +363,8 @@ enum AndroidImporter {
 
 struct ModernAndroidView: View {
     @StateObject private var library = AndroidLibrary.shared
+    /// Même réglage que le menu Qualité de la barre du translation layer (défaut Native).
+    @AppStorage(TLRenderQuality.defaultsKey) private var renderQuality: String = TLRenderQuality.native.rawValue
     @State private var showImporter = false
     @State private var status: String = ""
     @State private var detailEntry: AndroidLibraryEntry?
@@ -419,6 +421,15 @@ struct ModernAndroidView: View {
                     .disabled(isImporting)
                     if !status.isEmpty {
                         Text(status).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+
+                Section(header: Text("Résolution de rendu"),
+                        footer: Text("Netteté des apps Android (translation layer). « Native » rend avec tous les pixels de l'écran : le texte est net (recommandé — la base Husk 3.4 rend en 2×, plus flou sur écran 3×). Choisis 2×, 1,5× ou 1× si un jeu manque de fluidité. Même réglage que le menu Qualité dans la barre du translation layer ; pris en compte au prochain lancement.")) {
+                    Picker("Résolution de rendu", selection: $renderQuality) {
+                        ForEach(TLRenderQuality.allCases) { option in
+                            Text(option.label).tag(option.rawValue)
+                        }
                     }
                 }
 

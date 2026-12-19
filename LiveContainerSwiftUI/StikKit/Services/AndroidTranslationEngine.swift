@@ -54,6 +54,16 @@ enum TLRenderQuality: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Libellé du sélecteur dans Réglages › Android (idée reprise du candidat 2b637a3 d'Agent A).
+    var label: String {
+        switch self {
+        case .native: return "Native — net (recommandé)"
+        case .high: return "Qualité (2×)"
+        case .medium: return "Équilibrée (1,5×)"
+        case .low: return "Performance (1×)"
+        }
+    }
+
     func detail(screenScale: CGFloat) -> String {
         switch self {
         case .native: return String(format: "%.0f× — résolution de l'écran, texte net", max(1, screenScale))
