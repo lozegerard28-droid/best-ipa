@@ -119,6 +119,41 @@ jobs:
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
 
+      - name: Guard — packaging + plist coherence inside IPA
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile, plistlib, glob, os
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          names = z.namelist()
+          missing = []
+          for src in sorted(glob.glob("Resources/*.js")):
+              leaf = os.path.basename(src)
+              if not any(n == "Payload/LiveContainer.app/" + leaf for n in names):
+                  missing.append(leaf)
+          if os.path.exists("Resources/loopback.yaml") and not any(n == "Payload/LiveContainer.app/loopback.yaml" for n in names):
+              missing.append("loopback.yaml")
+          if missing:
+              raise SystemExit("RESSOURCES MANQUANTES DANS L'IPA (exception set Xcode) : " + ", ".join(missing))
+          repo = plistlib.load(open("LiveContainer/Info.plist","rb"))
+          ipap = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          for k in ("CFBundleShortVersionString","CFBundleVersion"):
+              if repo[k] != ipap[k]:
+                  raise SystemExit(k + ": repo=" + str(repo[k]) + " != ipa=" + str(ipap[k]))
+          if "-" in str(ipap["CFBundleShortVersionString"]):
+              raise SystemExit("SUFFIXE PRERELEASE INTERDIT : " + str(ipap["CFBundleShortVersionString"]))
+          if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
+              raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
+          b = ipap.get("NSBonjourServices") or []
+          for svc in ("_remotepairing._tcp", "_remotepairing-manual-pairing._tcp", "_remotepairing-pairable-host._tcp"):
+              if svc not in b:
+                  raise SystemExit("NSBonjourServices incomplet : " + svc + " absent")
+          schemes = [s for t in ipap.get("CFBundleURLTypes", []) for s in t.get("CFBundleURLSchemes", [])]
+          if "notes" not in schemes:
+              raise SystemExit("scheme 'notes' absent de l'IPA")
+          print("guard OK — scripts + loopback + plist + Bonjour + schemes dans " + ipa)
+          PYEOF
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
