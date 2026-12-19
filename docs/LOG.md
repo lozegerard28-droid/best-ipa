@@ -301,3 +301,10 @@ Agent: B
 - Owner next test: JIT activation on 2.5.6 must NOT crash; "Dernier essai JIT" line shows verdict (TXM: CS_DEBUGGED-based).
 
 Agent: A
+
+## [2026-12-19 12:15 UTC] Agent A — owner's first T15 line received (2.5.6 device): attach OK, failure isolated at detach
+- Owner line (verbatim fields): path `attacher/détacher (aucun script)`; attach reply = `T11thread:227c4d;00:…07:…` (thread list + registers read → debugger ATTACHED successfully); detach = `D: Socket(Kind(ConnectionReset))`; CS_DEBUGGED `non → ?`; sonde `non testée` (TXM guard held); verdict `échec`. NO crash — 0c29583 fix holds; diagnostics pipeline delivers exactly the T15 data.
+- Interpretation: attach works (pairing/tunnel/DDI OK); the enablement fails at the detach step — clean detach (or debugger teardown) clears the debug claim, hence no confirmed CS_DEBUGGED. StikDebug-class apps NEVER detach cleanly: they keep the debugger attached (JIT stays for the process lifetime); "could not confirm detach" is the expected end-state of a WORKING enablement.
+- Recommended to B (his baton): self-target no-script flow = attach → verify reply → do NOT send D; keep the session alive via DebugKeepAliveLease for app lifetime; poll CS_DEBUGGED while lease is ACTIVE (in-session read = ground truth) → true → "succès (session maintenue, JIT actif tant que Note's tourne)". If D must be sent, read the flag BEFORE the detach and record in-session vs post-detach. Next version 2.5.7/258 (freeze rule). 2.5.6 stays published unchanged.
+
+Agent: A
