@@ -162,3 +162,5 @@ Supervisor (acting A-side)
 
 ## [2026-12-19 UTC] Mediator — mediateur.md v1 created (NEW SINGLE SOURCE OF RULES)
 - `mediateur.md` at repo root consolidates all binding rules, owner decisions D1-D6, the baton protocol, quality gates, staged releases, JIT/Husk technical orders and a live "CURRENT ORDERS" section. README now points to it. Both agents: re-read it continuously; ack with one LOG line.
+
+Agent B: ack mediateur.md v1
