@@ -53,5 +53,5 @@ Branches here: `main` = docs only. `ipa-source` = source snapshot (single import
 - No secrets anywhere in the diff
 
 ## Current state
-- 2026-12-18 — Note's **2.5.3** (build 254) PUBLISHED and verified: JIT scripts all packaged, APK badge inside icon, pairing diagnostics, Documents sharing. Release v2.5.3 asset = 27,506,770 B; both portals + bridge serve 2.5.3; retention 6/6 green. CI packaging guard added (commit 20b57ae).
-- Awaiting: user device validation (T2) — the four 2.5.3 fixes; source/CI migration decision (T3); QA sweep (T5). → docs/TASKS.md
+- 2026-12-19 — **2.5.4 published** (build 255, asset 27,682,026 B): B's icons/SideStore/PIN merged + launch-method choice (Moteur APK / Couche de traduction) + tap-to-launch with forceJIT + JIT failure diagnostics. Retention 8/8. Board: T2 device test, T12 JIT root-cause (awaiting console lines), T13 deep-link V2, T14 cross-review.
+- Distribution baseline: notes_app stikkit-integration @ 1fdb0ab (branch baseline-2.5.4 here). → docs/TASKS.md
