@@ -147,13 +147,22 @@
       "name": "Note's",
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
-      "subtitle": "Lanceur d'apps caché — JIT, Android natif (translation layer), pas Apple Santé, VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.4 :\n• Pas dans Apple Santé via HealthKit (source Note's) : ajout automatique proportionnel à la distance pendant une simulation de marche, et Outils › Ajouter des pas pour ajouter un nombre exact de pas (blocs progressifs aléatoires, durée proportionnelle).\n• Translation layer natif pour les apps Android (le moteur APK/émulation est retiré).\n• Onglet Outils : appairage sur l'appareil, JIT, console, processus, infos appareil, GPS hors ligne, scripts, profils.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
+      "subtitle": "Lanceur d'apps caché — JIT, Android natif (translation layer), VPN intégré, GPS hors ligne.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.5 :\n• Version propre : retrait complet de l'ajout de pas dans Santé (non disponible avec une signature gratuite). Le simulateur GPS reste inchangé.\n• Translation layer natif pour les apps Android (le moteur APK/émulation est retiré).\n• Onglet Outils : appairage sur l'appareil, JIT, console, processus, infos appareil, GPS hors ligne, scripts, profils.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
+        {
+          "version": "2.8.5",
+          "buildVersion": "271",
+          "date": "2026-12-19T20:50:00Z",
+          "localizedDescription": "**Note's 2.8.5** (271) — Version propre : ajout de pas dans Santé retiré\n\n• RETRAIT COMPLET de l'ajout de pas dans Santé (Outils › Ajouter des pas et pas automatiques pendant les trajets à pied) : ce droit n'est pas disponible avec une signature Apple gratuite. Le simulateur GPS reste inchangé (aperçu, vitesse − / +, voiture / à pied).\n• MOTEUR APK TOUJOURS RETIRÉ : translation layer natif uniquement, plus de disque de 2,06 Go à télécharger (disque existant libéré au lancement).\n• Inclut 2.8.4/2.8.3 : translation layer seul, tracé d'itinéraire visible au-dessus des tuiles, panneau du bas compact, Prism, appairage, JIT, GPS hors ligne.\n• IPA ~103,7 Mo.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.5.ipa",
+          "size": "103716076",
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.8.4",
           "buildVersion": "270",
