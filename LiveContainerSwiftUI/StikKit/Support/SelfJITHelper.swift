@@ -228,6 +228,10 @@ enum SelfJITHelper {
         }
 
         private func finish(payload: Data?) {
+            lock.lock()
+            let alreadyCompleted = completed
+            lock.unlock()
+            if alreadyCompleted { return }
             guard let payload, let response = try? JSONDecoder().decode(Response.self, from: payload) else {
                 abort("Aide JIT : réponse illisible du processus d'aide.")
                 return

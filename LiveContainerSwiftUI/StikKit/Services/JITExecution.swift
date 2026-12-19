@@ -264,8 +264,6 @@ enum JITExecution {
         let boxedDetach = confirmationBox?.get()
         var finalError = thrown
         var verdict: String
-        // Mesure réelle du drapeau après la session (critère de LCBootstrap).
-        let flagAfter: Bool? = isSelfTarget ? SelfJIT.pollDebuggedFlag(timeout: 2.0, interval: 0.2) : nil
         var probeResult: Bool? = nil
         var substrateOutcome: SelfJIT.SubstrateOutcome? = nil
         let isDetachFailure = (finalError as? DebugSessionFailure)?.isDetachFailure ?? false
@@ -280,6 +278,10 @@ enum JITExecution {
         let helperResponse = helperLaunch?.waitForResponse(timeout: 15.0)
         let attachText = helperResponse?.attachResponse ?? trace.attach
         let detachText = helperResponse?.detachResponse ?? trace.detach
+        // Mesure réelle du drapeau après la session (critère de LCBootstrap) :
+        // après la réponse de l'aide JIT (attache + détachement terminés), pas
+        // pendant l'attente de l'attache.
+        let flagAfter: Bool? = isSelfTarget ? SelfJIT.pollDebuggedFlag(timeout: 2.0, interval: 0.2) : nil
         // Hors TXM, la sonde fonctionnelle n'est lancée que si CS_DEBUGGED est posé.
         if isSelfTarget, !hasTXM, flagAfter == true {
             probeResult = SelfJIT.probeExecutableMemory()
@@ -328,7 +330,8 @@ enum JITExecution {
                     } else if let helperDetail {
                         subStatus = "aide JIT : \(helperDetail)"
                     } else {
-                        subStatus = substrateStarted ? "non confirmé" : "non lancé (script absent)"
+                        subStatus = substrateStarted ? "non confirmé"
+                            : (isSelfTarget && hasTXM ? "non lancé (aide JIT indisponible)" : "non lancé (script absent)")
                     }
                     let sessionFailed = finalError != nil && !isDetachFailure
                     let autoTestFailed = subStatus.contains("auto-test")
