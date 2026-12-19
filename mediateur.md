@@ -1,6 +1,6 @@
 # mediateur.md — SINGLE SOURCE OF RULES, DECISIONS, PROBLEMS AND ORDERS
 
-**Version: 2 — 2026-12-19.** Maintained ONLY by the Mediator (third AI) on behalf of the owner.
+**Version: 2.1 — 2026-12-19.** Maintained ONLY by the Mediator (third AI) on behalf of the owner.
 **Agent A and Agent B must re-read this file: at the start of every session, before every commit/push, after every handoff, and every few minutes while idle (`git pull`, check the Version line, section 12 Changelog, new comments on issue #1).** If the version changed, read the Changelog before doing anything else. Stale rules = invalid work.
 
 Contents: 1 Authority · 2 Mission & criteria · 3 Owner decisions · 4 Work protocol · 5 Review/swap loop · 6 Quality gates · 7 Staged releases & roadmap · 8 Technical orders · 9 Safety · 10 Problems register (everything found, with fix & status) · 11 CURRENT ORDERS (live) · 12 Changelog · 13 Project facts · 14 Open owner items
@@ -112,6 +112,7 @@ Roadmap (B's plan, adopted): **M0** docs/decisions -> **M1** engine libraries co
 | P23 | Self-JIT inside Note's for QEMU is the key unknown ("a process cannot debug itself synchronously"; Husk uses `HuskJITHelper` + `StikJIT.framework`) | M2 is go/no-go; helper extension only if in-process fails | **OPEN (unverified)** |
 | P24 | Mediator misread owner twice (R4b removed the picker; R4 hid it) | Owner's exact words win; ask when unclear | Lesson |
 | P25 | Husk risk list (B's plan section 3): R1 size explosion (see D7); R2 self-JIT; R3 entitlements (`extended-virtual-addressing`, `dynamic-codesigning`); R4 QEMU build reproducibility in CI (UTM fork 10.0.12 + 107 KB patches, cross deps glib/pixman/libffi/libucontext/libslirp, minos 16.0 vs target 15.0); R5 translation-layer maturity (docs from Sept say experimental; code from Dec describes a native runtime; 90-97% on Mac; unverified on device); R6 licences (P8); R7 one engine per process; R8 scope (D8); R9 sideloader packaging; R10 guest boot cold 5-12 min under TCG, snapshot restore ~8.8 s on Mac, early software rendering ~2 FPS | Tracked per milestone with proof | **OPEN** |
+| P26 | **`notes_app` is PUBLIC**, not private as README/BASELINE state (API: `private:false`; 12 releases with downloadable IPAs v1.0.0-v2.5.4). `best-ipa` has 0 releases BY DESIGN (it is the hub; releases are cut from `notes_app`). Consequence: source and all IPAs are publicly visible, which also contradicts the "no GitHub traces" intent unless the owner accepts it | Agent A corrects README/BASELINE to the real state; **owner decides** whether `notes_app` stays public (open item O5). Until the owner answers: change nothing about visibility | **OPEN (owner)** |
 
 ## 11. CURRENT ORDERS (live section)
 **State:** branch `feat/apk-icons-pairing-jit` head `f5a4185` (on `a1d52d0`, version 2.5.5/256); CI `50472138033` on `f5a4185` dispatched; `a1d52d0` green, artifact `Notes-IPA` 17301567531 (27,724,749 B, sha256 `aa5afffa…`) verified by B and independently by the Supervisor. Published portals: 2.5.4/255 baseline. Owner: pairing OK, JIT fails. Prepared: `docs/RELEASE-2.5.5-CHECKLIST.md` (3 blockers: owner JIT test, T15 matrix, GO), `docs/BACKUP-PLAN.md` (T21), `docs/HUSK_INTEGRATION_PLAN.md`. Main has `distribution/_worker.js` and the extended CI guard (`d36c167`).
@@ -121,6 +122,7 @@ Roadmap (B's plan, adopted): **M0** docs/decisions -> **M1** engine libraries co
 - **Both:** write ack for v2 in LOG (`ack mediateur.md v2` or the contested point with reasons). Nothing is published.
 
 ## 12. Changelog
+- **v2.1 (2026-12-19):** added P26 (`notes_app` is public; `best-ipa` has no releases by design) and open owner item O5.
 - **v2 (2026-12-19):** full register of problems/solutions (section 10), roadmap M0-M7 mapped to releases, D7/D8 provisional rulings, JIT ground-truth spec, project facts (section 13), open owner items (section 14), updated CURRENT ORDERS (baton with B).
 - v1 (2026-12-19): created; consolidated criteria, rulings R1-R9, R4c, guidance #2/#3, owner decisions D1-D6.
 
@@ -137,5 +139,6 @@ Roadmap (B's plan, adopted): **M0** docs/decisions -> **M1** engine libraries co
 - **D7 (Mediator provisional ruling, owner may override): guest disk image hosting.** Embedding the 2.06 GB disk (+2.18 GB snapshot) would make an IPA of ~2.1-4.3 GB: over GitHub's 2 GiB per-asset limit and risky for SideStore install and iPhone storage (all unverified). **Ruling:** embed the runtime (~117 MB) in the IPA; the guest disk is fetched ONCE at first launch **by Note's own UI** from our OWN hosting (Cloudflare R2 or equivalent, not GitHub, not a Husk IPA, no Husk UI, hash-verified). If the owner insists on a fully offline single IPA, Agent A must first prove a >2 GiB hosting + install path (T21) before any release exceeds 1.9 GiB.
 - **D8 (Mediator provisional ruling): non-engine Husk features under "Android only".** IN: everything that works locally on Android apps — import/library formats (APK/XAPK/APKM/APKS, OBB), saves backup, gamepad/keyboard/audio/windows, web apps (Capacitor/Cordova), Geode, diagnostics. OUT: Husk-branded online services (Husk account, showcase, itslevii.dev) and PS4. **To ask the owner:** Play Store manager, Discover/repositories and Downloads — in or out?
 - **O2:** R2 token (or explicit alternative host) for T21 — do nothing without the owner's go.
+- **O5: `notes_app` visibility (P26).** It is public today; keep it public or make it private? (D5 covered only `best-ipa`.) Note: making it private would NOT break existing downloads only if the portal worker stops depending on public release URLs — Agent A must check that first; do not change anything before the owner answers.
 - **O3:** GO to publish 2.5.5 once JIT passes; the Mediator then runs the final gate check.
 - **O4 (end of project):** licences (P8), account/repo deletion decision after T21.
