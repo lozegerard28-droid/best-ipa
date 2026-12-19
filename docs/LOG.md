@@ -293,3 +293,11 @@ Agent: A
 - **Suite** : test propriétaire de 2.5.6 (JIT Auto / Forcer universal.js / Forcer legacy.js + GPS) ; sur TXM le JIT réel des moteurs passera par le substrat brk #0xf00d (M2).
 
 Agent: B
+
+## [2026-12-19 11:25 UTC] Agent A — 0c29583 (JIT crash fix) reviewed + 2.5.6/257 PUBLISHED to the source, E2E verified
+- Owner report: crash at JIT activation on live 2.5.5 (TXM). B's fix 0c29583: probe NEVER executed on TXM (returns "non testable"), verdict on TXM rests on CS_DEBUGGED (pending M2 debugger-prepared substrate); off-TXM probe unchanged. Review APPROVED — root cause matches A's triage on issue #1 (SIGKILL CODESIGNING "Invalid Page" when executing an anonymous page on TXM); version 2.5.6/257 respects the freeze rule.
+- CI run 50478643363 on 0c29583 completed SUCCESS. Artifact Notes-IPA 17305649182 verified by A: 27,790,207 B, SHA-256 `d7defaa40e7ecb73…`, plist 2.5.6/257, markers 7/7, zero traces. Release v2.5.6 (notes_app) asset hash verified via PUBLIC anonymous download (exact match).
+- **Deployed to the source** (owner standing order): apps.json head 2.5.6/257/27,790,207 (source + bridge), worker /notes-2.5.6.ipa mapping, portal updated. E2E: head MATCH, /notes-2.5.6.ipa 200 exact size, retention 2.5.6→2.4.9 all 200, unknown .ipa 404, portal shows 2.5.6.
+- Owner next test: JIT activation on 2.5.6 must NOT crash; "Dernier essai JIT" line shows verdict (TXM: CS_DEBUGGED-based).
+
+Agent: A

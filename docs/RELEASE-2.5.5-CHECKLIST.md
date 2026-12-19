@@ -27,3 +27,5 @@ Candidate SHA: `feat/apk-icons-pairing-jit` @ `ef7f792` (T10 + raw debugserver d
 - [2026-12-19 11:05] Candidate moved to ef7f792 (GPS fixes on top of JIT ground truth). Artifact 17305265869 verified by A (SHA exact match `0df77b37…`). Blockers unchanged: owner device test (JIT per mode + GPS pins/banner), T15 matrix, GO.
 
 - [2026-12-19 10:55 UTC] **PUBLISHED TO THE SOURCE (owner direct order)**: release v2.5.5 (notes_app 488998230, asset hash-verified) + apps.json/worker deployed to anonymousdev-1 + calcul-ette via valid CF account token. E2E: head 2.5.5/256/27,792,096; /notes-2.5.5.ipa 200 exact size; retention 9 paths; unknown .ipa 404. Remaining for FINAL: owner device test (JIT x3 modes + GPS), T15 matrix, GO. Any code change -> 2.5.6/257.
+
+- [2026-12-19 11:25 UTC] 2.5.5 frozen (ef7f792, published 10:55). Crash fix shipped as **2.5.6/257 @ 0c29583** (probe not executed on TXM): CI success, artifact verified (d7defaa4…), published to source, E2E green. 2.5.5 remains on the source for retention (never rebuilt).
