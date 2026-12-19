@@ -949,6 +949,11 @@ struct LocationSimulationView: View {
     @State private var hasRestoredSimulation = false
     @State private var routeRequestID = UUID()
     @State private var routeSpeedPlan: RouteSpeedPlan?
+    // Vitesse ajustable PENDANT la route (owner 19/12) : cible mutable lue par
+    // la boucle de lecture ; le contrôleur trimFactor converge vers la nouvelle
+    // valeur sans recalcul d'itinéraire.
+    @State private var routeLiveSpeedMps: Double?
+    @State private var routeLiveSpeedReferenceMps: Double?
     @State private var routeExtensionNotice: String?
     @State private var showRouteSettings = false
     @State private var speedEntryMode: RouteSpeedEntryMode = .auto
@@ -1956,6 +1961,46 @@ struct LocationSimulationView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if isRouteRunning, let reference = routeLiveSpeedReferenceMps, let live = routeLiveSpeedMps {
+                HStack(spacing: 8) {
+                    Text("Vitesse en cours")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        routeLiveSpeedMps = max(live * 0.9, reference * 0.5)
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    Text("\(RouteSpeedParser.formatKilometersPerHour(live)) km/h")
+                        .font(.footnote.monospaced())
+                        .frame(minWidth: 90)
+                    Button {
+                        routeLiveSpeedMps = min(live * 1.1, reference * 3.0)
+                    } label: {
+                        Image(systemName: "plus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    Button("Revenir") {
+                        routeLiveSpeedMps = reference
+                    }
+                    .font(.caption)
+                    .buttonStyle(.borderless)
+                }
+                Text("Le reste du trajet s'ajuste automatiquement pour conserver la cohérence de la moyenne.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if let routePlan, !isShowingCompletedRoute {
+                VStack(spacing: 4) {
+                    Label("Aperçu du trajet — \(RouteSpeedParser.formatDistanceKilometers(routePlan.distance)) • ETA \(Self.routeDurationFormatter.string(from: routeSpeedPlan?.totalDuration ?? routePlan.expectedTravelTime) ?? "—")", systemImage: "map")
+                        .font(.footnote.weight(.medium))
+                    Text("Itinéraire tracé sur la carte. La distance minimale (Réglages du trajet) doit être STRICTEMENT supérieure à la distance réelle, par pas de 0,5 km ou 1 km jusqu'à +5 km.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+
             if let routeExtensionNotice {
                 Label(routeExtensionNotice, systemImage: "arrow.triangle.turn.up.right.diamond")
                     .font(.caption2)
@@ -2662,7 +2707,8 @@ struct LocationSimulationView: View {
             minDistanceKmText: $minDistanceKmText,
             pathKind: $pathKind,
             minSpeedKmhText: $minSpeedKmhText,
-            maxSpeedKmhText: $maxSpeedKmhText
+            maxSpeedKmhText: $maxSpeedKmhText,
+            anchorDistanceKm: routePlan.map { $0.distance / 1000 }
         ) {
             saveRouteSpeedSettings()
             refreshRoute()
@@ -2675,12 +2721,13 @@ struct LocationSimulationView: View {
         let totalDistance = samples.last?.distanceAlongRoute ?? 0
         let plannedTotal = samples.reduce(0) { $0 + max(0, $1.delayFromPrevious) }
         let fallbackAverage = plannedTotal > 0 ? totalDistance / plannedTotal : 1.0
-        let targetSpeed = max(speedPlan?.averageSpeed ?? fallbackAverage, 0.2)
-        let targetTotalDuration = totalDistance / targetSpeed
+        let referenceSpeed = max(speedPlan?.averageSpeed ?? fallbackAverage, 0.2)
         var plannedSuffix = [TimeInterval](repeating: 0, count: samples.count + 1)
         for index in stride(from: samples.count - 1, through: 0, by: -1) {
             plannedSuffix[index] = plannedSuffix[index + 1] + max(0, samples[index].delayFromPrevious)
         }
+        routeLiveSpeedReferenceMps = referenceSpeed
+        routeLiveSpeedMps = referenceSpeed
         routePlaybackTask = Task {
             var lastSuccessfulCoordinate = samples.first?.coordinate
             var simulatedElapsed: TimeInterval = 0
@@ -2689,7 +2736,10 @@ struct LocationSimulationView: View {
             for (offset, sample) in samples.dropFirst().enumerated() {
                 let index = offset + 1
                 let plannedRemaining = max(plannedSuffix[index], 0.001)
-                let remainingTarget = max(0.05, targetTotalDuration - simulatedElapsed)
+                // Cible LIVE : distance restante / vitesse courante (ajustable en cours).
+                let liveTarget = max(routeLiveSpeedMps ?? referenceSpeed, 0.2)
+                let remainingDistance = max(totalDistance - sample.distanceAlongRoute, 1)
+                let remainingTarget = max(0.05, remainingDistance / liveTarget)
                 let rawCorrection = remainingTarget / plannedRemaining
                 let smoothed = 0.7 * trimFactor + 0.3 * rawCorrection
                 trimFactor = min(1.22, max(0.78, smoothed))
@@ -2775,7 +2825,19 @@ private struct RouteSimulationSettingsView: View {
     @Binding var pathKind: RoutePathKind
     @Binding var minSpeedKmhText: String
     @Binding var maxSpeedKmhText: String
+    /// Distance RÉELLE du trajet calculé (km) — ancre du sélecteur de distance minimale.
+    var anchorDistanceKm: Double? = nil
     let onApply: () -> Void
+
+    /// Valeurs autorisées : STRICTEMENT supérieures à la distance réelle,
+    /// par pas de 0,5 km (trajet <= 25 km) ou 1 km, jusqu'à +5 km (owner 19/12).
+    static func allowedMinimumDistances(anchor: Double) -> [Double] {
+        let step = anchor <= 25 ? 0.5 : 1.0
+        let first = (floor(anchor / step) + 1) * step
+        let last = anchor + 5.0
+        guard first <= last else { return [] }
+        return stride(from: first, through: last, by: step).map { ($0 * 10).rounded() / 10 }
+    }
 
     @Environment(\.presentationMode) private var presentationMode
     @State private var errorMessage: String?
@@ -2888,6 +2950,21 @@ private struct RouteSimulationSettingsView: View {
                 ForEach(RoutePathKind.allCases) { kind in
                     Text(kind.title).tag(kind)
                 }
+            }
+            if let anchor = anchorDistanceKm {
+                Text("Distance réelle du trajet : \(RouteSpeedParser.formatDistanceKilometers(anchor * 1000)). La distance minimale doit être STRICTEMENT supérieure (jusqu'à +5 km).")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Picker("Distance minimale suggérée", selection: Binding(
+                    get: { minDistanceKmText },
+                    set: { minDistanceKmText = $0; onApply() }
+                )) {
+                    Text("Aucune").tag("")
+                    ForEach(Self.allowedMinimumDistances(anchor: anchor), id: \.self) { value in
+                        Text("\(String(format: "%.1f", value)) km").tag(String(format: "%.1f", value))
+                    }
+                }
+                .labelsHidden()
             }
             HStack {
                 Text("Distance minimale")
