@@ -139,10 +139,13 @@ extension SelfJIT {
     /// attend la confirmation de l'attache par le script (vAttach), puis
     /// réclame la région RX, crée l'alias RW, exécute l'auto-test et détache
     /// le débogueur (brk #0xf00d x16=0 → D).
+    static let attachConfirmationTimeout: TimeInterval = 45.0
+
     static func claimSubstrate(afterAttach attach: DispatchSemaphore,
                                bytes: Int = substrateBytes) -> SubstrateOutcome {
-        guard attach.wait(timeout: .now() + 15.0) == .success else {
-            return SubstrateOutcome(ok: false, status: "attache non confirmée (script arrêté ?)",
+        guard attach.wait(timeout: .now() + attachConfirmationTimeout) == .success else {
+            return SubstrateOutcome(ok: false,
+                                    status: "attache non confirmée après \(Int(attachConfirmationTimeout)) s (script non lancé ?)",
                                     rx: 0, rw: 0, millis: 0, attachedFlag: nil)
         }
         // CS_DEBUGGED est lu pour le diagnostic seulement : sur TXM la preuve du

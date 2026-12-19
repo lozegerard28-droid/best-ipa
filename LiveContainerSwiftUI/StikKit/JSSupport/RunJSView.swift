@@ -109,7 +109,9 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
             if commandStr.hasPrefix("vAttach;") {
                 JITResponseTrace.shared.recordAttach(response)
                 self.didConfirmDetach = false
-                self.attachUnconfirmed = !JITEnableContext.isConfirmedDebugAttach(response)
+                let confirmed = JITEnableContext.isConfirmedDebugAttach(response)
+                self.attachUnconfirmed = !confirmed
+                self.appendTrace("vAttach confirmé=\(confirmed ? "oui" : "non")")
                 if self.attachUnconfirmed {
                     self.raiseException(DebugSessionFailure.attach(response).localizedDescription)
                 } else if !self.attachNotified {

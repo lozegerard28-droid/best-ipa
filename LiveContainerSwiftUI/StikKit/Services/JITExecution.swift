@@ -117,19 +117,26 @@ enum JITExecution {
         let substrateBox = SubstrateResultBox()
         let scriptLogBox = ScriptLogBox()
         let attachSemaphore = DispatchSemaphore(value: 0)
-        if wantsSubstrate {
-            let box = substrateBox
-            let sem = attachSemaphore
-            DispatchQueue(label: "notes.selfjit.substrate", qos: .userInitiated).async {
-                box.set(SelfJIT.claimSubstrate(afterAttach: sem))
-            }
-        }
+        var substrateStarted = false
 
         do {
             let configuration = try waitForDevice()
             let script = resolveScript(bundleID: bundleID, scriptData: scriptData,
                                        scriptName: scriptName, mode: mode,
                                        isSelfTarget: isSelfTarget, hasTXM: hasTXM)
+            // Le thread du substrat n'attend la confirmation d'attache qu'à partir
+            // d'ici (tunnel déjà prêt) : l'attente de 45 s ne consomme plus le
+            // temps de connexion du tunnel / RSD, sinon le sémaphore expirait
+            // avant même le vAttach (faux « attache non confirmée » constaté
+            // sur appareil en 2.5.7).
+            if wantsSubstrate, script != nil {
+                substrateStarted = true
+                let box = substrateBox
+                let sem = attachSemaphore
+                DispatchQueue(label: "notes.selfjit.substrate", qos: .userInitiated).async {
+                    box.set(SelfJIT.claimSubstrate(afterAttach: sem))
+                }
+            }
             // Un script n'est utilisé que sur TXM/SPTM (iOS 26+). En mode Auto
             // (défaut), le script n'est choisi que pour Note's sur TXM (substrat
             // self-JIT, universal.js) et pour les apps qui implémentent
@@ -201,8 +208,8 @@ enum JITExecution {
         var substrateOutcome: SelfJIT.SubstrateOutcome? = nil
         let isDetachFailure = (finalError as? DebugSessionFailure)?.isDetachFailure ?? false
 
-        if wantsSubstrate, finalError == nil || isDetachFailure {
-            substrateOutcome = substrateBox.wait(timeout: 8.0)
+        if substrateStarted, finalError == nil || isDetachFailure {
+            substrateOutcome = substrateBox.wait(timeout: 15.0)
         }
         // Hors TXM, la sonde fonctionnelle n'est lancée que si CS_DEBUGGED est posé.
         if isSelfTarget, !hasTXM, flagAfter == true {
@@ -233,14 +240,42 @@ enum JITExecution {
                         verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) — non requis sur TXM ; \(sub.status))"
                     }
                 } else {
-                    let subStatus = substrateOutcome?.status ?? "non confirmé"
-                    if let error = finalError {
+                    // Le substrat n'a pas donné de preuve d'exécution. On distingue :
+                    // - vraie erreur de session (attache refusée…) → échec honnête ;
+                    // - échec fonctionnel du substrat (région refusée, alias RW
+                    //   refusé, auto-test raté) → échec explicite SANS l'erreur de
+                    //   détachement qui masquait la cause ;
+                    // - substrat non exécuté (attache non confirmée, sonde non
+                    //   servie) avec CS_DEBUGGED posé en session ou après → spec
+                    //   mediateur.md §8(d)(3) : « succès avec avertissement »,
+                    //   jamais le bloc d'erreur « could not confirm detach ».
+                    let subStatus = substrateOutcome?.status
+                        ?? (substrateStarted ? "non confirmé" : "non lancé (script absent)")
+                    let sessionFailed = finalError != nil && !isDetachFailure
+                    let autoTestFailed = subStatus.contains("auto-test")
+                        || subStatus.contains("région RX refusée")
+                        || subStatus.contains("alias RW refusé")
+                    let flagSet = flagAfter == true || substrateOutcome?.attachedFlag == true
+                    let attachedText: String = substrateOutcome?.attachedFlag == true ? "oui"
+                        : (substrateOutcome?.attachedFlag == false ? "non" : "?")
+                    let flagAfterText: String = flagAfter == true ? "oui" : (flagAfter == false ? "non" : "?")
+                    if sessionFailed, let error = finalError {
                         verdict = "échec (\(error.localizedDescription) ; substrat JIT : \(subStatus))"
+                    } else if autoTestFailed {
+                        finalError = NSError(domain: "Notes", code: -4, userInfo: [
+                            NSLocalizedDescriptionKey: "Substrat JIT : \(subStatus)"
+                        ])
+                        verdict = "échec (substrat JIT : \(subStatus))"
+                    } else if flagSet {
+                        finalError = nil
+                        verdict = "succès avec avertissement (CS_DEBUGGED posé : en session \(attachedText), après \(flagAfterText) ; auto-test du substrat non exécuté : \(subStatus))"
                     } else if flagAfter == false {
                         finalError = NSError(domain: "Notes", code: -3, userInfo: [
                             NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
                         ])
                         verdict = "échec (CS_DEBUGGED non posé ; substrat JIT : \(subStatus))"
+                    } else if let error = finalError {
+                        verdict = "échec (substrat JIT : \(subStatus) ; \(error.localizedDescription))"
                     } else {
                         finalError = NSError(domain: "Notes", code: -4, userInfo: [
                             NSLocalizedDescriptionKey: "Substrat JIT : \(subStatus)"
@@ -249,20 +284,18 @@ enum JITExecution {
                     }
                 }
             } else if substrateAlreadyReady {
+                // La région self-JIT est déjà allouée et prouvée par un auto-test
+                // précédent : c'est la preuve fonctionnelle, CS_DEBUGGED n'est
+                // plus requis pour les activations suivantes.
                 if let error = finalError {
-                    if isDetachFailure, flagAfter == true {
+                    if isDetachFailure {
                         finalError = nil
-                        verdict = "succès avec avertissement (D ≠ OK mais JIT déjà prouvé : CS_DEBUGGED + région self-JIT prête)"
+                        verdict = "succès avec avertissement (D ≠ OK mais région self-JIT déjà prête : \(SelfJIT.substrateSize >> 20) Mio)"
                     } else {
                         verdict = "échec (\(error.localizedDescription))"
                     }
-                } else if flagAfter == true {
-                    verdict = "succès (JIT déjà prouvé : CS_DEBUGGED + région self-JIT prête \(SelfJIT.substrateSize >> 20) Mio)"
                 } else {
-                    finalError = NSError(domain: "Notes", code: -3, userInfo: [
-                        NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
-                    ])
-                    verdict = "échec (CS_DEBUGGED non posé)"
+                    verdict = "succès (JIT déjà prouvé : région self-JIT prête \(SelfJIT.substrateSize >> 20) Mio)"
                 }
             } else {
                 // legacy.js forcé (diagnostic) : sert brk #0x69, pas le substrat.
