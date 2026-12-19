@@ -8,8 +8,16 @@ enum JITExecution {
         /// Chemin réellement utilisé : « attacher/détacher (aucun script) » ou
         /// « script <nom> (auto / forcé / fourni) ».
         let scriptPath: String
-        /// Détachement confirmé : true = oui, false = non confirmé, nil = non testé.
-        let detachConfirmed: Bool?
+        /// Réponses brutes de debugserver (ou message d'erreur FFI) pour Attach / Detach.
+        let attachResponse: String?
+        let detachResponse: String?
+        /// CS_DEBUGGED (csops) avant / après la session, pour le processus Note's.
+        let flagBefore: Bool?
+        let flagAfter: Bool?
+        /// Sonde RWX (TXM uniquement) : nil = non testée.
+        let probeResult: Bool?
+        /// Verdict lisible : succès, succès avec avertissement, ou échec + raison.
+        let verdict: String
     }
 
     /// Boîte thread-safe : le callback du script tourne sur un autre thread que
@@ -41,11 +49,17 @@ enum JITExecution {
     ) -> Outcome {
         let keepAlive = DebugKeepAliveLease(usesBackgroundRuntime: usesBackgroundRuntime)
         defer { keepAlive.invalidate() }
-        let failure: Error?
         let mode = JITScriptMode.current
+        let selfPID = Int(getpid())
+        let isSelfTarget = (pid.map { $0 == selfPID } ?? false)
+            || (bundleID != nil && bundleID == Bundle.main.bundleIdentifier)
+        let hasTXM = ProcessInfo.processInfo.hasTXM
+        JITResponseTrace.shared.reset()
+        let flagBefore: Bool? = isSelfTarget ? SelfJIT.readDebuggedFlag() : nil
         var scriptPath = "attacher/détacher (aucun script)"
         var scriptAttached = false
         var confirmationBox: DetachConfirmationBox?
+        var thrown: Error?
         do {
             let configuration = try waitForDevice()
             let script = resolveScript(bundleID: bundleID, scriptData: scriptData,
@@ -58,7 +72,7 @@ enum JITExecution {
             // script sur TXM pour trancher sur appareil (réglage avancé R2).
             let callback: DebugAppCallback?
             if let script {
-                if ProcessInfo.processInfo.hasTXM {
+                if hasTXM {
                     let box = DetachConfirmationBox()
                     confirmationBox = box
                     scriptPath = script.origin
@@ -93,30 +107,95 @@ enum JITExecution {
                     NSLocalizedDescriptionKey: "Choisis une app ou saisis un PID valide."
                 ])
             }
-            failure = nil
+            thrown = nil
         } catch is CancellationError {
-            failure = NSError(domain: "Notes", code: -1, userInfo: [
+            thrown = NSError(domain: "Notes", code: -1, userInfo: [
                 NSLocalizedDescriptionKey: "Les réglages de connexion ont changé. Réessaie."
             ])
         } catch {
             LogManager.shared.addErrorLog(error.localizedDescription)
-            failure = error
+            thrown = error
         }
-        let detachConfirmed: Bool?
-        if let boxed = confirmationBox?.get() {
-            detachConfirmed = boxed
-        } else if failure != nil {
-            detachConfirmed = false
-        } else if scriptAttached {
-            detachConfirmed = nil
+
+        let trace = JITResponseTrace.shared.snapshot()
+        let boxedDetach = confirmationBox?.get()
+        var finalError = thrown
+        var verdict: String
+        var flagAfter: Bool? = nil
+        var probeResult: Bool? = nil
+
+        // Verdict fondé sur le résultat réel (mediateur.md §8(d)) : le drapeau
+        // CS_DEBUGGED (critère de LCBootstrap.checkJITEnabled) et, sur TXM, une
+        // sonde fonctionnelle RWX. Une réponse « D » différente de OK n'est plus
+        // un échec à elle seule si le JIT est prouvé actif ; un vrai échec n'est
+        // jamais masqué.
+        if isSelfTarget {
+            if finalError == nil || (finalError as? DebugSessionFailure)?.isDetachFailure == true {
+                flagAfter = SelfJIT.pollDebuggedFlag(timeout: 3.0, interval: 0.3)
+            } else {
+                flagAfter = SelfJIT.readDebuggedFlag()
+            }
+            if hasTXM && (flagAfter == true || finalError == nil) {
+                probeResult = SelfJIT.probeExecutableMemory()
+            }
+        }
+
+        // JIT réellement actif ? nil = non vérifiable (csops illisible).
+        let jitActive: Bool?
+        if let flagAfter {
+            if !flagAfter {
+                jitActive = false
+            } else if hasTXM {
+                jitActive = probeResult
+            } else {
+                jitActive = true
+            }
         } else {
-            // Attacher/détacher simple terminé sans erreur.
-            detachConfirmed = true
+            jitActive = nil
         }
-        JITDiagnostics.record(path: scriptPath, detachConfirmed: detachConfirmed, error: failure)
-        let (work, activityEnd) = keepAlive.complete(error: failure)
-        let outcome = Outcome(work: work, error: failure, activityEnd: activityEnd,
-                              scriptPath: scriptPath, detachConfirmed: detachConfirmed)
+
+        if let detachFailure = finalError as? DebugSessionFailure, detachFailure.isDetachFailure {
+            if isSelfTarget, jitActive == true {
+                finalError = nil
+                verdict = "succès avec avertissement (D ≠ OK mais JIT prouvé : CS_DEBUGGED posé\(hasTXM ? " + sonde RWX OK" : ""))"
+                LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais JIT prouvé → succès avec avertissement.")
+            } else if isSelfTarget, flagAfter == true, hasTXM, probeResult == false {
+                verdict = "échec (détachement non confirmé ; CS_DEBUGGED posé mais sonde RWX TXM en échec : JIT non prouvé)"
+            } else if isSelfTarget, flagAfter == false {
+                verdict = "échec (détachement non confirmé et CS_DEBUGGED non posé)"
+            } else {
+                verdict = "échec (\(detachFailure.localizedDescription))"
+            }
+        } else if let finalError {
+            verdict = "échec (\(finalError.localizedDescription))"
+        } else if isSelfTarget, jitActive == false {
+            if flagAfter == true, hasTXM {
+                finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                    NSLocalizedDescriptionKey: "CS_DEBUGGED est posé mais la sonde RWX TXM a échoué : JIT non prouvé."
+                ])
+                verdict = "échec (sonde RWX TXM en échec)"
+            } else {
+                finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                    NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
+                ])
+                verdict = "échec (CS_DEBUGGED non posé)"
+            }
+        } else if scriptAttached {
+            verdict = "succès (script, détachement confirmé : \(boxedDetach == true ? "oui" : "non"))"
+        } else if isSelfTarget, jitActive == nil {
+            verdict = "succès non vérifié (session sans erreur, CS_DEBUGGED illisible)"
+        } else {
+            verdict = "succès (attacher/détacher confirmé)"
+        }
+
+        JITDiagnostics.record(path: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
+                              flagBefore: flagBefore, flagAfter: flagAfter, probe: probeResult,
+                              verdict: verdict, error: finalError)
+        let (work, activityEnd) = keepAlive.complete(error: finalError)
+        let outcome = Outcome(work: work, error: finalError, activityEnd: activityEnd,
+                              scriptPath: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
+                              flagBefore: flagBefore, flagAfter: flagAfter, probeResult: probeResult,
+                              verdict: verdict)
         LogManager.shared.addInfoLog("JIT : \(JITDiagnostics.summary(outcome))")
         return outcome
     }

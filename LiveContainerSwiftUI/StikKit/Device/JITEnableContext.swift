@@ -941,9 +941,11 @@ final class JITEnableContext {
                 response = try sendDebugCommand(attachCommand, debugProxy: debugProxy)
             } catch {
                 emitLog(error.localizedDescription, logger: logger)
+                JITResponseTrace.shared.recordAttach("erreur: \(error.localizedDescription)")
                 throw DebugSessionFailure.attach(error.localizedDescription)
             }
-            emitLog("Attach response: \(response ?? "<nil>") ", logger: logger)
+            JITResponseTrace.shared.recordAttach(response)
+            emitLog("Attach response: \(response ?? "<nil>")", logger: logger)
             guard Self.isConfirmedDebugAttach(response) else { throw DebugSessionFailure.attach(response) }
         }
 
@@ -952,9 +954,11 @@ final class JITEnableContext {
             detachResponse = try sendDebugCommand("D", debugProxy: debugProxy)
         } catch {
             emitLog(error.localizedDescription, logger: logger)
+            JITResponseTrace.shared.recordDetach("erreur: \(error.localizedDescription)")
             throw DebugSessionFailure.detach(error.localizedDescription)
         }
-        emitLog("Detach response: \(detachResponse ?? "<nil>") ", logger: logger)
+        JITResponseTrace.shared.recordDetach(detachResponse)
+        emitLog("Detach response: \(detachResponse ?? "<nil>")", logger: logger)
         guard detachResponse == "OK" else { throw DebugSessionFailure.detach(detachResponse) }
     }
 

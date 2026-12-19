@@ -85,13 +85,17 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
 
             let response = handleJSContextSendDebugCommand(self.context, commandStr, self.debugProxy) ?? ""
             if commandStr.hasPrefix("vAttach;") {
+                JITResponseTrace.shared.recordAttach(response)
                 self.didConfirmDetach = false
                 self.attachUnconfirmed = !JITEnableContext.isConfirmedDebugAttach(response)
                 if self.attachUnconfirmed {
                     self.raiseException(DebugSessionFailure.attach(response).localizedDescription)
                 }
-            } else if commandStr == "D", response == "OK" {
-                self.didConfirmDetach = true
+            } else if commandStr == "D" {
+                JITResponseTrace.shared.recordDetach(response)
+                if response == "OK" {
+                    self.didConfirmDetach = true
+                }
             }
             return response
         }

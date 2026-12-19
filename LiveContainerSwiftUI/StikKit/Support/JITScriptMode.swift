@@ -2,14 +2,9 @@
 //  JITScriptMode.swift
 //  Note's (StikKit)
 //
-//  Réglage avancé « Mode de script JIT » (ruling médiateur R2) et dernière
-//  ligne de diagnostic (chemin utilisé + détachement confirmé ou non).
-//
-//  Deux théories coexistent sur l'erreur « could not confirm that it detached » :
-//  - Auto : StikDebug upstream — script seulement sur TXM et pour les apps qui
-//    implémentent brk #0xf00d ; Note's = simple attacher/détacher.
-//  - Forcer universal.js / legacy.js : envoie quand même le script sur TXM,
-//    pour trancher sur appareil en un seul essai.
+//  Réglage avancé « Mode de script JIT » (ruling médiateur R2), trace brute des
+//  réponses de debugserver et ligne de diagnostic persistante (mediateur.md
+//  §8(d) : chemin + Attach + Detach + CS_DEBUGGED avant/après + sonde + verdict).
 //
 
 import Foundation
@@ -48,79 +43,161 @@ enum JITScriptMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Mémorise et formate le dernier essai d'activation JIT : quel chemin a été
-/// utilisé (script ou attacher/détacher) et si le détachement est confirmé.
-enum JITDiagnostics {
-    struct Entry {
-        let path: String
-        let detachConfirmed: Bool?
-        let errorText: String?
-        let date: Date
+/// Trace thread-safe des réponses brutes de debugserver pour la session JIT en
+/// cours : alimentée par JITEnableContext (attacher/détacher) et RunJSView (scripts).
+final class JITResponseTrace: @unchecked Sendable {
+    static let shared = JITResponseTrace()
+
+    private let lock = NSLock()
+    private var attachResponse: String?
+    private var detachResponse: String?
+
+    func reset() {
+        lock.lock()
+        attachResponse = nil
+        detachResponse = nil
+        lock.unlock()
     }
 
+    func recordAttach(_ response: String?) {
+        lock.lock()
+        attachResponse = response
+        lock.unlock()
+    }
+
+    func recordDetach(_ response: String?) {
+        lock.lock()
+        detachResponse = response
+        lock.unlock()
+    }
+
+    func snapshot() -> (attach: String?, detach: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (attachResponse, detachResponse)
+    }
+}
+
+/// Mémorise et formate le dernier essai d'activation JIT (une seule ligne
+/// persistante, lisible dans Outils › JIT même après relance).
+enum JITDiagnostics {
     private static let pathKey = "notes.jitLastPath"
-    private static let detachKey = "notes.jitLastDetach"
+    private static let attachKey = "notes.jitLastAttachResponse"
+    private static let detachKey = "notes.jitLastDetachResponse"
+    private static let flagBeforeKey = "notes.jitLastFlagBefore"
+    private static let flagAfterKey = "notes.jitLastFlagAfter"
+    private static let probeKey = "notes.jitLastProbe"
+    private static let verdictKey = "notes.jitLastVerdict"
     private static let errorKey = "notes.jitLastError"
     private static let dateKey = "notes.jitLastDate"
+    /// Ancienne clé (versions précédentes : Bool « détachement confirmé »).
+    private static let legacyDetachKey = "notes.jitLastDetach"
 
-    static func record(path: String, detachConfirmed: Bool?, error: Error? = nil) {
+    /// Réponse brute lisible : « aucune » (nil), « <vide> » (chaîne vide), sinon
+    /// la réponse tronquée (les stop-replies T11… peuvent être longs).
+    static func responseText(_ value: String?) -> String {
+        guard let value else { return "aucune" }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return "<vide>" }
+        return String(trimmed.prefix(160))
+    }
+
+    static func flagText(_ value: Bool?) -> String {
+        switch value {
+        case .some(true): return "oui"
+        case .some(false): return "non"
+        case .none: return "?"
+        }
+    }
+
+    private static func probeText(_ value: Bool?) -> String {
+        switch value {
+        case .some(true): return "oui"
+        case .some(false): return "non"
+        case .none: return "non testée"
+        }
+    }
+
+    private static func formatLine(path: String, attach: String?, detach: String?,
+                                   flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
+                                   verdict: String) -> String {
+        "\(path) · attach=\(responseText(attach)) · detach=\(responseText(detach)) · CS_DEBUGGED \(flagText(flagBefore))→\(flagText(flagAfter)) · sonde=\(probeText(probe)) · \(verdict)"
+    }
+
+    static func record(path: String, attachResponse: String?, detachResponse: String?,
+                       flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
+                       verdict: String, error: Error? = nil) {
         let defaults = UserDefaults.standard
         defaults.set(path, forKey: pathKey)
-        if let detachConfirmed {
-            defaults.set(detachConfirmed, forKey: detachKey)
-        } else {
-            defaults.removeObject(forKey: detachKey)
+
+        func storeString(_ value: String?, _ key: String) {
+            if let value {
+                defaults.set(value, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
         }
-        // Le détail de l'échec (dont la réponse brute de debugserver) reste
-        // visible après relance dans « Dernier essai JIT ».
+        func storeBool(_ value: Bool?, _ key: String) {
+            if let value {
+                defaults.set(value, forKey: key)
+            } else {
+                defaults.removeObject(forKey: key)
+            }
+        }
+
+        storeString(attachResponse, attachKey)
+        storeString(detachResponse, detachKey)
+        storeBool(flagBefore, flagBeforeKey)
+        storeBool(flagAfter, flagAfterKey)
+        storeBool(probe, probeKey)
+        defaults.set(verdict, forKey: verdictKey)
         if let error {
             let text = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                defaults.removeObject(forKey: errorKey)
-            } else {
-                defaults.set(String(text.prefix(320)), forKey: errorKey)
-            }
+            storeString(text.isEmpty ? nil : String(text.prefix(320)), errorKey)
         } else {
             defaults.removeObject(forKey: errorKey)
         }
+        defaults.removeObject(forKey: legacyDetachKey)
         defaults.set(Date(), forKey: dateKey)
     }
 
-    static var last: Entry? {
+    /// Ligne prête à afficher dans Outils › JIT (persiste après relance).
+    static var lastLine: String? {
         let defaults = UserDefaults.standard
         guard let path = defaults.string(forKey: pathKey) else { return nil }
-        let detach: Bool? = defaults.object(forKey: detachKey) == nil ? nil : defaults.bool(forKey: detachKey)
-        let errorText = defaults.string(forKey: errorKey)
+        let flagBefore: Bool? = defaults.object(forKey: flagBeforeKey) == nil ? nil : defaults.bool(forKey: flagBeforeKey)
+        let flagAfter: Bool? = defaults.object(forKey: flagAfterKey) == nil ? nil : defaults.bool(forKey: flagAfterKey)
+        let probe: Bool? = defaults.object(forKey: probeKey) == nil ? nil : defaults.bool(forKey: probeKey)
         let date = defaults.object(forKey: dateKey) as? Date ?? Date.distantPast
-        return Entry(path: path, detachConfirmed: detach, errorText: errorText, date: date)
+        var verdict = defaults.string(forKey: verdictKey) ?? legacyVerdict(defaults)
+        if let errorText = defaults.string(forKey: errorKey), !errorText.isEmpty, !verdict.contains(errorText) {
+            verdict += " — \(errorText)"
+        }
+        let when = date.formatted(date: .abbreviated, time: .shortened)
+        let line = formatLine(path: path,
+                              attach: defaults.string(forKey: attachKey),
+                              detach: defaults.string(forKey: detachKey),
+                              flagBefore: flagBefore, flagAfter: flagAfter, probe: probe,
+                              verdict: verdict)
+        return "Dernier essai JIT : \(line) · \(when)"
     }
 
-    static func detachText(_ confirmed: Bool?, error: Error?) -> String {
-        if let error {
-            return "échec (\(error.localizedDescription))"
+    private static func legacyVerdict(_ defaults: UserDefaults) -> String {
+        guard defaults.object(forKey: legacyDetachKey) != nil else {
+            return "verdict inconnu (ancienne version)"
         }
-        switch confirmed {
-        case .some(true): return "détachement confirmé"
-        case .some(false): return "détachement NON confirmé"
-        case .none: return "détachement non testé"
-        }
+        return defaults.bool(forKey: legacyDetachKey) ? "détachement confirmé" : "détachement non confirmé"
     }
 
+    /// Résumé d'un essai (message dans Outils › JIT + journal).
     static func summary(_ outcome: JITExecution.Outcome) -> String {
-        "\(outcome.scriptPath) · \(detachText(outcome.detachConfirmed, error: outcome.error))"
-    }
-
-    /// Ligne prête à afficher dans Outils › JIT (persiste après relance).
-    /// En cas d'échec, inclut la réponse brute du débogueur pour le diagnostic.
-    static var lastLine: String? {
-        guard let entry = last else { return nil }
-        let when = entry.date.formatted(date: .abbreviated, time: .shortened)
-        let detail: String
-        if let errorText = entry.errorText, !errorText.isEmpty {
-            detail = "échec (\(errorText))"
-        } else {
-            detail = detachText(entry.detachConfirmed, error: nil)
+        var line = formatLine(path: outcome.scriptPath,
+                              attach: outcome.attachResponse, detach: outcome.detachResponse,
+                              flagBefore: outcome.flagBefore, flagAfter: outcome.flagAfter,
+                              probe: outcome.probeResult, verdict: outcome.verdict)
+        if let error = outcome.error {
+            line += " — \(error.localizedDescription)"
         }
-        return "Dernier essai JIT : \(entry.path) · \(detail) · \(when)"
+        return line
     }
 }
