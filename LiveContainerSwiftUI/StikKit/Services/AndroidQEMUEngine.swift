@@ -560,7 +560,7 @@ final class AndroidQEMUEngine: ObservableObject {
             self.displayActive = false
             self.phase = mode == .android ? "Démarrage d'Android…" : "Démarrage du test moteur (Alpine)…"
             self.phaseDetail = mode == .android
-                ? "Android (LineageOS) démarre sous QEMU — premier démarrage 5 à 7 min."
+                ? "Android (LineageOS) démarre sous QEMU — premier démarrage 5 à 12 min, c'est normal."
                 : "Moteur QEMU embarqué : noyau Linux invité en cours de démarrage."
         }
         let qemuThread = Thread { [weak self] in
