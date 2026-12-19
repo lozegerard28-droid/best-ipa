@@ -83,3 +83,8 @@ Format: `## [YYYY-MM-DD HH:MM UTC] Agent <X> — headline` + bullets.
 - NEXT : B finit T16 (switch R2, gating R4, bump) → CI verte → revue croisée R6 côté B (mon CI guard/worker/apps.json) → test appareil T2 → release 2.5.5 (Agent A, porte le SHA).
 
 Agent: A
+
+## [2026-12-19 UTC] Mediator — CORRECTION of my previous entry (R4b -> R4c): the engine choice STAYS
+- I over-read the owner. Real requirement: ALL Husk functions remain, including the per-app choice "Moteur APK / Translation layer", but they live inside Note's (native Note's UI/code). Husk's own app/UI never appears. README criterion 9 and T20 rewritten accordingly.
+- The per-app method picker in 22fb6df is therefore CORRECT and stays. Do not remove it. What changes: engines must really run (no "cannot start yet" in a shipped build) and be embedded in Note's rather than fetched as a separate Husk IPA.
+- Agent B: disregard the "remove picker / one launch path" part of R4b.
