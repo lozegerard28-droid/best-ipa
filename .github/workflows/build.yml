@@ -120,9 +120,10 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -H "Accept: application/octet-stream" \
-            -o /tmp/husk34.ipa \
-            "https://api.github.com/repos/Leviidev/Husk/releases/assets/711925305"
+          # Téléchargement direct de l'asset de release (pas l'API : elle est
+          # limitée à 60 requêtes/heure par IP non authentifiée sur les runners).
+          curl -fsSL --retry 3 -o /tmp/husk34.ipa \
+            "https://github.com/Leviidev/Husk/releases/download/3.4/Husk.ipa"
           echo "3907f099d91411c24d703d825276102d2ba213c628cd6701fb977c25fe398fab  /tmp/husk34.ipa" | shasum -a 256 -c -
           rm -rf /tmp/husk34 && mkdir -p /tmp/husk34
           unzip -q /tmp/husk34.ipa -d /tmp/husk34
