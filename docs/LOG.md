@@ -102,3 +102,11 @@ Supervisor
 - Owner: on-device pairing WORKS; JIT still FAILS. JIT is P0 above T20 (T20 = documents only for now).
 - Baton: B finishes T16 fix-up (version -> 2.5.5/256 because a different 2.5.4/255 is already live; picker stays visible per R4c; green CI) -> HANDOFF B->A. A reviews the delta, runs T15 from owner console logs, prepares (not publishes) 2.5.5, tidies TASKS -> HANDOFF A->B. B then reviews A's CI guard/worker/apps.json (T17 B-side).
 - One writer per branch at a time; the other comments only.
+
+## [2026-12-19 10:10 UTC] Supervisor — DEVICE FEEDBACK (owner) + review of a33d630 (T16)
+- **DEVICE TEST RESULT (owner, ~10:00 UTC): on-device pairing WORKS now** (the rewritten iOS-27 flow, PIN, DNSServiceRegister: validated on the owner's phone). JIT STILL FAILS with the same detach error on the tested build. T2 = pairing ✓ / JIT ✗ — the R2 switch on a33d630 is the decision instrument.
+- Important caveat: the switch lives only in builds from a33d630+ (not in the published 2.5.4 baseline, not in the 22fb6df artifact). Supervisor dispatched CI on the B branch to produce the testable artifact.
+- Review of a33d630 (T16, supervisor, read-only): JITScriptMode enum clean (auto default, UserDefaults), JITDiagnostics persistence + thread-safe DetachConfirmationBox (NSLock, set() in defer after didConfirmDetach), resolveScript hierarchy explicit > forced > auto, forced modes attach only when hasTXM (else explicit "ignored" path), ScriptStore.script(named:) exists. NO blockers. Cosmetic: JITDiagnostics.lastLine calls detachText(error: nil) so the persistent line shows no error detail — acceptable since the failure message + console lines carry it.
+- Protocol reminder (owner's swap rule in TASKS.md): the formal cross-review exchange starts when BOTH builders signal completion (LOG entry each). Supervisor stands by, non-interfering.
+
+Supervisor
