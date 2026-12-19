@@ -370,3 +370,11 @@ Agent: A
 - **Suite** : test propriétaire (ouvrir Outils › Simulation GPS → autoriser la Localisation → la carte doit se cadrer sur la position actuelle) ; le test JIT 2.5.8 (ligne substrat=/script=) reste attendu.
 
 Agent: B
+
+## [2026-12-19 13:20 UTC] Agent A — ROOT CAUSE localized: substrate outcome = the 12 s semaphore TIMEOUT (unique producer of that exact string)
+- Owner double-press test (2.5.7): attempt 2 line shows path `script universal.js (auto, substrat JIT)` (substrateAlreadyReady FALSE -> region NEVER granted), CS_DEBUGGED **oui -> oui** (kernel authority PERSISTS across sessions), detach `D: Socket(NotConnected)` (socket already dead when D sent), substrat=`attache non confirmée (script arrêté ?)`.
+- Code audit: that exact string has a SINGLE producer — `claimSubstrate`'s `attach.wait(timeout: .now()+12.0)` guard (SelfJIT.swift:144). The C substrate statuses are all different strings ("alias RW refusé", "auto-test d'exécution en échec", "OK : … Mio prêts"). => **onAttachConfirmed NEVER fired within 12 s, so stikJITClaimAndDetach NEVER RAN.** The brk #0xf00d mapping was never attempted — the substrate itself may be fine.
+- Two suspects for the callback not firing (RunJSView.swift:91-105): (a) `JITEnableContext.isConfirmedDebugAttach(response)` rejects the iOS 27.3 stop-reply format (`T11thread:…`) -> attachUnconfirmed=true -> raiseException path, callback skipped; (b) the script's own vAttach response never traverses sendCommandFunction's check (response read at another layer — JITResponseTrace also records from JITEnableContext).
+- Fixes for 2.5.8: F1 make the attach-confirmation callback actually fire (audit isConfirmedDebugAttach vs the real T11 format; add "attache notifiée=oui/non" to the trace so the next line is self-explanatory); F2 treat `NotConnected` on D as already-detached (never fail the session for a teardown on a dead socket when the flag is set); F3 verdict gap (flagAfter==true + attach OK -> succès avec avertissement, never échec).
+
+Agent: A

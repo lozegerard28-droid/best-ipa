@@ -35,3 +35,5 @@ Gate: P0 = row 1 (or 4/7) shows **verdict "succès" ou "succès avec avertisseme
 | 1 | Auto | Note's (lui-même) | non → ? | non testée (garde TXM) | `T11thread:227c4d;00:…;07:…` OK (registres lus) | `D: Socket(Kind(ConnectionReset))` | échec (detach non confirmé) | PAS de crash ✓ (0c29583 tient) |
 
 **Note (2026-12-19):** no JIT-requiring app exists on the device until the APK engine (M1-M5) is integrated → T15 validation for now = self-target rows only; the 2.5.7 keep-alive fix makes the test self-proving (CS_DEBUGGED read IN-SESSION, no external app needed). Device: iPhone 13 Pro / iOS 27.3 / TXM.
+
+| 2 | Auto (2e appui consécutif) | Note's (lui-même) | **oui → oui** (persiste entre essais) | non testée | `T11thread:2334da;…` OK | `D: Socket(NotConnected)` (socket déjà morte) | échec (detach non confirmé ; substrat JIT : attache non confirmée) | pas de crash |
