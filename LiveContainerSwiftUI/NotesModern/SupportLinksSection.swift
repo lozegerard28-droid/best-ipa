@@ -192,6 +192,60 @@ struct SupportLinksSection: View {
     }
 }
 
+// MARK: - Version de Note's (TOUJOURS tout en bas des réglages)
+
+enum NotesVersion {
+    /// Version courte lue dans l'Info.plist du bundle (jamais codée en dur).
+    static var short: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "—"
+    }
+
+    /// Numéro de build lu dans l'Info.plist du bundle.
+    static var build: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "—"
+    }
+
+    static var display: String { "\(short) (\(build))" }
+}
+
+/// Dernière section de la page Réglages : version à jour + crédits.
+struct NotesVersionFooterSection: View {
+    var onSecretTap: (() -> Void)? = nil
+
+    var body: some View {
+        Section {
+            VStack(spacing: 6) {
+                Text("Note's v\(NotesVersion.short)")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                Text("Build \(NotesVersion.build) • Architecture LiveContainer iOS 26")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.secondary)
+                Text(LCUtils.getVersionInfo())
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.secondary)
+                Text("Crédits : LiveContainer • outils de débogage d'après StikDebug et Husk • StikJIT • VPN local d'après StosVPN (SideStore) • bibliothèque idevice • téléchargements d'après Prism • données de carte © OpenStreetMap contributors")
+                    .font(.system(size: 10, design: .rounded))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 5) {
+                onSecretTap?()
+            }
+        } footer: {
+            Text(verbatim: "Version \(NotesVersion.display)")
+                .font(.system(size: 10, design: .rounded))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.bottom, 12)
+        }
+    }
+}
+
 private struct SupportLinksPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

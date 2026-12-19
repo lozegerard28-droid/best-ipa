@@ -497,6 +497,7 @@ struct AndroidRuntimeChoiceSheet: View {
 
 struct ModernAndroidView: View {
     @StateObject private var library = AndroidLibrary.shared
+    @ObservedObject private var engineManager = AndroidEngineManager.shared
     @State private var showImporter = false
     @State private var status: String = ""
     @State private var preparedImport: AndroidImporter.Prepared?
@@ -504,6 +505,7 @@ struct ModernAndroidView: View {
     @State private var detailEntry: AndroidLibraryEntry?
     @State private var launchEntry: AndroidLibraryEntry?
     @State private var isImporting = false
+    @State private var showDeleteEngineConfirm = false
 
     var body: some View {
         NavigationView {
@@ -559,6 +561,37 @@ struct ModernAndroidView: View {
                     }
                 }
 
+                // MARK: Moteur APK (disque Android) — télécharger, gérer, supprimer
+                Section(header: Text("Moteur APK (disque Android)"), footer: Text("Le moteur APK (LineageOS sous QEMU) utilise un disque invité de 2,06 Go. Téléchargement par Prism (multi-connexions, reprise après interruption) depuis notre stockage, vérifié par SHA-256. Le translation layer n'a pas besoin de ce disque.")) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "internaldrive.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 29, height: 29)
+                            .background(Color.gray, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Disque Android (LineageOS)")
+                            Text(engineStatusText)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        if engineManager.state.isBusy {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    if engineManager.state.isBusy || engineManager.state.isDownloading {
+                        ProgressView(value: max(0, min(1, engineManager.progress)))
+                    }
+                    if !engineManager.detail.isEmpty {
+                        Text(engineManager.detail)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    engineActions
+                }
+
                 Section(header: Text("Stockage"), footer: Text("Les APK importés restent dans Documents/Android (partage de fichiers activé).")) {
                     HStack {
                         Text("Dossier d'import")
@@ -572,6 +605,15 @@ struct ModernAndroidView: View {
             .navigationTitle("Android")
         }
         .navigationViewStyle(.stack)
+        .onAppear { engineManager.refresh() }
+        .alert("Supprimer le moteur APK ?", isPresented: $showDeleteEngineConfirm) {
+            Button("Supprimer", role: .destructive) {
+                Task { await engineManager.deleteEngine() }
+            }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Le disque Android (2,06 Go) sera supprimé de Note's. Tu pourras le retélécharger ici. Tes APK et le translation layer ne sont pas touchés.")
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.apkUTType, .xapkUTType, .apkmUTType, .apksUTType, .archive, .data],
@@ -593,6 +635,64 @@ struct ModernAndroidView: View {
         .sheet(item: $detailEntry) { entry in
             AndroidAppDetailSheet(entry: entry) {
                 detailEntry = nil
+            }
+        }
+    }
+
+    private var engineStatusText: String {
+        switch engineManager.state {
+        case .notInstalled:
+            return "Non téléchargé"
+        case .preparing:
+            return "Préparation…"
+        case .downloading(let bytes, let total):
+            if total > 0 {
+                let pct = Int((Double(bytes) * 100 / Double(total)).rounded())
+                return "Téléchargement : \(pct) % (\(AndroidEngineManager.formatMB(bytes)) / \(AndroidEngineManager.formatMB(total)))"
+            }
+            return "Téléchargement : \(AndroidEngineManager.formatMB(bytes))"
+        case .verifying:
+            return "Vérification…"
+        case .paused(let bytes, _):
+            return "En pause (\(AndroidEngineManager.formatMB(bytes)) reçus)"
+        case .ready:
+            return "Installé (\(AndroidEngineManager.formatMB(engineManager.installedBytes)))"
+        case .failed(let message):
+            return "Échec : \(message)"
+        }
+    }
+
+    @ViewBuilder
+    private var engineActions: some View {
+        switch engineManager.state {
+        case .preparing, .downloading:
+            Button("Mettre en pause") {
+                engineManager.pauseDownload()
+            }
+        case .verifying:
+            EmptyView()
+        case .paused:
+            Button {
+                engineManager.startDownload()
+            } label: {
+                Label("Reprendre le téléchargement", systemImage: "arrow.clockwise.circle.fill")
+            }
+            Button(role: .destructive) {
+                Task { await engineManager.deleteEngine() }
+            } label: {
+                Label("Supprimer le téléchargement partiel", systemImage: "trash")
+            }
+        case .notInstalled, .failed:
+            Button {
+                engineManager.startDownload()
+            } label: {
+                Label("Télécharger le moteur APK (2,06 Go)", systemImage: "arrow.down.circle.fill")
+            }
+        case .ready:
+            Button(role: .destructive) {
+                showDeleteEngineConfirm = true
+            } label: {
+                Label("Supprimer le moteur APK (libère 2,06 Go)", systemImage: "trash.fill")
             }
         }
     }

@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.4"
+    static let currentFeatureVersion = "2.8"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,14 +550,14 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
-        Feature(icon: "paintbrush.pointed.fill", color: .orange, title: "Icône au choix",
-                detail: "Changez la couleur du chapeau de Note's dans Réglages › Icône de l'app : rouge, bleu, vert, violet, rose ou noir. L'icône du springboard change immédiatement."),
-        Feature(icon: "xmark.circle.fill", color: .red, title: "Bouton Annuler",
-                detail: "Export ou import en cours ? Un bouton Annuler apparaît pendant l'opération et l'arrête proprement."),
-        Feature(icon: "folder.fill", color: .blue, title: "Import direct depuis Fichiers",
-                detail: "Le bouton Importer ouvre directement l'app Fichiers : sélectionnez n'importe quelle sauvegarde, sans étape inutile."),
-        Feature(icon: "arrow.triangle.2.circlepath", color: .green, title: "Import depuis l'autre app en un tap",
-                detail: "La sauvegarde de l'autre version de l'app est partagée automatiquement : un seul bouton l'importe, sans manipulation.")
+        Feature(icon: "arrow.down.circle.fill", color: .blue, title: "Téléchargements Prism",
+                detail: "Les IPA (sources, liens) et le moteur APK passent par le moteur Prism : plusieurs connexions en parallèle, reprise après interruption et vérification SHA-256. La progression s'affiche et le téléchargement peut être mis en pause."),
+        Feature(icon: "internaldrive.fill", color: .green, title: "Moteur APK géré dans les réglages",
+                detail: "Réglages › Android permet de télécharger, mettre en pause, reprendre ou supprimer le moteur APK (disque Android de 2,06 Go). Le crash en fin de téléchargement est corrigé : Android démarre au lancement suivant."),
+        Feature(icon: "location.fill", color: .orange, title: "Simulateur GPS : trajet complet",
+                detail: "Choisis une destination, une vitesse moyenne en km/h, en allure (5'30\"/km) ou Auto, une distance minimale, des routes ou des chemins, et une vitesse qui varie naturellement (à pied ou en voiture) pour tenir la moyenne demandée."),
+        Feature(icon: "info.circle.fill", color: .gray, title: "Version tout en bas des réglages",
+                detail: "La version de Note's reste à jour et s'affiche désormais tout en bas de la page Réglages.")
     ]
 
     var body: some View {
@@ -567,7 +567,7 @@ struct NotesWhatsNewView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Nouveautés")
                             .font(.system(size: 32, weight: .heavy, design: .rounded))
-                        Text("Note's \(Self.currentFeatureVersion)")
+                        Text("Note's \(NotesVersion.short)")
                             .font(.system(size: 17, weight: .semibold, design: .rounded))
                             .foregroundColor(NotesPalette.accent)
                     }

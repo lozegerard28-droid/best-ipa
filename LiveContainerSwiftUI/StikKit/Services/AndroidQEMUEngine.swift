@@ -187,6 +187,9 @@ final class AndroidQEMUEngine: ObservableObject {
 
     enum StartOutcome {
         case started(mode: Mode, message: String, warning: String?)
+        /// Disque Android fraîchement installé : le démarrage QEMU est différé
+        /// au prochain lancement (évite le crash de fin de téléchargement).
+        case downloaded(String)
         case alreadyRunning
         case failed(String)
     }
@@ -389,97 +392,23 @@ final class AndroidQEMUEngine: ObservableObject {
         }
     }
 
-    /// Retourne le disque système Android s'il est valide, sinon tente notre
-    /// manifeste (notre propre hébergement, pas GitHub — ruling D7) et vérifie
-    /// taille + SHA-256 + en-tête qcow2. En l'absence d'hébergement configuré,
-    /// lève une erreur lisible : le test moteur Alpine embarqué prend le relais.
-    private func ensureGuestDisk() throws -> URL {
-        let fm = FileManager.default
-        let disk = workDirectory.appendingPathComponent("lineage-vda.qcow2")
-        if guestDiskValid(disk) { return disk }
-        guard let manifestURL = guestManifestURL() else {
-            throw NSError(domain: "Notes", code: -23, userInfo: [
-                NSLocalizedDescriptionKey: "Disque invité Android (2,06 Go) pas encore hébergé sur notre stockage (D7) : téléchargement automatique indisponible. Le test moteur Alpine embarqué démarre à la place."
-            ])
+    /// Retourne le disque système Android s'il est valide, sinon le fait
+    /// installer par AndroidEngineManager (Prism multi-connexions, reprise,
+    /// SHA-256, notre hébergement D7). `freshlyInstalled` est vrai quand le
+    /// disque vient d'être installé pendant cet appel : le lancement s'arrête
+    /// alors proprement et Android démarre au lancement suivant (plus de
+    /// crash en fin de téléchargement).
+    private func ensureGuestDisk() throws -> (url: URL, freshlyInstalled: Bool) {
+        let manager = AndroidEngineManager.shared
+        if manager.hasValidDisk { return (manager.diskURL, false) }
+        manager.setPhaseObserver { [weak self] detail in
+            self?.phaseDetail = detail
         }
-        LogManager.shared.addInfoLog("Moteur QEMU : lecture du manifeste invité \(manifestURL.absoluteString)")
-        DispatchQueue.main.async {
-            self.phase = "Préparation du moteur…"
-            self.phaseDetail = "Lecture du manifeste du disque Android…"
-        }
-        let manifestData: Data
-        do {
-            manifestData = try synchronousData(from: manifestURL)
-        } catch {
-            throw NSError(domain: "Notes", code: -28, userInfo: [
-                NSLocalizedDescriptionKey: "Manifeste du disque invité injoignable (Internet requis au premier lancement) : test moteur Alpine à la place."
-            ])
-        }
-        let manifest: GuestManifest
-        do {
-            manifest = try JSONDecoder().decode(GuestManifest.self, from: manifestData)
-        } catch {
-            throw NSError(domain: "Notes", code: -30, userInfo: [
-                NSLocalizedDescriptionKey: "Manifeste du disque invité illisible : test moteur Alpine à la place."
-            ])
-        }
-        let base = manifestURL.deletingLastPathComponent()
-        guard let imageURL = URL(string: manifest.image.file, relativeTo: base)?.absoluteURL else {
-            throw NSError(domain: "Notes", code: -24, userInfo: [
-                NSLocalizedDescriptionKey: "Manifeste invité : URL d'image invalide."
-            ])
-        }
-        let part = disk.appendingPathExtension("part")
-        LogManager.shared.addInfoLog("Moteur QEMU : téléchargement du disque invité \(imageURL.absoluteString)")
-        let expectedSize = manifest.image.size ?? 0
-        let box = DownloadProgressBox(destination: part) { [weak self] written, total in
-            let expected = expectedSize > 0 ? expectedSize : total
-            let writtenMo = written / 1_048_576
-            let expectedMo = max(expected, 1) / 1_048_576
-            let pct = expected > 0 ? Int((Double(written) * 100 / Double(expected)).rounded()) : 0
-            DispatchQueue.main.async {
-                self?.phase = "Téléchargement du disque Android…"
-                self?.phaseDetail = "Téléchargement du disque invité : \(pct) % (\(writtenMo) / \(expectedMo) Mo)"
-            }
-        }
-        do {
-            try box.run(url: imageURL)
-        } catch {
-            try? fm.removeItem(at: part)
-            throw NSError(domain: "Notes", code: -29, userInfo: [
-                NSLocalizedDescriptionKey: "Téléchargement du disque invité interrompu (\(error.localizedDescription)). Vérifie la connexion puis réessaie."
-            ])
-        }
-        do {
-            DispatchQueue.main.async {
-                self.phaseDetail = "Vérification de l'intégrité du disque invité (SHA-256)…"
-            }
-            let attrs = try fm.attributesOfItem(atPath: part.path)
-            let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
-            if let expected = manifest.image.size, expected > 0, size != expected {
-                throw NSError(domain: "Notes", code: -25, userInfo: [
-                    NSLocalizedDescriptionKey: "Disque invité : taille \(size) au lieu de \(expected)."
-                ])
-            }
-            guard size >= 64 * 1024 * 1024, qcow2HeaderOK(part.path) else {
-                throw NSError(domain: "Notes", code: -26, userInfo: [
-                    NSLocalizedDescriptionKey: "Disque invité : fichier qcow2 invalide."
-                ])
-            }
-            let digest = try sha256Hex(of: part)
-            guard digest.lowercased() == manifest.image.sha256.lowercased() else {
-                throw NSError(domain: "Notes", code: -27, userInfo: [
-                    NSLocalizedDescriptionKey: "Disque invité : empreinte SHA-256 différente du manifeste."
-                ])
-            }
-            if fm.fileExists(atPath: disk.path) {
-                try fm.removeItem(at: disk)
-            }
-            try fm.moveItem(at: part, to: disk)
-            LogManager.shared.addInfoLog("Moteur QEMU : disque invité installé (\(size) octets, SHA-256 vérifié)")
-            return disk
-        } catch {
-            try? fm.removeItem(at: part)
+        defer { manager.setPhaseObserver(nil) }
+        switch manager.installSynchronously() {
+        case .success(let result):
+            return (manager.diskURL, result.freshlyInstalled)
+        case .failure(let error):
             throw error
         }
     }
@@ -572,16 +501,27 @@ final class AndroidQEMUEngine: ObservableObject {
 
         var mode: Mode = .alpine
         var warning: String?
+        var freshlyInstalled = false
         DispatchQueue.main.async {
             self.phase = "Préparation du moteur…"
             self.phaseDetail = "Disque Android : téléchargement automatique (2,06 Go) s'il est absent."
         }
         do {
-            _ = try ensureGuestDisk()
+            let disk = try ensureGuestDisk()
+            freshlyInstalled = disk.freshlyInstalled
             mode = .android
         } catch {
             warning = (error as NSError).localizedDescription
             mode = .alpine
+        }
+        if mode == .android, freshlyInstalled {
+            let message = "Moteur APK téléchargé et vérifié (2,06 Go). Android démarrera au prochain lancement."
+            DispatchQueue.main.async {
+                self.phase = "Moteur APK prêt"
+                self.phaseDetail = "Disque Android installé et vérifié. Appuie sur « Réessayer » pour lancer l'app."
+            }
+            LogManager.shared.addInfoLog("Moteur QEMU : disque invité téléchargé via Prism — démarrage différé (protection fin de téléchargement)")
+            return .downloaded(message)
         }
 
         let serialPath = workDirectory.appendingPathComponent("guest-serial.log").path

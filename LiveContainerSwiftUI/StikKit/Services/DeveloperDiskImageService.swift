@@ -106,15 +106,21 @@ actor DeveloperDiskImageService {
 
             progressHandler?(Double(index + 1) / total, String(localized: "Downloading \(file.name)..."))
             let url = URL(string: "https://raw.githubusercontent.com/doronz88/DeveloperDiskImage/main/PersonalizedImages/\(image.rawValue)/\(file.filename)")!
-            let (temporaryURL, response) = try await URLSession.shared.download(from: url)
-            defer { try? fileManager.removeItem(at: temporaryURL) }
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw DDIDownloadError.invalidResponse
+            // Téléchargement via le moteur Prism (multi-connexions, reprise,
+            // vérification) : tout ce que Note's télécharge passe par Prism.
+            do {
+                _ = try await PrismDownloader.shared.download(
+                    url: url,
+                    to: destination,
+                    maxConnections: 4,
+                    overwrite: true
+                )
+            } catch let error as PrismDownloadError {
+                if case .httpStatus(let code) = error {
+                    throw DDIDownloadError.badStatus(code)
+                }
+                throw error
             }
-            guard (200..<300).contains(httpResponse.statusCode) else {
-                throw DDIDownloadError.badStatus(httpResponse.statusCode)
-            }
-            try fileManager.moveItem(at: temporaryURL, to: destination)
         }
         progressHandler?(1, String(localized: "DDI download complete."))
         return directory

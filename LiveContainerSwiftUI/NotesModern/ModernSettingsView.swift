@@ -88,7 +88,7 @@ struct ModernSettingsView: View {
                                 HStack(spacing: 7) {
                                     Text("Note's")
                                         .font(.system(size: 21, weight: .bold, design: .rounded))
-                                    Text("2.0")
+                                    Text(NotesVersion.short)
                                         .font(.system(size: 11, weight: .bold, design: .rounded))
                                         .foregroundColor(.white)
                                         .padding(.horizontal, 7)
@@ -663,7 +663,7 @@ struct ModernSettingsView: View {
                         settingsLabel(
                             icon: "gift.fill",
                             color: Color(red: 0.98, green: 0.56, blue: 0.06),
-                            title: "Nouveautés de Note's \(NotesWhatsNewView.currentFeatureVersion)"
+                            title: "Nouveautés de Note's \(NotesVersion.short)"
                         )
                     }
 
@@ -678,24 +678,6 @@ struct ModernSettingsView: View {
                     }
                 } header: {
                     Text("Stockage & Comportement")
-                } footer: {
-                    VStack(spacing: 6) {
-                        Text("Note's v\(NotesWhatsNewView.currentFeatureVersion) • Architecture LiveContainer iOS 26")
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        Text(LCUtils.getVersionInfo())
-                            .font(.system(size: 11, design: .monospaced))
-                        Text("Crédits : LiveContainer • outils de débogage d'après StikDebug et Husk • StikJIT • VPN local d'après StosVPN (SideStore) • bibliothèque idevice • données de carte © OpenStreetMap contributors")
-                            .font(.system(size: 10, design: .rounded))
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.top, 4)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 14)
-                    .padding(.bottom, 20)
-                    .onTapGesture(count: 5) {
-                        sharedModel.developerMode = true
-                    }
                 }
 
                 if sharedModel.developerMode {
@@ -720,6 +702,11 @@ struct ModernSettingsView: View {
 
                 // Tout en bas : soutien Ko-fi + GitHub
                 SupportLinksSection()
+
+                // Version de Note's : TOUJOURS tout en bas des réglages (jamais au milieu).
+                NotesVersionFooterSection {
+                    sharedModel.developerMode = true
+                }
             }
             .listStyle(.insetGrouped)
             .notesHideScrollBackground()

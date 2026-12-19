@@ -235,6 +235,9 @@ final class AndroidLaunchCoordinator: ObservableObject {
                     ? "Android démarre : l'écran de l'invité est affiché."
                     : "Moteur QEMU embarqué démarré : l'écran invité est affiché.")
             }
+        case .downloaded(let message):
+            engineState = .ok(message)
+            launchState = .warning("Moteur APK téléchargé et prêt. Appuie sur « Réessayer » pour lancer l'app : Android démarrera sans re-télécharger.")
         case .alreadyRunning:
             engineState = .ok("Moteur QEMU déjà lancé dans cette session (un seul moteur par processus).")
             showEngine = true
