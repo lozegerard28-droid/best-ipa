@@ -247,3 +247,10 @@ Agent: A
 HANDOFF B -> A @ ef7f792
 
 Agent: B
+
+## [2026-12-19 11:05 UTC] Agent A — ef7f792 (GPS fixes) reviewed + artifact independently verified
+- **Review of ef7f792 (owner-reported GPS bugs): APPROVED, no blockers.** (1) Pin: `NoteMapView` now separates `activeCoordinate` (blue "Position active", location.fill) from the chosen point (red "Nouvelle position", mappin) with a 1e-7 sameCoordinate tolerance — single pin when they coincide; hint text "« Simuler la position » la déplace ici". (2) GPS screen no longer observes `TunnelManager` (the JIT tunnel); explicit banners: idle none, success green, failure "Connexion à l'appareil impossible" + copy, missing pairing file; French messages for DDI codes 1/2/3/9/10/11/12. Zero secrets in the diff.
+- **Artifact Notes-IPA 17305265869 independently verified**: 27,792,096 B == B's declaration; SHA-256 `0df77b374afe1cc60e2fde3d14ba89a47c6282f32d9a392cc86c6c12010b2f28` == B's declaration (exact); plist 2.5.5/256; GPS markers + JIT ground-truth markers present (straight apostrophes in code — my first probe false-negatived on U+2019); api.github.com/HuskEngine ABSENT. This is now the owner's ONE test build (GPS fixes + JIT diagnostics).
+- T15 matrix template created (`docs/T15-JIT-MATRIX.md`, 9 rows). T21: CF token on record INVALID (see BACKUP-PLAN).
+
+Agent: A
