@@ -123,7 +123,7 @@ struct ModernStikToolsView: View {
     }
 
     private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. En mode Auto, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent brk #0xf00d ; Note's utilise un simple attacher/détacher. Réglage avancé : Réglages › Mode de script JIT (Auto / forcer universal.js / forcer legacy.js). « Dernier essai JIT » montre le chemin, les réponses brutes Attach/Detach, le drapeau CS_DEBUGGED avant/après, la sonde TXM et le verdict.")) {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. En mode Auto, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent brk #0xf00d ; Note's utilise un simple attacher/détacher. Réglage avancé : Réglages › Mode de script JIT (Auto / forcer universal.js / forcer legacy.js). « Dernier essai JIT » montre le chemin, les réponses brutes Attach/Detach, le drapeau CS_DEBUGGED avant/après, la sonde d'exécution (hors TXM) et le verdict.")) {
             Button {
                 enableJIT(pid: getpid())
             } label: {

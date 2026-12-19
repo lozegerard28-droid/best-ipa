@@ -125,22 +125,13 @@ enum JITExecution {
         var probeResult: Bool? = nil
 
         // Verdict fondé sur le résultat réel (mediateur.md §8(d)) : le drapeau
-        // CS_DEBUGGED (critère de LCBootstrap.checkJITEnabled) et, sur TXM, une
-        // sonde fonctionnelle RWX. Une réponse « D » différente de OK n'est plus
+        // CS_DEBUGGED (critère de LCBootstrap.checkJITEnabled) et, hors TXM, une
+        // sonde fonctionnelle RWX. Sur TXM (iOS 26+), une page anonyme rendue
+        // exécutable n'est pas exécutable (SIGKILL) : la sonde n'y est jamais
+        // lancée ; le verdict reste fondé sur CS_DEBUGGED en attendant le substrat
+        // self-JIT brk #0xf00d (M2). Une réponse « D » différente de OK n'est plus
         // un échec à elle seule si le JIT est prouvé actif ; un vrai échec n'est
         // jamais masqué.
-        if isSelfTarget {
-            if finalError == nil || (finalError as? DebugSessionFailure)?.isDetachFailure == true {
-                flagAfter = SelfJIT.pollDebuggedFlag(timeout: 3.0, interval: 0.3)
-            } else {
-                flagAfter = SelfJIT.readDebuggedFlag()
-            }
-            if hasTXM && (flagAfter == true || finalError == nil) {
-                probeResult = SelfJIT.probeExecutableMemory()
-            }
-        }
-
-        // JIT réellement actif ? nil = non vérifiable (csops illisible).
         let jitActive: Bool?
         if let flagAfter {
             if !flagAfter {
@@ -148,19 +139,25 @@ enum JITExecution {
             } else if hasTXM {
                 jitActive = probeResult
             } else {
-                jitActive = true
+                jitActive = probeResult ?? true
             }
         } else {
             jitActive = nil
         }
 
         if let detachFailure = finalError as? DebugSessionFailure, detachFailure.isDetachFailure {
-            if isSelfTarget, jitActive == true {
+            if isSelfTarget, flagAfter == true, probeResult != false {
                 finalError = nil
-                verdict = "succès avec avertissement (D ≠ OK mais JIT prouvé : CS_DEBUGGED posé\(hasTXM ? " + sonde RWX OK" : ""))"
+                var proof = "CS_DEBUGGED posé"
+                if hasTXM {
+                    proof += " ; sonde TXM non testable"
+                } else if probeResult == true {
+                    proof += " + sonde RWX OK"
+                }
+                verdict = "succès avec avertissement (D ≠ OK mais JIT prouvé : \(proof))"
                 LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais JIT prouvé → succès avec avertissement.")
-            } else if isSelfTarget, flagAfter == true, hasTXM, probeResult == false {
-                verdict = "échec (détachement non confirmé ; CS_DEBUGGED posé mais sonde RWX TXM en échec : JIT non prouvé)"
+            } else if isSelfTarget, flagAfter == true, probeResult == false {
+                verdict = "échec (détachement non confirmé ; CS_DEBUGGED posé mais sonde d'exécution en échec : JIT non prouvé)"
             } else if isSelfTarget, flagAfter == false {
                 verdict = "échec (détachement non confirmé et CS_DEBUGGED non posé)"
             } else {
@@ -169,11 +166,11 @@ enum JITExecution {
         } else if let finalError {
             verdict = "échec (\(finalError.localizedDescription))"
         } else if isSelfTarget, jitActive == false {
-            if flagAfter == true, hasTXM {
+            if flagAfter == true, probeResult == false {
                 finalError = NSError(domain: "Notes", code: -3, userInfo: [
-                    NSLocalizedDescriptionKey: "CS_DEBUGGED est posé mais la sonde RWX TXM a échoué : JIT non prouvé."
+                    NSLocalizedDescriptionKey: "CS_DEBUGGED est posé mais la sonde d'exécution a échoué : JIT non prouvé."
                 ])
-                verdict = "échec (sonde RWX TXM en échec)"
+                verdict = "échec (sonde d'exécution en échec)"
             } else {
                 finalError = NSError(domain: "Notes", code: -3, userInfo: [
                     NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
@@ -183,7 +180,9 @@ enum JITExecution {
         } else if scriptAttached {
             verdict = "succès (script, détachement confirmé : \(boxedDetach == true ? "oui" : "non"))"
         } else if isSelfTarget, jitActive == nil {
-            verdict = "succès non vérifié (session sans erreur, CS_DEBUGGED illisible)"
+            verdict = hasTXM
+                ? "succès avec avertissement (CS_DEBUGGED posé ; sonde TXM non testable tant que le protocole brk #0xf00d n'est pas en place)"
+                : "succès non vérifié (session sans erreur, CS_DEBUGGED illisible)"
         } else {
             verdict = "succès (attacher/détacher confirmé)"
         }

@@ -5,9 +5,16 @@
 //  Vérité terrain du JIT pour le processus Note's lui-même (mediateur.md §8(d)) :
 //  - CS_DEBUGGED : même critère que LCBootstrap.m (checkJITEnabled) →
 //    csops(getpid(), 0, &flags) et drapeau 0x10000000.
-//  - Sonde TXM : mappe une page, écrit un mini code arm64 (mov w0, #42 ; ret),
-//    la passe en RX et l'exécute. Sur TXM, mprotect(PROT_EXEC) échoue proprement
-//    (EPERM) → false, sans crash : le drapeau seul ne prouve pas le JIT.
+//  - Sonde fonctionnelle (hors TXM uniquement) : mappe une page RW, écrit un
+//    mini code arm64 (mov w0, #42 ; ret), la passe en RX et l'exécute.
+//
+//  ATTENTION TXM (iOS 26+, iPhone A15/M2 et plus ; tous les appareils sauf
+//  iPad8,11/8,12 sur iOS 27) : une page anonyme rendue exécutable par mmap /
+//  mprotect n'est PAS exécutable — y sauter tue l'app (SIGKILL, CODESIGNING
+//  « Invalid Page »). Sur TXM, seule une région préparée par le débogueur
+//  (protocole brk #0xf00d, script universal.js) peut exécuter du code ; c'est
+//  le substrat self-JIT de M2. Tant qu'il n'existe pas, la sonde n'est PAS
+//  exécutée sur TXM : résultat nil (« non testable »), jamais de crash.
 //
 //  StikKit vit dans le framework LiveContainerSwiftUI : csops (libSystem) est
 //  appelé directement (pas de dépendance au symbole de la cible principale).
@@ -47,14 +54,19 @@ enum SelfJIT {
         return value
     }
 
-    /// Sonde fonctionnelle : mémoire inscriptible puis exécutable, exécutée une
-    /// fois (retour attendu 42). Ne tue jamais l'app : tout échec renvoie false.
-    static func probeExecutableMemory() -> Bool {
+    /// Sonde fonctionnelle : true = code exécuté (retour 42), false = échec réel
+    /// (mprotect refusé), nil = non testable.
+    ///
+    /// TXM : renvoie nil sans rien exécuter — l'exécution d'une page anonyme
+    /// non préparée par le débogueur y provoque un SIGKILL (crash constaté à
+    /// l'activation sur iOS 27). Ne jamais retirer cette garde.
+    static func probeExecutableMemory() -> Bool? {
+        guard !ProcessInfo.processInfo.hasTXM else { return nil }
         let size = Int(getpagesize())
         let flags = MAP_PRIVATE | MAP_ANON
         guard let page = mmap(nil, size, PROT_READ | PROT_WRITE, flags, -1, 0),
               Int(bitPattern: page) != -1 else {
-            return false
+            return nil
         }
         defer { _ = munmap(page, size) }
 
