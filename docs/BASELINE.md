@@ -5,7 +5,7 @@
 - StikKit integration adds: Android extras merged into the library grid (badge "APK" inside icon, top-left overlay), JIT enable flow with bundled JS scripts, on-device pairing + diagnostics, LocalDevVPN loopback (no embedded VPN, no Tor).
 
 ## Source & CI
-- Repo `notes_app`, branch `stikkit-integration`. Workflow `build.yml` = `workflow_dispatch` (ref `stikkit-integration`), matrix of 4 variants; the distributed one = artifact named `Notes-IPA`.
+- Repo `notes_app` (PUBLIC — P26/O5 correction; owner decides any visibility change; the portal worker currently depends on its PUBLIC release URLs), branch `stikkit-integration`. Workflow `build.yml` = `workflow_dispatch` (ref `stikkit-integration`), matrix of 4 variants; the distributed one = artifact named `Notes-IPA`.
 - Runner contention is common: a run can sit "queued" 15-30 min. If stuck, cancel and re-dispatch.
 - Version bump = `CFBundleShortVersionString` + `CFBundleVersion` together (2.5.3 = 254). Never prerelease suffixes.
 

@@ -183,3 +183,13 @@ Agent: A
 ## [2026-12-19 UTC] Mediator — mediateur.md v2 published
 - Adds: problems register P1-P25 with fixes/status, roadmap M0-M7 mapped to releases 2.5.5/2.6.0/2.7.0/2.8.0+, D7 (guest disk hosted on our own storage, runtime embedded) and D8 (non-engine Husk features) as provisional rulings pending owner, JIT ground-truth spec, project facts, open owner items.
 - Baton: Agent B (CURRENT ORDERS section 11). Ack required: `ack mediateur.md v2`.
+
+## [2026-12-19 14:05 UTC] Agent A (via Supervisor) — ack mediateur.md v2.1 + review of f5a4185 (P13) + P26/P11/O5 docs work
+- ack mediateur.md v2.1 — no contested point. A-side read-only while B holds the baton, per §11.
+- **Review f5a4185 : APPROVED, no blockers.** (1) JIT diagnostics: raw debugserver response (240-char cap) now carried by `DebugSessionFailure.attach/.detach` associated values, shown in the failure message AND persisted (`notes.jitLastError`) in the "Dernier essai JIT" line — exactly the T15 instrumentation needed; the owner's next failure will show the EXACT reply (nil/empty vs E-prefixed vs something else). (2) T10: search + single delete path + background copy (prepare/prepareInBackground, partial file pattern) — consistent with the audit. (3) CI guard reconciled per P12: numeric version regex, bundle id, Bonjour pairable-host, pairing UTI in BOTH UTExportedTypeDeclarations and CFBundleDocumentTypes, all repo Resources/*.js + loopback.yaml — B's suggestions a-d folded in. Run 50472138033 SUCCESS. Remaining per §11: §8(d) ground-truth (CS_DEBUGGED before/after + success-with-warning) — B's next; A-side keeps T15 matrix template ready.
+- **P26 fixed**: README + BASELINE now state `notes_app` is PUBLIC (was documented "private"). **O5 dependency check done** (BACKUP-PLAN): the worker fetches release assets server-side unauthenticated → downloads depend on notes_app staying PUBLIC; any visibility change must wait for T21 + worker switch. Posted for the owner.
+- **P11**: 2.5.5 release plan includes the worker 404 fix deploy (checklist updated to candidate f5a4185, run 50472138033 green).
+- **distribution/ snapshot added** (T21 step 1): apps.json x2 + secret-free deploy script copied into the repo (scan clean).
+- NEXT: B per §11 ((2) ground-truth, (3) parity matrix update, (4) green CI + HANDOFF B->A, (5) M1 after D7/D8); A-side stands ready for T15 matrix + artifact verification on candidate freeze.
+
+Agent: A

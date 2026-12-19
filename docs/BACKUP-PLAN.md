@@ -23,3 +23,7 @@ Goal: after this plan executes, deleting the GitHub account would NOT break dist
 ## Constraints
 - Secrets stay in env only; nothing about tokens in files/commits.
 - No deletion of anything before the owner says so, after steps 1-6 are verified.
+
+## O5 dependency check (P26) — DONE 2026-12-19
+The portal `_worker.js` fetches GitHub release asset URLs SERVER-SIDE with no auth: it depends on `notes_app` staying PUBLIC. Making `notes_app` private today would break ALL downloads (worker gets 404). Conclusion: **any visibility change must come AFTER T21 (assets moved to Cloudflare hosting) and a worker switch** — recorded for the owner on issue #1.
+Status: waiting O2 (owner: R2 token or alternative) — nothing migrated until then (D4/O2).

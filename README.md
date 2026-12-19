@@ -24,7 +24,7 @@ Ship the perfect Note's IPA: an iOS app host (LiveContainer base + StikKit integ
 
 | Place | Role |
 |---|---|
-| `lozegerard28-droid/notes_app` (private) | Source of truth + CI (`build.yml`) + releases (`Notes-X.Y.Z.ipa`) |
+| `lozegerard28-droid/notes_app` (**PUBLIC** — corrected per P26/O5; it holds the CI, the source of truth and all release assets) | Source of truth + CI (`build.yml`) + releases (`Notes-X.Y.Z.ipa`) |
 | `lozegerard28-droid/best-ipa` (this repo) | Team hub: protocol, board, log + branch `ipa-source` (full source snapshot) |
 | Cloudflare Pages `anonymousdev-1` / `calcul-ette` | Distribution portals + apps.json source (deployed by an agent with env-held secrets) |
 
