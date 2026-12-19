@@ -1,0 +1,29 @@
+# T15 — JIT on-device matrix (fill from the owner's device test)
+
+Build to install: artifact **Notes-IPA 17304261983** (run 50474083060 @ `15e8701`, SHA-256 `a17ba76a…`), version **2.5.5/256**.
+Where to read the result: **Réglages › JIT › « Dernier essai JIT »** (path · attach=… · detach=… · CS_DEBUGGED oui/non → oui/non · sonde=… · verdict · date).
+
+Device header (fill once):
+
+| Field | Value |
+|---|---|
+| iPhone model | |
+| iOS version | |
+| TXM present (yes/no) | |
+| Target app + version | |
+
+Matrix — one line per run (9 max: 3 modes × 3 targets):
+
+| # | Mode (Réglages › Mode de script JIT) | Target | CS_DEBUGGED avant→après | Sonde TXM | Attach (brut) | Detach (brut) | Verdict affiché | Résultat final (lancement OK ?) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Auto | Note's (lui-même) | | | | | | |
+| 2 | Auto | App + script (brk #0xf00d) | | | | | | |
+| 3 | Auto | App sans script | | | | | | |
+| 4 | Forcer universal.js | Note's (lui-même) | | | | | | |
+| 5 | Forcer universal.js | App + script (brk #0xf00d) | | | | | | |
+| 6 | Forcer universal.js | App sans script | | | | | | |
+| 7 | Forcer legacy.js | Note's (lui-même) | | | | | | |
+| 8 | Forcer legacy.js | App + script (brk #0xf00d) | | | | | | |
+| 9 | Forcer legacy.js | App sans script | | | | | | |
+
+Gate: P0 = row 1 (or 4/7) shows **verdict "succès" ou "succès avec avertissement"** with JIT proven, and the app actually launches.
