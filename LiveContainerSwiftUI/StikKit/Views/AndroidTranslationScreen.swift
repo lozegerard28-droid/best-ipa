@@ -220,12 +220,25 @@ final class AndroidTLView: UIView, UIKeyInput {
             firstLayout = Date()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2.1) { [weak self] in self?.setNeedsLayout() }
         }
+        // Note's 2.8.8 : on ne lance le premier rendu qu'avec une taille STABLE
+        // (2 passes de layout identiques). Lancer sur des bounds d'installation
+        // pas encore finalisées laissait une bande jamais peinte au bord droit
+        // (le guest gardait la largeur d'avant), corrigeable seulement en
+        // changeant d'écran. Le démarrage forcé à 2,1 s reste la garde anti-blocage.
+        if w == lastLayoutWidth, h == lastLayoutHeight { stableSizes += 1 } else { stableSizes = 0; lastLayoutWidth = w; lastLayoutHeight = h }
+        let settled = stableSizes >= 1
         let waited = firstLayout.map { Date().timeIntervalSince($0) > 2 } ?? false
-        let ready = (portrait ? h > w : w > h) || waited
+        let ready = ((portrait ? h > w : w > h) && settled) || waited
         if !launched, window != nil, ready { launch(width: w, height: h) }
     }
 
     private var firstLayout: Date?
+
+    // Note's 2.8.8 : taille de l'écran vue à la passe de layout précédente +
+    // compteur de passes identiques consécutives (stabilité du premier rendu).
+    private var lastLayoutWidth = -1
+    private var lastLayoutHeight = -1
+    private var stableSizes = 0
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -325,6 +338,20 @@ final class AndroidTLView: UIView, UIKeyInput {
         }
         if !started {
             LogManager.shared.addErrorLog("\(AndroidTranslationEngine.logMarker) : lancement refusé par le runtime natif (\(engine.rawValue)).")
+        }
+        // Note's 2.8.8 (moteur Java) : resynchronisation automatique peu après
+        // le lancement — chaque passe relance layoutSubviews, qui renvoie les
+        // insets au guest et resynchronise la drawable + le hôte WebView. Le
+        // guest repeint ainsi tout l'écran même s'il a démarré avec une largeur
+        // périmée (bande blanche au bord droit, avant seulement corrigée en
+        // changeant d'écran).
+        if engine == .java {
+            for delay in [0.5, 1.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.window != nil else { return }
+                    self.setNeedsLayout()
+                }
+            }
         }
     }
 
