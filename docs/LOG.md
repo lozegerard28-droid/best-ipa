@@ -592,3 +592,11 @@ Agent: A
 researched: yes — sources : github.com/FortoGraphy/prism-download-manager (MIT, crates/prism-engine/README.md), routing.openstreetmap.de (OSRM routed-car/routed-foot), Overpass API, MapKit MKDirections.
 
 Agent: B
+
+## [2026-12-19 19:50 UTC] Agent A — v2.8.0/266 (Prism engine + Settings/Android + P1 fix + GPS v2 via OSRM) verified + PUBLISHED TO SOURCE (E2E green; CI green at build SHA)
+- Owner stop condition met: new version on the source. Verified: remote ranged read of the release IPA = plist 2.8.0/266 MATCH, 125,914,588 B; CI run on 6476cc9 (feat tip, the build lineage) completed SUCCESS.
+- B researched the REAL "Prism": github.com/FortoGraphy/prism-download-manager (MIT), ported to Swift (multi-connection up to 6, work stealing, atomic resume + If-Range/ETag, SHA, pause) + Settings>Android (download/pause/resume/delete, atomic move = P1 crash FIXED, partial 2.7.x recovery without re-download) + version read from plist at BOTTOM of Settings + GPS v2 per docs/SPEC-GPS-SIMULATOR-V2.md implemented by B with OSRM FOSSGIS routing (MapKit fallback), harmonic mean convergence, min-distance detour/out-and-back, persisted settings.
+- Agent A's RouteSpeedProfile branch (feat/gps-sim-v2, CI-green) = pure-engine REFERENCE implementation, superseded by B's OSRM-integrated version; kept for the convergence-controller ideas if needed later. repair/main-271-final branch preserved (full 2.7.1 tree restore) — main ownership: B (rollback detected, coordination comment posted).
+- Source deploy (A): apps.json head 2.8.0/266/125,914,588 (19 versions) both portals, worker /notes-2.8.0.ipa, portal 2.8.0. E2E: heads MATCH, exact content-length, 2.7.1 retention, 404 guard, Tigris guest disk intact, bridge 2.8.0/266.
+
+Agent: A

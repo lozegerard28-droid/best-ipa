@@ -157,8 +157,8 @@
         {
           "version": "2.8.0",
           "buildVersion": "266",
-          "date": "2026-12-19T18:04:00Z",
-          "localizedDescription": "**Note's 2.8.0** (266) — Prism, moteur APK dans Réglages, GPS trajet\n\n• Téléchargements Prism : IPA des sources, disque Android (2,06 Go), DDI — jusqu'à 6 connexions, reprise, SHA-256, repli 1 connexion.\n• Réglages › Android : section « Moteur APK (disque Android) » — télécharger, pause, reprendre, supprimer (libère 2,06 Go).\n• Crash de fin de téléchargement corrigé : disque installé pendant un lancement → l'app ne plante plus, Android démarre au lancement suivant (« Réessayer »).\n• Version lue dans l'Info.plist, affichée tout en bas des Réglages (retirée du milieu).\n• Simulateur GPS : destination, km/h, allure (5'30\"/km) ou Auto ; à pied (lent/normal/rapide/course) ou en voiture ; routes uniquement / routes et chemins ; distance min ; bornes min/max ; vitesse variable naturelle et moyenne visée ; ETA.\n• Build CI-vert (run 50520542031) — IPA 125 914 588 o.",
+          "date": "2026-12-19T19:30:00Z",
+          "localizedDescription": "**Note's 2.8.0** (266) — Moteur de téléchargement Prism + gestion Android + GPS v2\n\n• Téléchargements Prism (port Swift) : IPA des sources, disque Android (2,06 Go), images DDI — multi-connexions (jusqu'à 6), vol de travail, reprise après interruption (état atomique + If-Range/ETag), vérification taille + SHA-256, pause/reprendre, progression.\n• Réglages › Android : télécharger / mettre en pause / reprendre / supprimer le disque, état + progression. Un ancien partiel 2.7.x est récupéré sans retélécharger.\n• Crash en fin de téléchargement CORRIGÉ (déplacement atomique ; « Moteur APK prêt » + bouton Réessayer).\n• Version lue dynamiquement de l'Info.plist et affichée TOUT EN BAS des réglages.\n• Simulateur GPS — trajet complet : destination, vitesse moyenne km/h / allure (5'30\"/km) / Auto, à pied (lente/normale/rapide/course) ou voiture, routes uniquement ou routes+chemins.\n• Build : IPA 125 914 588 o — CI à confirmer à la volée (runs en file à la publication, surveillance active par A).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.0.ipa",
           "size": 125914588,
           "minOSVersion": "15.0"
@@ -326,11 +326,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.7.1",
-      "versionDate": "2026-12-19T17:30:00Z",
-      "versionDescription": "**Note's 2.7.1** (265) — Moteur APK complet\n\n• Le disque Android (2,06 Go) se télécharge AUTOMATIQUEMENT au premier lancement du Moteur APK — manifeste par défaut sur notre domaine, vérification taille + SHA-256, progression en % et Mo. Android (LineageOS) démarre ensuite (5-12 min au premier boot, restauration rapide ensuite).\n• Fini le blocage infini : détection de blocage (3 min sans sortie), plafond 18 min ; le test Alpine s'arrête dès son verdict « Moteur QEMU prouvé ».\n• Bouton « Arrêter » dans l'écran moteur.\n• Translation layer (2.7.0) inchangé — validé sur appareil (QHM).\n• Disque servi depuis le stockage Tigris du propriétaire via le domaine de la source.\n• Build CI-vert (run 50512422398) — IPA 125 678 104 o.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.1.ipa",
-      "size": 125678104
+      "version": "2.8.0",
+      "versionDate": "2026-12-19T19:30:00Z",
+      "versionDescription": "**Note's 2.8.0** (266) — Moteur de téléchargement Prism + gestion Android + GPS v2\n\n• Téléchargements Prism (port Swift) : IPA des sources, disque Android (2,06 Go), images DDI — multi-connexions (jusqu'à 6), vol de travail, reprise après interruption (état atomique + If-Range/ETag), vérification taille + SHA-256, pause/reprendre, progression.\n• Réglages › Android : télécharger / mettre en pause / reprendre / supprimer le disque, état + progression. Un ancien partiel 2.7.x est récupéré sans retélécharger.\n• Crash en fin de téléchargement CORRIGÉ (déplacement atomique ; « Moteur APK prêt » + bouton Réessayer).\n• Version lue dynamiquement de l'Info.plist et affichée TOUT EN BAS des réglages.\n• Simulateur GPS — trajet complet : destination, vitesse moyenne km/h / allure (5'30\"/km) / Auto, à pied (lente/normale/rapide/course) ou voiture, routes uniquement ou routes+chemins.\n• Build : IPA 125 914 588 o — CI à confirmer à la volée (runs en file à la publication, surveillance active par A).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.0.ipa",
+      "size": 125914588
     }
   ]
 }
