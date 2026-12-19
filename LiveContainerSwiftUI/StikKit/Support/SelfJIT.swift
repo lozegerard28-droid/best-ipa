@@ -120,6 +120,8 @@ extension SelfJIT {
         let rx: UInt64
         let rw: UInt64
         let millis: Double
+        /// CS_DEBUGGED lu pendant la session (débogueur attaché), avant la demande de région.
+        let attachedFlag: Bool?
     }
 
     /// La région self-JIT de ce processus est-elle prête (prouvée) ?
@@ -141,7 +143,7 @@ extension SelfJIT {
                                bytes: Int = substrateBytes) -> SubstrateOutcome {
         guard attach.wait(timeout: .now() + 12.0) == .success else {
             return SubstrateOutcome(ok: false, status: "attache non confirmée (script arrêté ?)",
-                                    rx: 0, rw: 0, millis: 0)
+                                    rx: 0, rw: 0, millis: 0, attachedFlag: nil)
         }
         var flag = readDebuggedFlag()
         let deadline = Date().addingTimeInterval(2.0)
@@ -149,16 +151,18 @@ extension SelfJIT {
             Thread.sleep(forTimeInterval: 0.05)
             flag = readDebuggedFlag()
         }
+        let attachedFlag = flag
         guard flag == true else {
             return SubstrateOutcome(ok: false, status: "CS_DEBUGGED non posé après l'attache",
-                                    rx: 0, rw: 0, millis: 0)
+                                    rx: 0, rw: 0, millis: 0, attachedFlag: attachedFlag)
         }
         var rx: UInt64 = 0
         var rw: UInt64 = 0
         var ms: Double = 0
         let rc = stikJITClaimAndDetach(bytes, &rx, &rw, &ms)
         let ok = (rc == 0 || rc == 5)
-        return SubstrateOutcome(ok: ok, status: substrateStatus(), rx: rx, rw: rw, millis: ms)
+        return SubstrateOutcome(ok: ok, status: substrateStatus(), rx: rx, rw: rw, millis: ms,
+                                attachedFlag: attachedFlag)
     }
 }
 

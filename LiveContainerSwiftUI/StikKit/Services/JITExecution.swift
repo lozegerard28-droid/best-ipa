@@ -186,25 +186,24 @@ enum JITExecution {
             // --- TXM : la seule preuve réelle est l'auto-test du substrat brk #0xf00d ---
             if wantsSubstrate {
                 if let sub = substrateOutcome, sub.ok {
+                    // L'auto-test est la preuve réelle : le code généré s'est exécuté
+                    // via la région RX préparée par le débogueur. CS_DEBUGGED et la
+                    // confirmation de détachement sont des indices secondaires : sur
+                    // une session de Note's sur lui-même, D peut finir en socket reset
+                    // alors que le détachement a bien eu lieu et que la région reste
+                    // exécutable.
+                    let flagAfterText: String = flagAfter == true ? "oui" : (flagAfter == false ? "non" : "?")
+                    let attachedText: String = sub.attachedFlag == true ? "oui" : (sub.attachedFlag == false ? "non" : "?")
                     if isDetachFailure {
-                        if flagAfter == true {
-                            finalError = nil
-                            verdict = "succès avec avertissement (JIT prouvé : CS_DEBUGGED + auto-test brk #0xf00d ; D ≠ OK)"
-                        } else {
-                            finalError = NSError(domain: "Notes", code: -4, userInfo: [
-                                NSLocalizedDescriptionKey: "CS_DEBUGGED non confirmé après le détachement."
-                            ])
-                            verdict = "échec (auto-test OK mais CS_DEBUGGED non confirmé)"
-                        }
+                        finalError = nil
+                        verdict = "succès avec avertissement (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED en session \(attachedText), après \(flagAfterText) ; D ≠ OK)"
+                        LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais auto-test OK → JIT prouvé.")
                     } else if let error = finalError {
                         verdict = "échec (\(error.localizedDescription))"
                     } else if flagAfter == true {
-                        verdict = "succès (JIT prouvé : CS_DEBUGGED + auto-test brk #0xf00d ; \(sub.status))"
+                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) ; \(sub.status))"
                     } else {
-                        finalError = NSError(domain: "Notes", code: -3, userInfo: [
-                            NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
-                        ])
-                        verdict = "échec (auto-test OK mais CS_DEBUGGED non posé)"
+                        verdict = "succès avec avertissement (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED en session \(attachedText), après \(flagAfterText) ; \(sub.status))"
                     }
                 } else {
                     let subStatus = substrateOutcome?.status ?? "non confirmé"
