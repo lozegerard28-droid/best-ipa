@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.6.0",
+          "buildVersion": "263",
+          "date": "2026-12-19T14:10:47Z",
+          "localizedDescription": "**Note's 2.6.0** (263)\n\n• Moteur Android embarqué (M1/M3/M4) : la bibliothèque QEMU de Husk 3.4 est dans Note's (libqemu-aarch64-softmmu.dylib, ANGLE, MoltenVK, noyau Linux invité Alpine, firmware edk2, graines, pc-bios).\n• Lancement réel d'un APK : JIT (région de 256 Mio préparée via l'aide JIT), puis moteur QEMU, puis écran invité Metal (tactile + clavier matériel).\n• Android complet (LineageOS) quand le disque invité est présent ; sinon test moteur avec le noyau Linux invité Alpine embarqué.\n• Limites : disque invité Android (2,06 Go) pas encore hébergé ; translation layer natif (M6) prévu en 2.7.0. À tester sur appareil.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
+          "size": 67340944,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.11",
           "buildVersion": "262",
           "date": "2026-12-19T13:25:25Z",
