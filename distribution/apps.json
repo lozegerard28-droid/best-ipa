@@ -157,8 +157,8 @@
         {
           "version": "2.5.7",
           "buildVersion": "258",
-          "date": "2026-12-19T11:20:58Z",
-          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT réel sur TXM (iOS 26/27) : région exécutable de 256 Mio préparée via le protocole brk #0xf00d (script universal.js), alias inscriptible (vm_remap) et auto-test qui exécute du code généré. Le verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; …) » n'est affiché que si l'auto-test réussit.\n• Détachement en « Socket(ConnectionReset) » : plus un échec bloquant quand l'auto-test a prouvé l'exécution (succès avec avertissement). CS_DEBUGGED réellement mesuré avant/après (il restait « ? » en 2.5.6).\n• « Dernier essai JIT » : champ substrat= (taille, rx/rw, durée ms, ou cause précise de l'échec).\n• Inclut la 2.5.6 (crash TXM corrigé) et la 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "date": "2026-12-19T12:50:00Z",
+          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT (iOS 27 / TXM) : vrai substrat self-JIT intégré — région exécutable de 256 Mio demandée au débogueur (protocole brk #0xf00d, script universal.js), alias inscriptible, auto-test d'exécution : le verdict « JIT prouvé » n'apparaît que si l'auto-test réussit réellement (code généré → 42).\n• La région de 256 Mio reste prête pour le moteur APK (QEMU).\n• Diagnostics complets dans « Dernier essai JIT » (substrat=, drapeau CS_DEBUGGED en session ET après, détachement).\n• Build adf9af9 — SHA-256 eb21202d69c1aa7a (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
           "size": 27806218,
           "minOSVersion": "15.0"
@@ -254,11 +254,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.5.6",
-      "versionDate": "2026-12-19T11:20:00Z",
-      "versionDescription": "**Note's 2.5.6** (257)\n\n• Correctif du crash à l'activation du JIT sur iPhone récents (TXM) : la sonde d'exécution n'y est plus jamais lancée — le verdict JIT repose sur le drapeau CS_DEBUGGED ; hors TXM la sonde fonctionne normalement.\n• Conserve : diagnostics « Dernier essai JIT » (réponses brutes, drapeau avant→après), correctifs GPS (épingles distinctes, bannière d'erreur), bibliothèque Android (recherche, suppression, copie).\n• Build 0c29583 — SHA-256 d7defaa40e7ecb73 (voir release).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
-      "size": 27790207
+      "version": "2.5.7",
+      "versionDate": "2026-12-19T12:50:00Z",
+      "versionDescription": "**Note's 2.5.7** (258)\n\n• JIT (iOS 27 / TXM) : vrai substrat self-JIT intégré — région exécutable de 256 Mio demandée au débogueur (protocole brk #0xf00d, script universal.js), alias inscriptible, auto-test d'exécution : le verdict « JIT prouvé » n'apparaît que si l'auto-test réussit réellement (code généré → 42).\n• La région de 256 Mio reste prête pour le moteur APK (QEMU).\n• Diagnostics complets dans « Dernier essai JIT » (substrat=, drapeau CS_DEBUGGED en session ET après, détachement).\n• Build adf9af9 — SHA-256 eb21202d69c1aa7a (voir release).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
+      "size": 27806218
     }
   ]
 }

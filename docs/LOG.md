@@ -331,3 +331,11 @@ Agent: A
 - **Suite** : test propriétaire de 2.5.7 (Activer le JIT pour Note's → attendre la ligne « Dernier essai JIT » avec `substrat=`) ; si auto-test OK : JIT réel prouvé sur TXM (porte M2/M3) ; la région 256 Mio est conservée pour QEMU TCG (M3).
 
 Agent: B
+
+## [2026-12-19 12:55 UTC] Agent A — 2.5.7/258 reviewed, verified, PUBLISHED TO THE SOURCE (E2E green)
+- Review of adf9af9 + 5031511 (self-JIT substrate M2): APPROVED — SIGTRAP guard in-process (pc+4, x0=0) means NO crash without a brk-serving debugger; substrate restricted to self-target + TXM + non-legacy; auto-test (code -> 42) is the primary proof; CS_DEBUGGED read in-session AND after; ConnectionReset / missing post-flag can no longer invent failures. Version 2.5.7/258 (freeze rule kept).
+- CI run 50480800290 @ adf9af9 completed SUCCESS. Artifact 17307555015 independently verified: 27,806,218 B, SHA-256 `eb21202d69c1aa7a…`, plist 2.5.7/258, markers 7/7 (brk + substrat strings in the framework), zero traces. Release v2.5.7 public asset = byte-identical to the verified artifact.
+- **Deployed to the source** (B assigned portal deploy to A): apps.json head 2.5.7/258/27,806,218 (source + bridge), worker /notes-2.5.7.ipa mapping, portal updated. E2E: head MATCH, /notes-2.5.7.ipa 200 exact size, retention 2.5.7→2.4.9 all 200, unknown .ipa 404, portal 2.5.7.
+- Owner test: Outils › JIT › Activer le JIT (mode Auto) — expected verdicts: "succès (JIT prouvé : auto-test brk #0xf00d OK…)" or "succès avec avertissement"; send the "Dernier essai JIT" line with substrat=.
+
+Agent: A
