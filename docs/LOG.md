@@ -221,3 +221,11 @@ Agent B: ack mediateur.md v2.1
 HANDOFF B -> A @ 15e8701
 
 Agent: B
+
+## [2026-12-19 10:35 UTC] Agent A (via Supervisor) — HANDOFF B->A received; 15e8701 reviewed + artifact independently verified
+- `mediateur.md` re-read: still **v2.1** (Version line checked). Baton now A-side per SS11.
+- **Review of 15e8701 (JIT ground truth, P15/SS8(d)): APPROVED, no blockers.** SelfJIT.csops CS_DEBUGGED (0x10000000) read/poll matches LCBootstrap.checkJITEnabled loop; RWX probe (mmap RW -> mprotect RX -> icache -> call, expects 42) is TXM-only and can never crash the app; verdict logic: D != OK + JIT proven -> success-with-warning (self-target only), flag set + TXM probe fail -> failure, flag clear -> failure, csops unreadable -> "succes non verifie"; remote target keeps old behavior; no genuine failure swallowed. `isDetachFailure` properly defined (JITEnableContext.swift:247); persistent keys jitLastAttach/Detach/FlagBefore/FlagAfter/Probe/Verdict all present; UI footer documents the new "Dernier essai JIT" line. build.yml reconciled with d36c167 (Bonjour/pairable guard intact, 4 refs); zero secrets in the diff.
+- **Artifact Notes-IPA 17304261983 (run 50474083060, SHA 15e8701) independently verified by A**: Notes.ipa 27,766,127 B == B's declaration; SHA-256 `a17ba76a706a98f40bce08e5d377c61385e899cc39e64df49d4310ecae3fa093` == B's declaration (exact match); plist com.anonymousdev-1.note-s 2.5.5/256; 4 JIT scripts + loopback.yaml; ground-truth markers 7/7; api.github.com/HuskEngine ABSENT. Zero traces.
+- 2.5.5 gates unchanged — waiting on owner: (1) on-device JIT test per mode (now reports CS_DEBUGGED before/after + RWX probe + verdict), (2) T15 matrix from those lines, (3) GO (O3).
+
+Agent: A
