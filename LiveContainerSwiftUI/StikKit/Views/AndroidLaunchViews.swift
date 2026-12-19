@@ -2,10 +2,12 @@
 //  AndroidLaunchViews.swift
 //  Note's (StikKit)
 //
-//  Fiche d'un titre Android (méthode de lancement, infos, suppression),
-//  paquet du moteur Husk (téléchargé et vérifié) et vue de lancement direct :
-//  active le JIT si un fichier d'appairage existe, contrôle le paquet du
-//  moteur pour la méthode choisie (Moteur APK / Translation layer) puis démarre.
+//  Fiche d'un titre Android (infos, suppression, lancement) et vue de lancement
+//  direct. L'exécution réelle (moteur QEMU ou translation layer) n'est pas
+//  encore reliée à Note's (T11) : le choix de méthode et le téléchargement du
+//  moteur sont masqués derrière `AndroidEngineFeature` (ruling R4) et la vue de
+//  lancement l'indique clairement. Quand le moteur sera relié : activer le JIT
+//  si un fichier d'appairage existe, puis démarrer avec la méthode choisie.
 //
 //  Vit dans StikKit pour que Réglages › Android et la grille d'accueil
 //  partagent les mêmes vues (et pour le type-check isolé de StikKit).
@@ -45,6 +47,14 @@ struct AndroidAppDetailSheet: View {
         )
     }
 
+    private var subtitle: String {
+        var text = current.format.uppercased() + (current.hasOBB ? " · OBB" : "")
+        if AndroidEngineFeature.isRuntimeChoiceEnabled {
+            text += " · " + current.runtime.shortName
+        }
+        return text
+    }
+
     var body: some View {
         NavigationView {
             Form {
@@ -54,22 +64,24 @@ struct AndroidAppDetailSheet: View {
                             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(current.name).font(.headline)
-                            Text(current.format.uppercased() + (current.hasOBB ? " · OBB" : "") + " · " + current.runtime.shortName)
+                            Text(subtitle)
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
                     }
                 }
 
-                Section(header: Text("Méthode de lancement"),
-                        footer: Text(current.runtime.detail)) {
-                    Picker("Méthode", selection: runtimeBinding) {
-                        ForEach(AndroidRuntime.allCases) { runtime in
-                            Label(runtime.shortName, systemImage: runtime.systemImage).tag(runtime)
+                if AndroidEngineFeature.isRuntimeChoiceEnabled {
+                    Section(header: Text("Méthode de lancement"),
+                            footer: Text(current.runtime.detail)) {
+                        Picker("Méthode", selection: runtimeBinding) {
+                            ForEach(AndroidRuntime.allCases) { runtime in
+                                Label(runtime.shortName, systemImage: runtime.systemImage).tag(runtime)
+                            }
                         }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
                 }
 
                 Section(header: Text("Informations")) {
@@ -82,10 +94,19 @@ struct AndroidAppDetailSheet: View {
                 }
 
                 Section {
+                    if !AndroidEngineFeature.isExecutionEnabled {
+                        Text("Le moteur d'exécution Android (Moteur APK / Translation layer) n'est pas encore intégré : le lancement réel arrive dans une prochaine version. L'import, la vraie icône et le badge APK fonctionnent déjà.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Button {
                         launchEntry = current
                     } label: {
-                        Label("Lancer (\(current.runtime.shortName))", systemImage: "play.fill")
+                        Label(AndroidEngineFeature.isRuntimeChoiceEnabled
+                              ? "Lancer (\(current.runtime.shortName))"
+                              : "Lancer",
+                              systemImage: "play.fill")
                     }
                     Button {
                         stikPresentShareSheet(items: [fileURL])
@@ -144,138 +165,7 @@ fileprivate struct LabeledContentCompat: View {
     }
 }
 
-// MARK: - Paquet du moteur (téléchargement validé, à la demande)
-
-final class AndroidEngineManager: ObservableObject {
-    static let shared = AndroidEngineManager()
-
-    enum EngineState {
-        case notDownloaded
-        case downloading
-        case downloaded
-    }
-
-    @Published private(set) var state: EngineState
-    @Published private(set) var progress: Double = 0
-    @Published private(set) var statusText: String = ""
-    @Published var lastError: String?
-
-    private var downloadTask: URLSessionDownloadTask?
-    private var engineObservation: NSKeyValueObservation?
-    private static let engineAssetURL = URL(
-        string: "https://api.github.com/repos/Leviidev/Husk/releases/assets/711925305"
-    )!
-    /// Taille officielle de Husk.ipa 3.4 (asset 711925305).
-    private static let expectedMinimumSize: Int64 = 100_000_000
-
-    private static var engineFileURL: URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("Android", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("HuskEngine.ipa")
-    }
-
-    private init() {
-        state = Self.isValidEngine(at: Self.engineFileURL) ? .downloaded : .notDownloaded
-    }
-
-    var engineURL: URL { Self.engineFileURL }
-
-    private static func isValidEngine(at url: URL) -> Bool {
-        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
-        let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-        guard size >= expectedMinimumSize else { return false }
-        // Un IPA est un ZIP : on vérifie qu'il contient bien le moteur Husk.
-        guard let entries = LCZipListEntries(url.path) else { return false }
-        return entries.contains { item in
-            guard let name = item["name"] as? String else { return false }
-            return name.contains("Husk.app/Frameworks/libqemu-aarch64-softmmu") ||
-                name.contains("Husk.app/java-runtime/")
-        }
-    }
-
-    func startDownload() {
-        guard state != .downloading else { return }
-        state = .downloading
-        progress = 0
-        statusText = "Connexion…"
-        lastError = nil
-
-        var request = URLRequest(url: Self.engineAssetURL, timeoutInterval: 60)
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
-        let task = URLSession.shared.downloadTask(with: request) { [weak self] location, response, error in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let error {
-                    self.state = .notDownloaded
-                    self.lastError = "Téléchargement impossible : \(error.localizedDescription)"
-                    self.statusText = ""
-                    return
-                }
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                    let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    self.state = .notDownloaded
-                    self.lastError = "Le serveur a répondu \(code) au lieu du paquet du moteur."
-                    self.statusText = ""
-                    return
-                }
-                guard let location else {
-                    self.state = .notDownloaded
-                    self.lastError = "Réponse vide du serveur."
-                    self.statusText = ""
-                    return
-                }
-                do {
-                    if FileManager.default.fileExists(atPath: Self.engineFileURL.path) {
-                        try FileManager.default.removeItem(at: Self.engineFileURL)
-                    }
-                    try FileManager.default.moveItem(at: location, to: Self.engineFileURL)
-                    guard Self.isValidEngine(at: Self.engineFileURL) else {
-                        try? FileManager.default.removeItem(at: Self.engineFileURL)
-                        self.state = .notDownloaded
-                        self.lastError = "Le fichier téléchargé n'est pas un paquet moteur valide (ZIP incomplet ou corrompu)."
-                        self.statusText = ""
-                        return
-                    }
-                    self.state = .downloaded
-                    self.statusText = "Paquet du moteur vérifié ✓"
-                } catch {
-                    self.state = .notDownloaded
-                    self.lastError = error.localizedDescription
-                    self.statusText = ""
-                }
-            }
-        }
-        let observation = task.progress.observe(\.fractionCompleted) { [weak self] p, _ in
-            DispatchQueue.main.async {
-                self?.progress = p.fractionCompleted
-                self?.statusText = "Moteur : \(Int(p.fractionCompleted * 100)) %"
-            }
-        }
-        engineObservation = observation
-        downloadTask = task
-        task.resume()
-    }
-
-    func cancelDownload() {
-        downloadTask?.cancel()
-        state = Self.isValidEngine(at: Self.engineFileURL) ? .downloaded : .notDownloaded
-        statusText = ""
-    }
-
-    func deleteEngine() {
-        try? FileManager.default.removeItem(at: Self.engineFileURL)
-        state = .notDownloaded
-        statusText = ""
-    }
-
-    var engineSizeText: String {
-        let size = (try? FileManager.default.attributesOfItem(atPath: Self.engineFileURL.path)[.size] as? NSNumber)?.int64Value ?? 0
-        return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-    }
-}
-
-// MARK: - Vue de lancement (méthode choisie + JIT si besoin)
+// MARK: - Vue de lancement direct
 
 @MainActor
 final class AndroidLaunchCoordinator: ObservableObject {
@@ -289,6 +179,9 @@ final class AndroidLaunchCoordinator: ObservableObject {
         var isBusy: Bool { self == .running }
     }
 
+    /// Message honnête tant que le moteur n'est pas relié (T11).
+    static let notWiredMessage = "Le moteur d'exécution Android (Moteur APK / Translation layer) n'est pas encore intégré à Note's : l'app ne peut pas encore démarrer. Ton APK, sa vraie icône et son badge sont prêts ; le lancement réel arrive dans une prochaine version."
+
     @Published var jitState: StepState = .pending
     @Published var engineState: StepState = .pending
     @Published var launchState: StepState = .pending
@@ -298,26 +191,29 @@ final class AndroidLaunchCoordinator: ObservableObject {
         self.entry = entry
     }
 
-    /// 1) Active le JIT pour Note's si un fichier d'appairage existe (le JIT
-    ///    n'est pas requis pour l'import, seulement pour exécuter le moteur).
-    /// 2) Vérifie le paquet du moteur Husk pour la méthode choisie.
+    /// Drapeau T11 désactivé : pas de démarrage réel et pas de JIT inutile.
+    /// Quand le moteur sera relié : 1) JIT si fichier d'appairage,
+    /// 2) moteur de la méthode choisie, 3) démarrage de l'app.
     func run() async {
         guard launchState != .running else { return }
-        await enableJITIfNeeded()
-        await checkEngine()
-        switch entry.runtime {
-        case .emulation:
-            launchState = .warning("Le paquet du moteur (QEMU + LineageOS + ART) est prêt côté téléchargement, mais le moteur QEMU n'est pas encore relié à Note's dans cette version : l'app ne peut pas encore démarrer. L'icône réelle, le choix de la méthode et l'activation du JIT sont en place.")
-        case .translation:
-            launchState = .warning("Le translation layer (code ARM64 natif + couches Android) n'est pas encore embarqué dans Note's : l'app ne peut pas encore démarrer avec cette méthode. L'icône réelle, le choix de la méthode et l'activation du JIT sont en place.")
+        guard AndroidEngineFeature.isExecutionEnabled else {
+            launchState = .warning(Self.notWiredMessage)
+            return
         }
+        launchState = .running
+        await enableJITIfNeeded()
+        engineState = .pending
+        // T11 : lancer ici le moteur de la méthode choisie, puis l'app.
+        launchState = .warning(Self.notWiredMessage)
     }
 
+    /// Active le JIT pour Note's si un fichier d'appairage existe (le JIT n'est
+    /// pas requis pour l'import, seulement pour exécuter le moteur).
     private func enableJITIfNeeded() async {
         jitState = .running
         let hasPairing = FileManager.default.fileExists(atPath: PairingFileStore.url.path)
         guard hasPairing else {
-            jitState = .warning("Aucun fichier d'appairage : JIT non activé. Importe un fichier d'appairage dans Outils › Fichier d'appairage.")
+            jitState = .warning("Aucun fichier d'appairage : JIT non activé. Importe un fichier d'appairage dans Outils › Appairage.")
             return
         }
         let pid = Int(getpid())
@@ -336,27 +232,9 @@ final class AndroidLaunchCoordinator: ObservableObject {
             }
         }
         if let error = outcome.error {
-            jitState = .failed("JIT non activé : \(error.localizedDescription)")
+            jitState = .failed("JIT non activé : \(error.localizedDescription) · \(JITDiagnostics.summary(outcome))")
         } else {
-            jitState = .ok("JIT activé pour Note's (débogueur attaché/détaché).")
-        }
-    }
-
-    private func checkEngine() async {
-        engineState = .running
-        switch entry.runtime {
-        case .emulation:
-            let engine = AndroidEngineManager.shared
-            switch engine.state {
-            case .downloaded:
-                engineState = .ok("Paquet du moteur 3.4 présent et vérifié (\(engine.engineSizeText)).")
-            case .downloading:
-                engineState = .warning("Téléchargement du moteur en cours (\(Int(engine.progress * 100)) %).")
-            case .notDownloaded:
-                engineState = .warning("Le paquet du moteur (~142 Mo) n'est pas encore téléchargé. Télécharge-le ci-dessous : il sera vérifié (taille + contenu ZIP).")
-            }
-        case .translation:
-            engineState = .warning("Translation layer : aucun paquet à télécharger, le chargeur natif doit être intégré à Note's.")
+            jitState = .ok("JIT activé pour Note's · \(JITDiagnostics.summary(outcome))")
         }
     }
 
@@ -369,7 +247,6 @@ final class AndroidLaunchCoordinator: ObservableObject {
 struct AndroidLaunchView: View {
     let entry: AndroidLibraryEntry
     @StateObject private var coordinator: AndroidLaunchCoordinator
-    @StateObject private var engine = AndroidEngineManager.shared
     @Environment(\.presentationMode) private var presentationMode
 
     init(entry: AndroidLibraryEntry) {
@@ -386,58 +263,25 @@ struct AndroidLaunchView: View {
                             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(coordinator.entry.name).font(.headline)
-                            Label(coordinator.entry.runtime.displayName, systemImage: coordinator.entry.runtime.systemImage)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+                            if AndroidEngineFeature.isRuntimeChoiceEnabled {
+                                Label(coordinator.entry.runtime.displayName, systemImage: coordinator.entry.runtime.systemImage)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text(coordinator.entry.format.uppercased() + (coordinator.entry.hasOBB ? " · OBB" : ""))
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
                         }
                     }
                 }
 
                 Section(header: Text("Lancement")) {
-                    stepRow("JIT (si besoin)", state: coordinator.jitState)
-                    stepRow("Moteur — \(coordinator.entry.runtime.shortName)", state: coordinator.engineState)
-                    stepRow("Démarrage de l'app", state: coordinator.launchState)
-                }
-
-                if coordinator.entry.runtime == .emulation {
-                    Section(header: Text("Paquet du moteur"),
-                            footer: Text("Le paquet est contrôlé (réponse HTTP, taille, contenu ZIP) avant d'être accepté. Le moteur QEMU/LineageOS/ART sera relié à Note's dans une prochaine étape.")) {
-                        HStack {
-                            Label("Paquet du moteur 3.4 (QEMU + images invitées)",
-                                  systemImage: engine.state == .downloaded ? "checkmark.seal.fill" : "arrow.down.circle")
-                                .foregroundColor(engine.state == .downloaded ? .green : .secondary)
-                            Spacer()
-                            Text(engine.state == .downloaded ? engine.engineSizeText : (engine.state == .downloading ? "\(Int(engine.progress * 100)) %" : "Absent"))
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        if engine.state == .downloading {
-                            ProgressView(value: engine.progress)
-                            if !engine.statusText.isEmpty {
-                                Text(engine.statusText).font(.caption).foregroundColor(.secondary)
-                            }
-                            Button(role: .cancel) {
-                                engine.cancelDownload()
-                            } label: {
-                                Label("Annuler le téléchargement", systemImage: "xmark.circle")
-                            }
-                        } else if engine.state == .notDownloaded {
-                            Button {
-                                engine.startDownload()
-                            } label: {
-                                Label("Télécharger et vérifier le paquet (~142 Mo)", systemImage: "arrow.down.circle.fill")
-                            }
-                        } else {
-                            Button {
-                                Task { await coordinator.retry() }
-                            } label: {
-                                Label("Revérifier et réessayer", systemImage: "arrow.clockwise")
-                            }
-                        }
-                        if let error = engine.lastError {
-                            Text(error).font(.caption).foregroundColor(.red)
-                        }
+                    if AndroidEngineFeature.isExecutionEnabled {
+                        stepRow("JIT (si besoin)", state: coordinator.jitState)
+                        stepRow("Moteur — \(coordinator.entry.runtime.shortName)", state: coordinator.engineState)
                     }
+                    stepRow("Démarrage de l'app", state: coordinator.launchState)
                 }
 
                 Section {

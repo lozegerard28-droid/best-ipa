@@ -48,6 +48,7 @@ struct ModernSettingsView: View {
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var sideJITServerAddress: String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID: String = ""
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
+    @AppStorage("notes.jitScriptMode") private var jitScriptModeRaw: String = JITScriptMode.auto.rawValue
     @AppStorage("LCSelected32BitEmulator", store: LCUtils.appGroupUserDefault) private var selected32BitEmulator: String = ""
 
     // Developer Settings
@@ -459,6 +460,21 @@ struct ModernSettingsView: View {
                     }
 
                     Text("Choisis le moteur externe qui active le JIT au lancement d'une app. Pour activer le JIT de Note's sans app externe : Outils › Activer le JIT pour Note's (appairage + boucle locale requis).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+
+                    Picker(selection: Binding(
+                        get: { JITScriptMode(rawValue: jitScriptModeRaw) ?? .auto },
+                        set: { jitScriptModeRaw = $0.rawValue }
+                    )) {
+                        ForEach(JITScriptMode.allCases) { mode in
+                            Text(mode.displayName).tag(mode)
+                        }
+                    } label: {
+                        settingsLabel(icon: "curlybraces", color: .orange, title: "Mode de script JIT (avancé)")
+                    }
+
+                    Text((JITScriptMode(rawValue: jitScriptModeRaw) ?? .auto).detail)
                         .font(.caption)
                         .foregroundColor(.secondary)
 

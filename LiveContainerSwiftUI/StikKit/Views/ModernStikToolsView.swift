@@ -65,15 +65,15 @@ struct ModernStikToolsView: View {
     // MARK: - Sections
 
     private var vpnSection: some View {
-        Section(header: Text("Boucle locale"), footer: Text("Clash Mi + loopback.yaml relie Note's à ton propre appareil (10.7.0.1) pour le JIT, le GPS et les outils. Aucune donnée ne quitte l'iPhone. Pas nécessaire pour l'appairage.")) {
+        Section(header: Text("Boucle locale"), footer: Text("LocalDevVPN (méthode principale) relie Note's à ton propre appareil (10.7.0.1) pour le JIT, le GPS et les outils. Aucune donnée ne quitte l'iPhone. Pas nécessaire pour l'appairage. Solution de repli : Clash Mi + loopback.yaml.")) {
             NavigationLink(destination: VPNNoteView()) {
                 HStack {
-                    Label("Boucle locale (Clash Mi)", systemImage: "checkmark.shield.fill")
-                        .foregroundColor(vpn.clashMiInstalled ? .green : .orange)
+                    Label("Boucle locale (LocalDevVPN)", systemImage: "checkmark.shield.fill")
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                     Spacer()
-                    Text(vpn.clashMiInstalled ? "Installée" : "Absente")
+                    Text(vpn.appInstalled ? "Installée" : "Absente")
                         .font(.caption)
-                        .foregroundColor(vpn.clashMiInstalled ? .green : .orange)
+                        .foregroundColor(vpn.appInstalled ? .green : .orange)
                 }
             }
         }
@@ -123,7 +123,7 @@ struct ModernStikToolsView: View {
     }
 
     private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. Sur iOS 26 TXM, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent le protocole brk #0xf00d ; Note's lui-même utilise un simple attacher/détacher du débogueur.")) {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. En mode Auto, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent brk #0xf00d ; Note's utilise un simple attacher/détacher. Réglage avancé : Réglages › Mode de script JIT (Auto / forcer universal.js / forcer legacy.js).")) {
             Button {
                 enableJIT(pid: getpid())
             } label: {
@@ -154,6 +154,14 @@ struct ModernStikToolsView: View {
                 Text(jitMessage)
                     .font(.caption)
                     .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if let lastLine = JITDiagnostics.lastLine {
+                Text(lastLine)
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             NavigationLink(destination: ConsoleLogsView()) {
@@ -244,11 +252,12 @@ struct ModernStikToolsView: View {
             )
             DispatchQueue.main.async {
                 jitRunning = false
+                let summary = JITDiagnostics.summary(outcome)
                 if let error = outcome.error {
-                    jitMessage = "Échec : \(error.localizedDescription)"
+                    jitMessage = "Échec : \(error.localizedDescription)\n\(summary)"
                 } else {
-                    jitMessage = "JIT activé pour le pid \(targetPID)."
-                    LogManager.shared.addInfoLog("JIT activé (pid \(targetPID)).")
+                    jitMessage = "JIT activé pour le pid \(targetPID).\n\(summary)"
+                    LogManager.shared.addInfoLog("JIT activé (pid \(targetPID)) : \(summary).")
                 }
             }
         }

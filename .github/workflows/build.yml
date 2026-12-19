@@ -117,7 +117,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist
           ls -lh Payload/LiveContainer.app/
 
-          # JIT scripts must be inside the built app (root cause of "could not confirm detach").
+          # Packaging guard (T4): every JIT script and the loopback profile must be inside the built app.
+          # Scripts are only attached on TXM and when selected (Auto / forced JIT script mode);
+          # a missing universal.js or legacy.js breaks script-mode launches.
           for f in universal.js legacy.js maciOS.js Geode.js loopback.yaml; do
             if [ ! -f "Payload/LiveContainer.app/$f" ]; then
               echo "error: $f missing from built app bundle"

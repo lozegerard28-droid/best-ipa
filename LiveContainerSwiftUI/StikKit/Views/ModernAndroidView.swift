@@ -11,6 +11,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
+// MARK: - Drapeaux de la partie exécution Android (ruling médiateur R4)
+
+/// Tant que le moteur (QEMU / translation layer) n'est pas relié (T11), le choix
+/// de méthode à l'import et le téléchargement du moteur restent masqués.
+/// Le critère produit n°2 (titres dans la grille principale, badge APK dans
+/// l'icône en haut à gauche, vraie icône) reste actif en permanence.
+enum AndroidEngineFeature {
+    /// Choix « Moteur APK / Translation layer » à l'import et dans la fiche.
+    static let isRuntimeChoiceEnabled = false
+    /// Téléchargement / lancement réel par le moteur (T11).
+    static let isExecutionEnabled = false
+}
+
 // MARK: - Méthode de lancement (les deux solutions de Husk)
 
 enum AndroidRuntime: String, Codable, CaseIterable, Identifiable {
@@ -428,7 +441,9 @@ struct ModernAndroidView: View {
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Tu choisis à l'import entre le moteur APK et le translation layer, puis un appui sur l'icône lance l'app avec la méthode choisie.")) {
+                Section(header: Text("Bibliothèque Android"), footer: Text(AndroidEngineFeature.isRuntimeChoiceEnabled
+                            ? "Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Tu choisis à l'import entre le moteur APK et le translation layer, puis un appui sur l'icône lance l'app avec la méthode choisie."
+                            : "Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). La vraie icône de chaque app est extraite de l'APK, avec le badge APK dans l'icône.")) {
                     if library.entries.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Aucun titre importé", systemImage: "square.stack.3d.up.slash")
@@ -448,7 +463,7 @@ struct ModernAndroidView: View {
                                         Text(entry.name)
                                             .font(.headline)
                                             .foregroundColor(.primary)
-                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "") · \(entry.runtime.shortName)")
+                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "")\(AndroidEngineFeature.isRuntimeChoiceEnabled ? " · " + entry.runtime.shortName : "")")
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -471,7 +486,7 @@ struct ModernAndroidView: View {
                     }
                 }
 
-                Section(header: Text("Stockage"), footer: Text("Les APK importés restent dans Documents/Android. Le paquet du moteur (QEMU + images invitées) est décrit dans la fiche de chaque app.")) {
+                Section(header: Text("Stockage"), footer: Text("Les APK importés restent dans Documents/Android (partage de fichiers activé).")) {
                     HStack {
                         Text("Dossier d'import")
                         Spacer()
@@ -520,8 +535,14 @@ struct ModernAndroidView: View {
                 status = "Copie impossible : \(prepared.errors.joined(separator: " ; "))"
             }
             if !prepared.packages.isEmpty {
-                preparedImport = prepared
-                showRuntimeChoice = true
+                if AndroidEngineFeature.isRuntimeChoiceEnabled {
+                    preparedImport = prepared
+                    showRuntimeChoice = true
+                } else {
+                    // Choix de méthode masqué (T11) : import direct avec la méthode par défaut.
+                    AndroidImporter.commit(prepared, runtimes: [:], into: library)
+                    showStatus(prepared, runtimes: [:])
+                }
             } else if !prepared.obbs.isEmpty {
                 var attached = 0
                 for obb in prepared.obbs where library.attachOBB(named: obb) { attached += 1 }

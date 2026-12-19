@@ -6,10 +6,10 @@
 //  Note's ne peut pas embarquer sa propre VPN : l'entitlement
 //  packet-tunnel-provider exige un compte développeur PAYANT.
 //
-//  Méthode actuelle (comme StikDebug 3.3+ / Husk) : Clash Mi avec le profil
-//  loopback.yaml. LocalDevVPN (retirée de l'App Store en décembre 2026) reste
-//  proposée si elle est déjà installée, ainsi que sing-box en dernier recours.
-//  L'appairage sur l'appareil, lui, n'a PAS besoin de cette boucle locale.
+//  Méthode principale (spec, ruling R3) : LocalDevVPN, déjà utilisée par
+//  l'app. Solutions de repli si LocalDevVPN n'est pas installée : Clash Mi
+//  avec le profil loopback.yaml (méthode de StikDebug 3.3+ / Husk), puis
+//  sing-box. L'appairage sur l'appareil, lui, n'a PAS besoin de cette boucle.
 //
 
 import Foundation
@@ -19,9 +19,9 @@ import UIKit
 final class LocalDevVPNManager: ObservableObject {
     static let shared = LocalDevVPNManager()
 
-    /// LocalDevVPN est-elle encore installée ? (legacy, rafraîchi à l'affichage)
+    /// LocalDevVPN est-elle installée ? (méthode principale, rafraîchi à l'affichage)
     @Published private(set) var appInstalled: Bool = false
-    /// Clash Mi est-elle installée ? (méthode recommandée)
+    /// Clash Mi est-elle installée ? (solution de repli)
     @Published private(set) var clashMiInstalled: Bool = false
 
     /// Schéma d'URL utilisé pour le retour dans Note's : « notes » (ou notes2/notes3)
@@ -60,8 +60,8 @@ final class LocalDevVPNManager: ObservableObject {
     }
 
     func refresh() {
-        clashMiInstalled = UIApplication.shared.canOpenURL(clashMiSchemeURL)
         appInstalled = UIApplication.shared.canOpenURL(baseSchemeURL)
+        clashMiInstalled = UIApplication.shared.canOpenURL(clashMiSchemeURL)
     }
 
     /// Active le VPN dans LocalDevVPN puis revient automatiquement dans Note's.
@@ -77,6 +77,11 @@ final class LocalDevVPNManager: ObservableObject {
     /// Ouvre simplement LocalDevVPN (réglages, statut, journal).
     func openApp() {
         UIApplication.shared.open(baseSchemeURL)
+    }
+
+    /// Ouvre l'App Store (page LocalDevVPN).
+    func openAppStore() {
+        UIApplication.shared.open(appStoreURL)
     }
 
     /// Ouvre Clash Mi (l'utilisateur active le VPN loopback.yaml s'il ne l'est pas).
@@ -99,17 +104,17 @@ final class LocalDevVPNManager: ObservableObject {
         }
     }
 
-    /// Ouvre l'app de boucle locale la plus adaptée, comme StikDebug :
-    /// Clash Mi (loopback.yaml) d'abord, LocalDevVPN si installée, puis sing-box.
+    /// Ouvre l'app de boucle locale la plus adaptée : LocalDevVPN d'abord
+    /// (méthode principale), puis Clash Mi (loopback.yaml, repli), puis sing-box.
     /// `fallback` est appelé si aucune app n'est disponible (→ assistant).
     func openLoopbackChain(fallback: @escaping () -> Void) {
         refresh()
-        if clashMiInstalled {
-            connectClashMi()
-            return
-        }
         if appInstalled {
             openAndEnable()
+            return
+        }
+        if clashMiInstalled {
+            connectClashMi()
             return
         }
         if let sing = URL(string: "sing-box://"), UIApplication.shared.canOpenURL(sing) {

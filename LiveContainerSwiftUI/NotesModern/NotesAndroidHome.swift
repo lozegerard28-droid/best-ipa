@@ -33,11 +33,12 @@ struct AndroidAppIconCell: View {
             .buttonStyle(.plain)
             .contextMenu {
                 Button(action: onTap) {
-                    Label(entry.runtime == .emulation ? "Lancer (Moteur APK)" : "Lancer (Translation layer)",
+                    Label(AndroidEngineFeature.isRuntimeChoiceEnabled ? "Lancer (\(entry.runtime.shortName))" : "Lancer",
                           systemImage: "play.fill")
                 }
                 Button(action: onInfo) {
-                    Label("Infos et méthode de lancement", systemImage: "info.circle")
+                    Label(AndroidEngineFeature.isRuntimeChoiceEnabled ? "Infos et méthode de lancement" : "Infos",
+                          systemImage: "info.circle")
                 }
             }
 

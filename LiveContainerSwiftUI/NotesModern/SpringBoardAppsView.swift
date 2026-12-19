@@ -368,8 +368,17 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             errorShow = true
         }
         if !prepared.packages.isEmpty {
-            androidPreparedImport = prepared
-            showAndroidRuntimeChoice = true
+            if AndroidEngineFeature.isRuntimeChoiceEnabled {
+                androidPreparedImport = prepared
+                showAndroidRuntimeChoice = true
+            } else {
+                // Choix de méthode masqué (T11) : import direct.
+                AndroidImporter.commit(prepared, runtimes: [:], into: androidLibrary)
+                let count = prepared.packages.count
+                var text = "\(count) titre(s) importé(s)"
+                if !prepared.obbs.isEmpty { text += " · OBB rattaché(s)" }
+                LogManager.shared.addInfoLog("Android : \(text).")
+            }
         } else if !prepared.obbs.isEmpty {
             var attached = 0
             for obb in prepared.obbs where androidLibrary.attachOBB(named: obb) { attached += 1 }

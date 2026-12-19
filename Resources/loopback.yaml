@@ -3,9 +3,5 @@ tun:
   enable: true
   loopback-address:
     - 10.7.0.1
-proxies:
-  - name: Local Direct
-    type: direct
 rules:
   - MATCH,DIRECT
-  - MATCH,Local Direct

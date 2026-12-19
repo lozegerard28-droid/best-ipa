@@ -288,24 +288,46 @@ final class BackgroundAudioManager: NSObject {
     }
 }
 
-// MARK: - LoopbackVPNSetupView (repli Clash Mi — profil de boucle)
+// MARK: - LoopbackVPNSetupView (assistant boucle locale : LocalDevVPN d'abord)
 
 struct LoopbackVPNSetupView: View {
     @Environment(\.presentationMode) private var presentationMode
+    @StateObject private var vpn = LocalDevVPNManager.shared
 
-    private let appStoreURL = URL(string: "https://apps.apple.com/app/clash-mi/id6744321968")!
-    private let profileURL = URL(string: "clashmi://install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FStikDebug%2FStikDebug%2Frefs%2Fheads%2Fmain%2Floopback.yaml&name=loopback.yaml")!
+    private let clashMiAppStoreURL = URL(string: "https://apps.apple.com/app/clash-mi/id6744321968")!
+    private let clashMiProfileURL = URL(string: "clashmi://install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FStikDebug%2FStikDebug%2Frefs%2Fheads%2Fmain%2Floopback.yaml&name=loopback.yaml")!
 
     var body: some View {
         NavigationView {
             Form {
-                Section(footer: Text("Importe le profil une seule fois. Dans Clash Mi, sélectionne loopback.yaml et active le VPN, puis reviens dans Note's.")) {
-                    Link(destination: appStoreURL) {
+                Section(header: Text("Méthode principale — LocalDevVPN"),
+                        footer: Text("La méthode de la spec : installe LocalDevVPN depuis l'App Store si besoin, puis touche « Activer LocalDevVPN et revenir ». Note's revient tout seul et le VPN est actif.")) {
+                    if vpn.appInstalled {
+                        Button {
+                            vpn.openAndEnable()
+                        } label: {
+                            Label("Activer LocalDevVPN et revenir", systemImage: "play.circle.fill")
+                        }
+                    } else {
+                        Link(destination: vpn.appStoreURL) {
+                            Label("Installer LocalDevVPN (App Store)", systemImage: "arrow.down.app")
+                        }
+                    }
+                    Button {
+                        vpn.openApp()
+                    } label: {
+                        Label("Ouvrir LocalDevVPN", systemImage: "shield.lefthalf.filled")
+                    }
+                }
+
+                Section(header: Text("Solution de repli — Clash Mi (loopback.yaml)"),
+                        footer: Text("Importe le profil une seule fois. Dans Clash Mi, sélectionne loopback.yaml et active le VPN, puis reviens dans Note's.")) {
+                    Link(destination: clashMiAppStoreURL) {
                         Label("Télécharger Clash Mi", systemImage: "arrow.down.app")
                     }
                     Button {
-                        KeepAliveLiveActivity.openVPN(profileURL, work: .vpnSetup) {
-                            UIApplication.shared.open(appStoreURL)
+                        KeepAliveLiveActivity.openVPN(clashMiProfileURL, work: .vpnSetup) {
+                            UIApplication.shared.open(clashMiAppStoreURL)
                         }
                     } label: {
                         Label("Importer le profil de boucle", systemImage: "square.and.arrow.down")
@@ -318,14 +340,8 @@ struct LoopbackVPNSetupView: View {
                         Label("Exporter le profil (fichier)", systemImage: "doc.on.doc")
                     }
                 }
+
                 Section(header: Text("Autres apps VPN compatibles")) {
-                    Button {
-                        if let url = URL(string: "localdevvpn://enable") {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        Label("Ouvrir LocalDevVPN", systemImage: "shield.lefthalf.filled")
-                    }
                     Button {
                         if let url = URL(string: "sing-box://") {
                             UIApplication.shared.open(url)
@@ -335,12 +351,15 @@ struct LoopbackVPNSetupView: View {
                     }
                 }
             }
-            .navigationTitle("Boucle locale (Clash Mi)")
+            .navigationTitle("Boucle locale")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("OK") { presentationMode.wrappedValue.dismiss() }
                 }
+            }
+            .onAppear {
+                vpn.refresh()
             }
         }
         .navigationViewStyle(.stack)
