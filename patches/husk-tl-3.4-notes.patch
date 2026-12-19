@@ -25,34 +25,18 @@
  static CTFontRef roboto(void)
  {
      static CTFontRef f; static bool tried;
-@@ -168,31 +177,82 @@
+@@ -168,31 +177,70 @@
      return f;
  }
  
 -/* A variable font (Roboto is one) at a weight: its 'wght' axis; others get the bold trait from 700 up. */
-+/* Whether the face already draws bold: the bold trait, or a variable 'wght' axis set to 600 or more. */
-+static bool face_is_bold(CTFontRef f)
-+{
-+    if (CTFontGetSymbolicTraits(f) & kCTFontBoldTrait) return true;
-+    bool bold = false;
-+    CFDictionaryRef var = CTFontCopyVariation(f);
-+    if (var) {
-+        int tag = 0x77676874; /* 'wght' */
-+        CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
-+        CFNumberRef v = k ? CFDictionaryGetValue(var, k) : NULL;
-+        double w = 0;
-+        if (v && CFNumberGetValue(v, kCFNumberDoubleType, &w) && w >= 600) bold = true;
-+        if (k) CFRelease(k);
-+        CFRelease(var);
-+    }
-+    return bold;
-+}
-+
+-static CTFontRef with_weight(CTFontRef f, int weight, bool italic)
 +/* A variable font (Roboto is one) at a weight and slant: its 'wght' and 'ital' axes where the font has them (Roboto has
 + * both); other fonts get the bold/italic traits. Note's 2.8.6: before, italic was lost on variable fonts and the weights
 + * were fixed at the default of the axis. A face with no bold at all is flagged synth_bold and stroked at draw time. */
- static CTFontRef with_weight(CTFontRef f, int weight, bool italic)
++static CTFontRef with_weight(CTFontRef f, int weight, bool italic, bool *is_bold)
  {
++    *is_bold = (CTFontGetSymbolicTraits(f) & kCTFontBoldTrait) != 0;
      CTFontRef out = NULL;
      CFArrayRef axes = CTFontCopyVariationAxes(f);
 -    if (axes && CFArrayGetCount(axes) > 0 && weight != 400) {
@@ -83,6 +67,8 @@
 +        else if (tag == 0x6974616C) { has_ital = true; ihi = hi; }
      }
      if (axes) CFRelease(axes);
+-    if (!out) {
++    bool wght_applied = false;
 +    if (has_wght || (has_ital && italic)) {
 +        const void *keys[2], *vals[2];
 +        CFTypeRef refs[4];
@@ -90,6 +76,7 @@
 +        if (has_wght) {
 +            int tag = 0x77676874;
 +            double w = weight; if (w < wlo) w = wlo; if (w > whi) w = whi;
++            if (w >= 600) wght_applied = true;
 +            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
 +            CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
 +            if (k && v) { keys[nk] = k; vals[nk] = v; nk++; refs[nr++] = k; refs[nr++] = v; }
@@ -113,25 +100,32 @@
 +        }
 +        for (int i = 0; i < nr; i++) CFRelease(refs[i]);
 +    }
-     if (!out) {
++    if (out) {
++        if (wght_applied) *is_bold = true;
++    } else {
          CTFontSymbolicTraits t = (weight >= 600 ? kCTFontBoldTrait : 0) | (italic ? kCTFontItalicTrait : 0);
          if (t) out = CTFontCreateCopyWithSymbolicTraits(f, 12, NULL, t, t);
          if (!out) { CFRetain(f); out = f; }
 -    } else if (italic) {
 -        CTFontRef it = CTFontCreateCopyWithSymbolicTraits(out, 12, NULL, kCTFontItalicTrait, kCTFontItalicTrait);
 -        if (it) { CFRelease(out); out = it; }
++        else if (weight >= 600 && (CTFontGetSymbolicTraits(out) & kCTFontBoldTrait)) *is_bold = true;
      }
      return out;
  }
-@@ -203,6 +263,7 @@
+@@ -201,8 +249,10 @@
+ {
+     gface *g = calloc(1, sizeof(*g));
      if (!weight) weight = (style & 1) ? 700 : 400;
-     g->base = with_weight(base, weight, (style & 2) != 0);
+-    g->base = with_weight(base, weight, (style & 2) != 0);
++    bool bold = false;
++    g->base = with_weight(base, weight, (style & 2) != 0, &bold);
      g->style = style; g->weight = weight;
-+    g->synth_bold = weight >= 600 && !face_is_bold(g->base);
++    g->synth_bold = weight >= 600 && !bold;
      return g;
  }
  
-@@ -220,6 +281,7 @@
+@@ -220,6 +270,7 @@
      else if (strstr(fam, "serif") && !strstr(fam, "sans")) { base = CTFontCreateWithName(CFSTR("Georgia"), 12, NULL); own = true; }
      else if ((base = roboto())) own = false;
      else { base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12, NULL); own = true; }
@@ -139,7 +133,7 @@
      gface *g = face_make(base, style, weight);
      if (own) CFRelease(base);
      return g;
-@@ -717,7 +779,7 @@
+@@ -717,7 +768,7 @@
          float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1, skew = pf(p, P_SKEWX);
          CGContextSetTextMatrix(c, CGAffineTransformMake(sx, 0, -skew, -1, 0, 0));
          int style = p[P_STYLE];
@@ -148,7 +142,7 @@
          if (bold || style != 0) {
              CGContextSetLineWidth(c, style != 0 ? pf(p, P_STROKE) : pf(p, P_TEXTSIZE) / 24);
              CGContextSetTextDrawingMode(c, style == 1 ? kCGTextStroke : kCGTextFillStroke);
-@@ -1254,15 +1316,19 @@
+@@ -1254,15 +1305,19 @@
      CFStringRef s = cfstr(a[0].l, a[1].i, a[2].i);
      const int32_t *p = paint_of(a[4].l);
      CTFontRef f = sized((gface *)(uintptr_t)a[5].j, pf(p, P_TEXTSIZE));
