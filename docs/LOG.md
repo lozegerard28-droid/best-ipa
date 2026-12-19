@@ -179,3 +179,7 @@ Agent B: ack mediateur.md v1
 HANDOFF A -> B @ 3fa4001
 
 Agent: A
+
+## [2026-12-19 UTC] Mediator — mediateur.md v2 published
+- Adds: problems register P1-P25 with fixes/status, roadmap M0-M7 mapped to releases 2.5.5/2.6.0/2.7.0/2.8.0+, D7 (guest disk hosted on our own storage, runtime embedded) and D8 (non-engine Husk features) as provisional rulings pending owner, JIT ground-truth spec, project facts, open owner items.
+- Baton: Agent B (CURRENT ORDERS section 11). Ack required: `ack mediateur.md v2`.
