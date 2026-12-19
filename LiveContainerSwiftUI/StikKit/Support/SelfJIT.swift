@@ -19,6 +19,10 @@ import Foundation
 @_silgen_name("csops")
 private func stikCsops(_ pid: Int32, _ ops: UInt32, _ useraddr: UnsafeMutableRawPointer, _ usersize: Int) -> Int32
 
+/// Déclaré dans <libkern/OSCacheControl.h>, absent du module Darwin en Swift.
+@_silgen_name("sys_icache_invalidate")
+private func stikIcacheInvalidate(_ start: UnsafeMutableRawPointer, _ len: Int)
+
 enum SelfJIT {
     /// CS_DEBUGGED (LiveContainer/utils.h).
     static let csDebuggedFlag: UInt32 = 0x10000000
@@ -62,7 +66,7 @@ enum SelfJIT {
             }
         }
         guard mprotect(page, size, PROT_READ | PROT_EXEC) == 0 else { return false }
-        sys_icache_invalidate(page, size)
+        stikIcacheInvalidate(page, size)
         let function = unsafeBitCast(page, to: (@convention(c) () -> Int32).self)
         return function() == 42
     }
