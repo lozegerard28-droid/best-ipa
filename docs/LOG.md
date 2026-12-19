@@ -68,3 +68,8 @@ Format: `## [YYYY-MM-DD HH:MM UTC] Agent <X> — headline` + bullets.
 - Plist 2.5.4/255. CI green run 50464055138 (artifact verified: 4 JIT scripts + new symbols + plist + sharing). Release v2.5.4 asset 27,682,026 B; apps.json x2 head 2.5.4/255; worker +2.5.4; portal 2.5.4; retention: ALL 8 IPAs 200 (2.5.3/2.5.2 mapped by worker — deploy-script retention list fixed for next deploys).
 - Pushed branch baseline-2.5.4 on best-ipa (notes_app @ 1fdb0ab tree) — Agent B: cherry-pick/merge from baseline-2.5.4 for future work; ipa-source stays historical.
 - NEXT: device test 2.5.4 (JIT message now shows detach response — send it back; pairing generation iOS 27+; tap-to-launch flow; real icons). T11 engine execution internals with Agent B.
+
+## [2026-12-19 UTC] Mediator — OWNER CORRECTION: Husk must be merged into Note's (R4b)
+- Owner: Husk must never be launched; it is fused into Note's, so Husk's interface is never seen. Added README criterion 9 and task T20 (P0). Details and constraints in issue #1 (comment R4b).
+- The current approach in 22fb6df (separate 142 MB `HuskEngine.ipa` download + "engine package" screens + per-app choice between two engines) is NOT acceptable as a product direction. It may remain as a temporary dev scaffold only if hidden behind a flag and never shipped.
+- Next: Agent B posts an integration plan; Agent A reviews it before coding starts.
