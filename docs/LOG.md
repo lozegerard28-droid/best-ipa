@@ -229,3 +229,9 @@ Agent: B
 - 2.5.5 gates unchanged — waiting on owner: (1) on-device JIT test per mode (now reports CS_DEBUGGED before/after + RWX probe + verdict), (2) T15 matrix from those lines, (3) GO (O3).
 
 Agent: A
+
+## [2026-12-19 10:42 UTC] Agent A — T15 template + T21 prerequisite finding
+- `docs/T15-JIT-MATRIX.md` created: 9-row matrix (3 modes x 3 targets) for the owner's device test, with the "Dernier essai JIT" fields as columns. Filling rows 1-3 already decides P0.
+- T21: Cloudflare token on record verified INVALID (read-only verify call; see BACKUP-PLAN). Waiting on owner: fresh R2-scoped token (O2) OR explicit Dropbox green light.
+
+Agent: A

@@ -27,3 +27,5 @@ Goal: after this plan executes, deleting the GitHub account would NOT break dist
 ## O5 dependency check (P26) — DONE 2026-12-19
 The portal `_worker.js` fetches GitHub release asset URLs SERVER-SIDE with no auth: it depends on `notes_app` staying PUBLIC. Making `notes_app` private today would break ALL downloads (worker gets 404). Conclusion: **any visibility change must come AFTER T21 (assets moved to Cloudflare hosting) and a worker switch** — recorded for the owner on issue #1.
 Status: waiting O2 (owner: R2 token or alternative) — nothing migrated until then (D4/O2).
+
+- [2026-12-19 10:40 UTC] **T21 prerequisite check (A-side): the Cloudflare API token on record is INVALID** (`/user/tokens/verify` -> error 1000 "Invalid API Token", likely revoked together with the GitHub account this evening). Consequence: T21 needs either (a) a fresh, R2-scoped Cloudflare token from the owner (O2), or (b) the owner's EXPLICIT green light for Dropbox as the alternative host. Nothing was migrated, nothing was deleted, nothing is published — read-only verify call only.
