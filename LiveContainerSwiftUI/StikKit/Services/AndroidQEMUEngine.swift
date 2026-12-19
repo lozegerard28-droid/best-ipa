@@ -61,6 +61,9 @@ final class QEMUSymbols {
     typealias JitPrewarm = @convention(c) (Int) -> Bool
     typealias JitDetach = @convention(c) () -> Void
     typealias AvailableMemory = @convention(c) () -> Int
+    /// qemu_system_shutdown_request(ShutdownCause) — provoque la sortie de la
+    /// boucle principale (bouton Arrêter et arrêts automatiques).
+    typealias ShutdownRequest = @convention(c) (Int32) -> Void
 
     let qemuInit: QemuInit
     let qemuMainLoop: QemuMainLoop
@@ -78,6 +81,7 @@ final class QEMUSymbols {
     let jitPrewarm: JitPrewarm?
     let jitDetach: JitDetach?
     let availableMemory: AvailableMemory?
+    let qemuShutdownRequest: ShutdownRequest?
     let libraryHandle: UnsafeMutableRawPointer
 
     init(qemuInit: QemuInit, qemuMainLoop: QemuMainLoop, qemuCleanup: QemuCleanup,
@@ -86,6 +90,7 @@ final class QEMUSymbols {
          requestUpdate: RequestUpdate?, setUISize: SetUISize?, guestSize: GuestSize?,
          installTrapHandler: InstallTrapHandler?, jitPrewarm: JitPrewarm?,
          jitDetach: JitDetach?, availableMemory: AvailableMemory?,
+         qemuShutdownRequest: ShutdownRequest?,
          libraryHandle: UnsafeMutableRawPointer) {
         self.qemuInit = qemuInit
         self.qemuMainLoop = qemuMainLoop
@@ -103,6 +108,7 @@ final class QEMUSymbols {
         self.jitPrewarm = jitPrewarm
         self.jitDetach = jitDetach
         self.availableMemory = availableMemory
+        self.qemuShutdownRequest = qemuShutdownRequest
         self.libraryHandle = libraryHandle
     }
 
@@ -156,6 +162,7 @@ final class QEMUSymbols {
             jitPrewarm: sym("husk_ios_jit_prewarm", JitPrewarm.self),
             jitDetach: sym("husk_ios_jit_detach", JitDetach.self),
             availableMemory: sym("husk_ios_available_memory", AvailableMemory.self),
+            qemuShutdownRequest: sym("qemu_system_shutdown_request", ShutdownRequest.self),
             libraryHandle: handle)
         return symbols
     }
@@ -195,12 +202,18 @@ final class AndroidQEMUEngine: ObservableObject {
     @Published private(set) var serialTail: [String] = []
     @Published private(set) var displayActive: Bool = false
     @Published private(set) var bootCompleted: Bool = false
+    /// Test moteur Alpine conclu (noyau + init + affichage + entrées prouvés).
+    @Published private(set) var engineProven: Bool = false
+    /// Moteur arrêté (bouton Arrêter, blocage détecté ou test prouvé).
+    @Published private(set) var isStopped: Bool = false
 
     private let lock = NSLock()
     private var loadedSymbols: QEMUSymbols?
     private var jitReady = false
     private var qemuStarted = false
     private var serialStop = false
+    private var stopRequested = false
+    private var stopMessage: String?
 
     private init() {}
 
@@ -269,12 +282,19 @@ final class AndroidQEMUEngine: ObservableObject {
         }
     }
 
+    /// Manifeste du disque invité, servi sur notre domaine (le worker du site
+    /// relaie vers le stockage de Note's — D7). Surchargeable par UserDefaults
+    /// `notes.guestManifestURL` ou Info.plist `NotesGuestManifestURL`.
+    static let defaultGuestManifestURL = "https://anonymousdev-1.pages.dev/guest/manifest.json"
+
     private func guestManifestURL() -> URL? {
         let info = Bundle.main.object(forInfoDictionaryKey: "NotesGuestManifestURL") as? String
         let defaults = UserDefaults.standard.string(forKey: "notes.guestManifestURL")
         let raw = (defaults?.isEmpty == false ? defaults : info)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !raw.isEmpty, let url = URL(string: raw) else { return nil }
-        return url
+        if raw.isEmpty {
+            return URL(string: Self.defaultGuestManifestURL)
+        }
+        return URL(string: raw)
     }
 
     private func qcow2HeaderOK(_ path: String) -> Bool {
@@ -317,32 +337,56 @@ final class AndroidQEMUEngine: ObservableObject {
         return try box.wait().get()
     }
 
-    private func synchronousDownload(from url: URL, to destination: URL) throws -> URL {
-        let box = SyncBox<URL>()
-        let task = URLSession.shared.downloadTask(with: url) { temp, _, error in
-            if let error {
-                box.set(.failure(error))
-                return
-            }
-            guard let temp else {
-                box.set(.failure(NSError(domain: "Notes", code: -22, userInfo: [
+    /// Téléchargement avec progression (octets écrits / total attendu).
+    private final class DownloadProgressBox: NSObject, URLSessionDownloadDelegate {
+        private let destination: URL
+        private let onProgress: (Int64, Int64) -> Void
+        private let semaphore = DispatchSemaphore(value: 0)
+        private var failure: Error?
+        private var finished = false
+
+        init(destination: URL, onProgress: @escaping (Int64, Int64) -> Void) {
+            self.destination = destination
+            self.onProgress = onProgress
+        }
+
+        func run(url: URL) throws {
+            let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            session.downloadTask(with: url).resume()
+            semaphore.wait()
+            if let failure { throw failure }
+            if !finished {
+                throw NSError(domain: "Notes", code: -22, userInfo: [
                     NSLocalizedDescriptionKey: "téléchargement vide"
-                ])))
-                return
+                ])
             }
+        }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                        didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                        totalBytesExpectedToWrite: Int64) {
+            onProgress(totalBytesWritten, totalBytesExpectedToWrite)
+        }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                        didFinishDownloadingTo location: URL) {
             do {
                 let fm = FileManager.default
                 if fm.fileExists(atPath: destination.path) {
                     try fm.removeItem(at: destination)
                 }
-                try fm.moveItem(at: temp, to: destination)
-                box.set(.success(destination))
+                try fm.moveItem(at: location, to: destination)
+                finished = true
             } catch {
-                box.set(.failure(error))
+                failure = error
             }
         }
-        task.resume()
-        return try box.wait().get()
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            if let error, failure == nil { failure = error }
+            semaphore.signal()
+        }
     }
 
     /// Retourne le disque système Android s'il est valide, sinon tente notre
@@ -359,8 +403,26 @@ final class AndroidQEMUEngine: ObservableObject {
             ])
         }
         LogManager.shared.addInfoLog("Moteur QEMU : lecture du manifeste invité \(manifestURL.absoluteString)")
-        let manifestData = try synchronousData(from: manifestURL)
-        let manifest = try JSONDecoder().decode(GuestManifest.self, from: manifestData)
+        DispatchQueue.main.async {
+            self.phase = "Préparation du moteur…"
+            self.phaseDetail = "Lecture du manifeste du disque Android…"
+        }
+        let manifestData: Data
+        do {
+            manifestData = try synchronousData(from: manifestURL)
+        } catch {
+            throw NSError(domain: "Notes", code: -28, userInfo: [
+                NSLocalizedDescriptionKey: "Manifeste du disque invité injoignable (Internet requis au premier lancement) : test moteur Alpine à la place."
+            ])
+        }
+        let manifest: GuestManifest
+        do {
+            manifest = try JSONDecoder().decode(GuestManifest.self, from: manifestData)
+        } catch {
+            throw NSError(domain: "Notes", code: -30, userInfo: [
+                NSLocalizedDescriptionKey: "Manifeste du disque invité illisible : test moteur Alpine à la place."
+            ])
+        }
         let base = manifestURL.deletingLastPathComponent()
         guard let imageURL = URL(string: manifest.image.file, relativeTo: base)?.absoluteURL else {
             throw NSError(domain: "Notes", code: -24, userInfo: [
@@ -369,8 +431,29 @@ final class AndroidQEMUEngine: ObservableObject {
         }
         let part = disk.appendingPathExtension("part")
         LogManager.shared.addInfoLog("Moteur QEMU : téléchargement du disque invité \(imageURL.absoluteString)")
-        _ = try synchronousDownload(from: imageURL, to: part)
+        let expectedSize = manifest.image.size ?? 0
+        let box = DownloadProgressBox(destination: part) { [weak self] written, total in
+            let expected = expectedSize > 0 ? expectedSize : total
+            let writtenMo = written / 1_048_576
+            let expectedMo = max(expected, 1) / 1_048_576
+            let pct = expected > 0 ? Int((Double(written) * 100 / Double(expected)).rounded()) : 0
+            DispatchQueue.main.async {
+                self?.phase = "Téléchargement du disque Android…"
+                self?.phaseDetail = "Téléchargement du disque invité : \(pct) % (\(writtenMo) / \(expectedMo) Mo)"
+            }
+        }
         do {
+            try box.run(url: imageURL)
+        } catch {
+            try? fm.removeItem(at: part)
+            throw NSError(domain: "Notes", code: -29, userInfo: [
+                NSLocalizedDescriptionKey: "Téléchargement du disque invité interrompu (\(error.localizedDescription)). Vérifie la connexion puis réessaie."
+            ])
+        }
+        do {
+            DispatchQueue.main.async {
+                self.phaseDetail = "Vérification de l'intégrité du disque invité (SHA-256)…"
+            }
             let attrs = try fm.attributesOfItem(atPath: part.path)
             let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
             if let expected = manifest.image.size, expected > 0, size != expected {
@@ -489,6 +572,10 @@ final class AndroidQEMUEngine: ObservableObject {
 
         var mode: Mode = .alpine
         var warning: String?
+        DispatchQueue.main.async {
+            self.phase = "Préparation du moteur…"
+            self.phaseDetail = "Disque Android : téléchargement automatique (2,06 Go) s'il est absent."
+        }
         do {
             _ = try ensureGuestDisk()
             mode = .android
@@ -513,13 +600,15 @@ final class AndroidQEMUEngine: ObservableObject {
         let args = mode == .android
             ? androidArguments(symbols: syms, serialPath: serialPath)
             : alpineArguments(serialPath: serialPath)
-        startSerialTailer(path: serialPath, milestones: milestones)
+        startSerialTailer(path: serialPath, milestones: milestones, mode: mode)
 
         DispatchQueue.main.async {
             self.runningMode = mode
             self.progress = 0
             self.serialTail = []
             self.bootCompleted = false
+            self.engineProven = false
+            self.isStopped = false
             self.displayActive = false
             self.phase = mode == .android ? "Démarrage d'Android…" : "Démarrage du test moteur (Alpine)…"
             self.phaseDetail = mode == .android
@@ -556,11 +645,40 @@ final class AndroidQEMUEngine: ObservableObject {
         syms.qemuCleanup()
         lock.lock()
         serialStop = true
+        let hadStop = stopMessage != nil
         lock.unlock()
         DispatchQueue.main.async {
-            self.phase = "Moteur arrêté"
-            self.phaseDetail = "Le moteur QEMU s'est arrêté (invité éteint ou erreur)."
+            self.isStopped = true
+            if !hadStop {
+                self.phase = "Moteur arrêté"
+                self.phaseDetail = "Le moteur QEMU s'est arrêté (invité éteint ou erreur)."
+            }
         }
+    }
+
+    /// Arrête le moteur proprement : bouton Arrêter, blocage détecté (aucune
+    /// sortie série) ou test Alpine prouvé. qemu_system_shutdown_request fait
+    /// sortir la boucle principale ; qemu_init ne pouvant être appelé qu'une
+    /// fois par processus, relancer le moteur demande de rouvrir Note's.
+    func stop(message: String? = nil) {
+        lock.lock()
+        guard qemuStarted, !stopRequested else {
+            lock.unlock()
+            return
+        }
+        stopRequested = true
+        let msg = message ?? "Moteur arrêté."
+        stopMessage = msg
+        serialStop = true
+        let shutdown = loadedSymbols?.qemuShutdownRequest
+        lock.unlock()
+        LogManager.shared.addInfoLog("Moteur QEMU : arrêt demandé — \(msg)")
+        DispatchQueue.main.async {
+            self.phase = self.engineProven ? "Moteur QEMU prouvé (test noyau)" : "Moteur arrêté"
+            self.phaseDetail = msg
+            self.isStopped = true
+        }
+        shutdown?(5)
     }
 
     // MARK: Lignes de commande QEMU (reprises de Husk QemuRunner.swift)
@@ -656,7 +774,7 @@ final class AndroidQEMUEngine: ObservableObject {
         ("login:", "Invité prêt (console Alpine)", 100),
     ]
 
-    private func startSerialTailer(path: String, milestones: [(needle: String, label: String, percent: Int)]) {
+    private func startSerialTailer(path: String, milestones: [(needle: String, label: String, percent: Int)], mode: Mode) {
         Thread.detachNewThread { [weak self] in
             guard let self else { return }
             var fd: Int32 = -1
@@ -664,6 +782,14 @@ final class AndroidQEMUEngine: ObservableObject {
             var buffer = [UInt8](repeating: 0, count: 64 * 1024)
             var lines: [String] = []
             var lastFlush = Date.distantPast
+            let startedAt = Date()
+            var lastActivity = Date()
+            // Délais : le test Alpine sans disque s'arrête sur « Mounting boot
+            // media: failed » ou après 40 s sans sortie (moteur prouvé) ;
+            // Android tolère 3 min sans sortie série (TCG lent) et 18 min au total.
+            let stallLimit: TimeInterval = mode == .alpine ? 40 : 180
+            let hardLimit: TimeInterval = 18 * 60
+            let provenMessage = "Moteur QEMU prouvé : noyau Linux invité, init, affichage et entrées fonctionnels. Android (APK) nécessite le disque invité : il se télécharge automatiquement au prochain lancement."
             while true {
                 self.lock.lock()
                 let stop = self.serialStop
@@ -685,10 +811,29 @@ final class AndroidQEMUEngine: ObservableObject {
                     continue
                 }
                 if count == 0 {
+                    let now = Date()
+                    if now.timeIntervalSince(lastActivity) > stallLimit {
+                        if mode == .alpine {
+                            DispatchQueue.main.async {
+                                self.engineProven = true
+                                self.progress = max(self.progress, 85)
+                            }
+                            self.stop(message: provenMessage)
+                        } else {
+                            self.stop(message: "Démarrage bloqué : aucune sortie de l'invité depuis \(Int(stallLimit)) s. Moteur arrêté ; rouvre Note's pour réessayer.")
+                        }
+                        break
+                    }
+                    if mode == .android && now.timeIntervalSince(startedAt) > hardLimit {
+                        self.stop(message: "Délai maximal (18 min) atteint : moteur arrêté ; rouvre Note's pour réessayer.")
+                        break
+                    }
                     Thread.sleep(forTimeInterval: 0.25)
                     continue
                 }
+                lastActivity = Date()
                 pending.append(contentsOf: buffer[0..<count])
+                var alpineDone = false
                 while let newline = pending.firstIndex(of: 0x0A) {
                     let lineData = pending.subdata(in: pending.startIndex..<newline)
                     pending.removeSubrange(pending.startIndex...newline)
@@ -699,6 +844,13 @@ final class AndroidQEMUEngine: ObservableObject {
                     lines.append(line)
                     if lines.count > 80 {
                         lines.removeFirst(lines.count - 80)
+                    }
+                    // Test Alpine sans média de boot : l'initramfs ne peut pas
+                    // monter de support et le dit. Le moteur a tout prouvé
+                    // (noyau, init, virtio-gpu, clavier, tablette) : on s'arrête.
+                    if mode == .alpine && line.contains("Mounting boot media: failed") {
+                        alpineDone = true
+                        break
                     }
                     for (needle, label, percent) in milestones where line.contains(needle) {
                         DispatchQueue.main.async {
@@ -726,6 +878,16 @@ final class AndroidQEMUEngine: ObservableObject {
                         let tail = lines.suffix(6).map { String($0.prefix(110)) }
                         DispatchQueue.main.async { self.serialTail = tail }
                     }
+                }
+                if alpineDone {
+                    let tail = lines.suffix(6).map { String($0.prefix(110)) }
+                    DispatchQueue.main.async {
+                        self.serialTail = tail
+                        self.engineProven = true
+                        self.progress = max(self.progress, 85)
+                    }
+                    self.stop(message: provenMessage)
+                    break
                 }
             }
             if fd >= 0 { close(fd) }

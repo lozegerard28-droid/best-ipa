@@ -275,6 +275,20 @@ struct AndroidEngineScreen: View {
                             .lineLimit(2)
                     }
                     Spacer()
+                    if !engine.isStopped {
+                        Button {
+                            engine.stop()
+                        } label: {
+                            Text("Arrêter")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color.white.opacity(0.2))
+                                .clipShape(Capsule())
+                        }
+                        .padding(.trailing, 6)
+                    }
                     Button {
                         presentationMode.wrappedValue.dismiss()
                     } label: {

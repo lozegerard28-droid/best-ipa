@@ -302,6 +302,7 @@ final class AndroidLaunchCoordinator: ObservableObject {
 struct AndroidLaunchView: View {
     let entry: AndroidLibraryEntry
     @StateObject private var coordinator: AndroidLaunchCoordinator
+    @ObservedObject private var engine = AndroidQEMUEngine.shared
     @Environment(\.presentationMode) private var presentationMode
 
     init(entry: AndroidLibraryEntry) {
@@ -329,6 +330,12 @@ struct AndroidLaunchView: View {
                     if AndroidEngineFeature.isExecutionEnabled {
                         stepRow("JIT (si besoin)", state: coordinator.jitState)
                         stepRow("Moteur — \(coordinator.entry.runtime.shortName)", state: coordinator.engineState)
+                        if coordinator.engineState.isBusy {
+                            Text(engine.phaseDetail)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     stepRow("Démarrage de l'app", state: coordinator.launchState)
                 }
