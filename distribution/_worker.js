@@ -8,7 +8,7 @@
 
 const RELEASE_FILES = {
   "/notes-2.8.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.8.6/Notes-2.8.6.ipa",
+    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.6/Notes-2.8.6.ipa",
   "/notes-2.8.5.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.5/Notes-2.8.5.ipa",
   "/notes-2.8.4.ipa":

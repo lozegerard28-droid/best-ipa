@@ -148,7 +148,7 @@
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
       "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — beta StikKit (phase A de l'intégration) :\n• Onglet Outils : appairage sur l'appareil, activation du JIT, console, processus, infos appareil, simulation GPS, scripts, profils et expirations — nativement, sans autre app.\n• Onglet Husk : bibliothèque Android avec import .apk / .xapk / .apkm / .apks (les moteurs d'exécution arrivent avec la phase suivante).\n• Réglages › Débogage & Android.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Le code secret, les notes et les apps invitées existants sont conservés à la mise à jour.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.6 :\n• Translation layer : rendu à la résolution native de l'écran par défaut (texte net) + choix de qualité (Native, 2×, 1,5×, 1×) dans la barre du TL et Réglages › Android.\n• Au-delà de Husk 3.4 : polices variables Roboto (graisses + italique), retours à la ligne avec letterSpacing, readdir_r, strerror_r.\n• Messages clairs pour les APK non pris en charge (code x86/MIPS/RISC-V, app web, APK sans code) ; ARM 32 bits traduit et apps Java prises en charge. Snapchat non supporté.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
@@ -157,10 +157,10 @@
         {
           "version": "2.8.6",
           "buildVersion": "272",
-          "date": "2026-12-19T22:07:05Z",
-          "localizedDescription": "**Note's 2.8.6** (272) — Texte net : rendu natif du translation layer\n\n• RENDU NATIF (correctif du texte flou) : la base Husk rendait l'écran Android en 2× ; sur un écran 3× le texte était agrandi par le GPU et paraissait flou. Note's rend maintenant avec tous les pixels de l'écran (blit 1:1) — le texte est net.\n• Réglages › Android › « Résolution de rendu » : Native (recommandé), Qualité 2×, Équilibrée 1,5×, Performance 1× (si un jeu manque de fluidité). Pris en compte au prochain lancement de l'app.\n• CI : 4 variantes vertes + garde 2.8.6 (marqueurs TL/GPS/Prism + « Résolution de rendu » ; HealthKit toujours retiré ; moteur APK toujours retiré).\n• Tout le reste inchangé : translation layer natif, GPS carte + hors ligne, tracé au-dessus des tuiles, panneau compact, Prism, JIT + diagnostic, appairage.",
+          "date": "2026-12-19T22:20:00Z",
+          "localizedDescription": "**Note's 2.8.6** (272) — translation layer : texte net + qualité réglable\n\n• RÉSOLUTION NATIVE PAR DÉFAUT (3× sur iPhone Pro, au lieu de 2× agrandi par iOS) : le texte des apps Android est net. Menu « Qualité » dans la barre du TL et section « Résolution de rendu » dans Réglages › Android : Native (défaut), 2×, 1,5×, 1× ; mémorisé, pris en compte au prochain lancement (redémarre Note's si une app tourne déjà).\n• AU-DELÀ DE HUSK 3.4 (patchs C du runtime) : polices variables Roboto wght + ital (graisses et italique réelles), gras synthétique si absent, retours à la ligne avec espacement des lettres (letterSpacing), readdir_r/readdir64_r (PR amont #316), strerror_r Linux (PR amont #259).\n• MESSAGES CLAIRS : les APK non pris en charge affichent la raison (code x86/MIPS/RISC-V uniquement, app web Capacitor/Cordova, APK sans code, moteur inconnu). Le code ARM 32 bits est traduit (« 32 bits traduit ») et les apps Java tournent sur le runtime Java.\n• Snapchat : non supporté (Play Integrity + anti-tamper non contournés).\n• Inclut 2.8.5 : HealthKit retiré, moteur APK retiré, tracé d'itinéraire, panneau compact, Prism, GPS hors ligne, appairage, JIT.\n• IPA ~103,7 Mo.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
-          "size": 103720239,
+          "size": 103732358,
           "minOSVersion": "15.0"
         },
         {
@@ -380,11 +380,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.8.4",
-      "versionDate": "2026-12-19T20:45:00Z",
-      "versionDescription": "**Note's 2.8.4** (270) — Pas Apple Santé + moteur retiré\n\n• SANTÉ (HealthKit, source « Note's », sans Raccourcis) : pendant une simulation à pied, les pas s'ajoutent au prorata de la distance (~1 330 pas/km), par petits blocs aléatoires ; Outils › Ajouter des pas : un nombre exact de pas réparti en blocs aléatoires à intervalles légèrement variables (~110 pas/min) jusqu'au total exact — indépendant du GPS, avec progression et annulation. Autorisation au premier usage (Réglages › Santé › Note's › Pas). ⚠️ le droit HealthKit doit être conservé par ta signature (Impactor/iloader le gardent ; SideStore peut le retirer — la page Diagnose affiche les droits).\n• MOTEUR APK RETIRÉ : plus d'émulation, plus de disque à télécharger, plus de choix de méthode à l'import — le translation layer natif est le seul mode (améliorations à venir).\n• Reprend la 2.8.3 : tracé au-dessus des tuiles, panneau compact, moteur GPS complet, Prism, version en bas des réglages.\n• IPA allégée de 22 Mo. Entitlement healthkit vérifié dans la signature (CI run 50533917020 SUCCESS).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.4.ipa",
-      "size": 103783567
+      "version": "2.8.6",
+      "versionDate": "2026-12-19T22:20:00Z",
+      "versionDescription": "**Note's 2.8.6** (272) — texte du translation layer net + qualité réglable, au-delà de Husk 3.4\n\n• Résolution native par défaut (3× sur iPhone Pro) : texte net. Menu « Qualité » dans la barre du TL + section « Résolution de rendu » dans Réglages › Android (Native, 2×, 1,5×, 1×).\n• Patchs C du runtime Husk 3.4 : polices variables Roboto (wght + ital), gras synthétique, letterSpacing dans les retours à la ligne, readdir_r/readdir64_r, strerror_r.\n• Messages clairs pour les APK non pris en charge ; ARM 32 bits traduit (« 32 bits traduit ») et apps Java prises en charge. Snapchat non supporté.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
+      "size": 103732358
     }
   ]
 }

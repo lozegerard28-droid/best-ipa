@@ -147,90 +147,99 @@
       "name": "Note's",
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
-      "subtitle": "Lanceur d'apps caché — JIT, Android natif (translation layer), VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.5 :\n• Version propre : retrait complet de l'ajout de pas dans Santé (non disponible avec une signature gratuite). Le simulateur GPS reste inchangé.\n• Translation layer natif pour les apps Android (le moteur APK/émulation est retiré).\n• Onglet Outils : appairage sur l'appareil, JIT, console, processus, infos appareil, GPS hors ligne, scripts, profils.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
+      "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.6 :\n• Translation layer : rendu à la résolution native de l'écran par défaut (texte net) + choix de qualité (Native, 2×, 1,5×, 1×) dans la barre du TL et Réglages › Android.\n• Au-delà de Husk 3.4 : polices variables Roboto (graisses + italique), retours à la ligne avec letterSpacing, readdir_r, strerror_r.\n• Messages clairs pour les APK non pris en charge (code x86/MIPS/RISC-V, app web, APK sans code) ; ARM 32 bits traduit et apps Java prises en charge. Snapchat non supporté.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.6",
+          "buildVersion": "272",
+          "date": "2026-12-19T22:20:00Z",
+          "localizedDescription": "**Note's 2.8.6** (272) — translation layer : texte net + qualité réglable\n\n• RÉSOLUTION NATIVE PAR DÉFAUT (3× sur iPhone Pro, au lieu de 2× agrandi par iOS) : le texte des apps Android est net. Menu « Qualité » dans la barre du TL et section « Résolution de rendu » dans Réglages › Android : Native (défaut), 2×, 1,5×, 1× ; mémorisé, pris en compte au prochain lancement (redémarre Note's si une app tourne déjà).\n• AU-DELÀ DE HUSK 3.4 (patchs C du runtime) : polices variables Roboto wght + ital (graisses et italique réelles), gras synthétique si absent, retours à la ligne avec espacement des lettres (letterSpacing), readdir_r/readdir64_r (PR amont #316), strerror_r Linux (PR amont #259).\n• MESSAGES CLAIRS : les APK non pris en charge affichent la raison (code x86/MIPS/RISC-V uniquement, app web Capacitor/Cordova, APK sans code, moteur inconnu). Le code ARM 32 bits est traduit (« 32 bits traduit ») et les apps Java tournent sur le runtime Java.\n• Snapchat : non supporté (Play Integrity + anti-tamper non contournés).\n• Inclut 2.8.5 : HealthKit retiré, moteur APK retiré, tracé d'itinéraire, panneau compact, Prism, GPS hors ligne, appairage, JIT.\n• IPA ~103,7 Mo.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
+          "size": 103732358,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.5",
           "buildVersion": "271",
-          "date": "2026-12-19T20:50:00Z",
-          "localizedDescription": "**Note's 2.8.5** (271) — Version propre : ajout de pas dans Santé retiré\n\n• RETRAIT COMPLET de l'ajout de pas dans Santé (Outils › Ajouter des pas et pas automatiques pendant les trajets à pied) : ce droit n'est pas disponible avec une signature Apple gratuite. Le simulateur GPS reste inchangé (aperçu, vitesse − / +, voiture / à pied).\n• MOTEUR APK TOUJOURS RETIRÉ : translation layer natif uniquement, plus de disque de 2,06 Go à télécharger (disque existant libéré au lancement).\n• Inclut 2.8.4/2.8.3 : translation layer seul, tracé d'itinéraire visible au-dessus des tuiles, panneau du bas compact, Prism, appairage, JIT, GPS hors ligne.\n• IPA ~103,7 Mo.",
+          "date": "2026-12-19T20:59:27Z",
+          "localizedDescription": "**Note's 2.8.5** (271) — Version propre : HealthKit entièrement retiré\n\n• HEALTHKIT RETIRÉ (code, droit, interface) : plus de pas Apple Santé, plus d'« Ajouter des pas », plus d'autorisation Santé — la signature ne peut plus jeter un droit inutile.\n• Tout le reste de la 2.8.4 est conservé : translation layer native (jeux arm64) seule mode, GPS carte + hors ligne, tracé au-dessus des tuiles + panneau compact, Prism, JIT avec diagnostic, appairage SideStore/PIN.\n• IPA 103,7 Mo. Garde CI run 50537428171 SUCCESS : aucun marqueur santé, aucun droit healthkit, TL/GPS/Prism présents.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.5.ipa",
-          "size": "103716076",
+          "size": 103716076,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.8.4",
           "buildVersion": "270",
-          "date": "2026-12-19T20:14:13Z",
-          "localizedDescription": "**Note's 2.8.4** (270) — Pas dans Apple Santé (auto marche + ajout manuel) et suppression du moteur\n\n• APPLE SANTÉ (HealthKit, Note's comme source, sans Raccourcis ni saisie manuelle) : pendant une simulation d'itinéraire à pied, les pas sont ajoutés progressivement au prorata de la distance (~1 330 pas/km), par petits blocs aléatoires.\n• Outils › Ajouter des pas : saisis le nombre exact de pas voulu ; Note's calcule une durée proportionnelle (~110 pas/min) et répartit les pas en petits blocs de taille aléatoire à intervalles légèrement variables, jusqu'au total exact. L'opération est indépendante du simulateur GPS.\n• Autorisation demandée au premier usage (Réglages › Santé › Note's › Pas en écriture). Le profil d'installation doit conserver le droit HealthKit (Impactor/iloader ; SideStore peut le retirer).\n• MOTEUR APK RETIRÉ : plus d'émulation ni de disque de 2,06 Go à télécharger, plus de choix de méthode à l'import ; le translation layer natif reste le seul mode. Le disque déjà présent (Documents/NotesAndroid) est supprimé au lancement.\n• IPA plus léger (~104 Mo au lieu de ~126 Mo). Inclut la 2.8.3 : tracé d'itinéraire visible au-dessus des tuiles et panneau du bas compact.",
+          "date": "2026-12-19T20:45:00Z",
+          "localizedDescription": "**Note's 2.8.4** (270) — Pas Apple Santé + moteur retiré\n\n• SANTÉ (HealthKit, source « Note's », sans Raccourcis) : pendant une simulation à pied, les pas s'ajoutent au prorata de la distance (~1 330 pas/km), par petits blocs aléatoires ; Outils › Ajouter des pas : un nombre exact de pas réparti en blocs aléatoires à intervalles légèrement variables (~110 pas/min) jusqu'au total exact — indépendant du GPS, avec progression et annulation. Autorisation au premier usage (Réglages › Santé › Note's › Pas). ⚠️ le droit HealthKit doit être conservé par ta signature (Impactor/iloader le gardent ; SideStore peut le retirer — la page Diagnose affiche les droits).\n• MOTEUR APK RETIRÉ : plus d'émulation, plus de disque à télécharger, plus de choix de méthode à l'import — le translation layer natif est le seul mode (améliorations à venir).\n• Reprend la 2.8.3 : tracé au-dessus des tuiles, panneau compact, moteur GPS complet, Prism, version en bas des réglages.\n• IPA allégée de 22 Mo. Entitlement healthkit vérifié dans la signature (CI run 50533917020 SUCCESS).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.4.ipa",
-          "size": "103783567",
+          "size": 103783567,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.8.3",
           "buildVersion": "269",
-          "date": "2026-12-19T19:47:00Z",
-          "localizedDescription": "**Note's 2.8.3** (269) — Tracé d'itinéraire visible + panneau du bas compact\n\n• Tracé visible : la ligne bleue de l'itinéraire passe AU-DESSUS du fond de carte (tuiles hors ligne / OSM) et se redessine à chaque recalcul — carte principale et aperçu.\n• Panneau du bas compact : résumé sur une seule ligne (« Réel : 2,3 km • 28 min » ou « Réel → prolongé »), textes détaillés retirés (ils restent dans l'aperçu de l'itinéraire), boutons en icônes compactes (aperçu, réglages, favori, réinitialiser), Arrêter/Démarrer en taille petite, vitesse en cours sur une seule ligne ×0,5–×5 : la carte reprend l'écran.\n• Inclut 2.8.2 : moteur APK accéléré (Husk 3.4) et GPS complet (limitations après « En voiture », distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse en cours).\n• Build CI-vert (run 50530493736, `ffe825c`) — IPA 126 021 110 o — SHA-256 00ec1d6d…",
+          "date": "2026-12-19T21:10:00Z",
+          "localizedDescription": "**Note's 2.8.3** (269) — Le tracé enfin visible + panneau compact\n\n• TRACÉ DE L'ITINÉRAIRE CORRIGÉ : il était caché SOUS les tuiles de la carte (hors ligne / OSM) — il passe maintenant AU-DESSUS, en bleu 6 pt, et se redessine à chaque recalcul.\n• Panneau du bas COMPACT : résumé sur une seule ligne (distance et durée réelles), textes détaillés déplacés dans l'aperçu, boutons en icônes compactes, vitesse en cours sur une ligne, marges réduites — la carte reprend l'écran.\n• Reprend la 2.8.2 : moteur APK accéléré (Husk 3.4 : journal allégé, panneau 360 px, QoS temps réel), GPS complet (limitations après le choix voiture, distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse − / + en cours), Prism, Réglages › Android, TL + JIT.\n• CI SUCCESS (run sur ffe825c) — IPA 126 021 110 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.3.ipa",
-          "size": "126021110",
+          "size": 126021110,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.8.2",
           "buildVersion": "268",
-          "date": "2026-12-19T19:20:00Z",
-          "localizedDescription": "**Note's 2.8.2** (268) — Moteur APK accéléré + GPS : aperçu, distance réelle, vitesse en cours\n\n• Moteur APK aligné Husk 3.4 : plus de journal invité -d guest_errors,unimp pour Android (flux continu de refus SELinux et d'accès non implémentés), plus de -no-reboot (Android se répare seul), panneau invité 360 px au lieu de 1280×720, fil QEMU QoS temps réel avec 16 Mio de pile : démarrage plus rapide, journal propre. Texte « premier démarrage 5 à 12 min, c'est normal ».\n• GPS : limitations de vitesse recherchées uniquement après avoir choisi « En voiture » (à pied par défaut) ; distance et durée réelles affichées ; distance minimale strictement supérieure à la distance réelle (échelle 500 m à pied / 1 km en voiture, puis 1 à 5 km) ; aperçu de l'itinéraire avec carte ; vitesse − / + (×0,5 à ×5) pendant le trajet.\n• Build CI-vert (run 50528111088, `fdd3f25`) — IPA 126 007 290 o — SHA-256 ba0c0b67…",
+          "date": "2026-12-19T20:30:00Z",
+          "localizedDescription": "**Note's 2.8.2** (268) — Moteur APK accéléré + GPS : aperçu complet\n\n• Moteur APK : démarrage ACCÉLÉRÉ aligné Husk 3.4 (journal invité allégé, panneau invité 360 px, fil QEMU temps réel) — le premier boot est plus rapide.\n• Simulation GPS : limitations recherchées uniquement après le choix du mode voiture ; distance et durée RÉELLES du trajet ; distance minimale STRICTEMENT supérieure (échelle 500 m à pied / 1 km en voiture, puis 1 à 5 km) ; APERÇU DE L'ITINÉRAIRE (carte + trajet réel + réglages + démarrage) ; vitesse modifiable − / + (×0,5 à ×5) pendant le trajet.\n• Reprend tout : Prism (téléchargements), Réglages › Android, version en bas des réglages, translation layer + JIT.\n• CI SUCCESS (run sur fdd3f25) — IPA 126 007 290 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.2.ipa",
-          "size": "126007290",
+          "size": 126007290,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.8.1",
           "buildVersion": "267",
-          "date": "2026-12-19T19:12:00Z",
-          "localizedDescription": "**Note's 2.8.1** (267) — GPS : vitesse en cours de route, distance minimale sur la distance réelle, aperçu du trajet\n\n• Vitesse modifiable pendant l'itinéraire (− / +, 0,5×–3×).\n• Distance réelle affichée puis distance minimale strictement supérieure (pas de 0,5/1 km, jusqu'à +5 km).\n• Aperçu du trajet avant démarrage.\n• Build `f5466da` — IPA 125 939 288 o — SHA-256 38365286… (release v2.8.1).",
+          "date": "2026-12-19T19:45:00Z",
+          "localizedDescription": "**Note's 2.8.1** (267) — Simulateur GPS : contrôle total du trajet\n\n• Vitesse ajustable EN COURS DE ROUTE : boutons − / + (±10 %, borné 0,5×-3×) + « Revenir » ; le reste du trajet se ré-ajuste automatiquement, sans recalcul.\n• Distance minimale ancrée sur la DISTANCE RÉELLE du trajet (affichée dans les réglages) : valeurs STRICTEMENT supérieures, pas de 0,5 km (trajet ≤ 25 km) ou 1 km, jusqu'à +5 km → détour recalculé.\n• Aperçu du trajet avant démarrage : distance réelle + ETA + tracé sur la carte.\n• Limitations de vitesse : recherchées uniquement en mode voiture (déjà le cas, désormais vérifié).\n• Reprend tout de la 2.8.0 : Prism (téléchargements), Réglages › Android, version en bas des réglages, translation layer + JIT.\n• SHA-256 : 38365286ae63fa1bb2a1a7ac8795c81bfe8913fc4a04c38ba93a5cfd0302823d — CI SUCCESS (run 50526663273).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.1.ipa",
-          "size": "125939288",
+          "size": 125939288,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.8.0",
           "buildVersion": "266",
-          "date": "2026-12-19T18:04:00Z",
-          "localizedDescription": "**Note's 2.8.0** (266) — Prism, moteur APK géré, crash corrigé, GPS trajet\n\n• Prism : tous les gros téléchargements de Note's (IPA des sources/liens, disque Android 2,06 Go, DDI) — multi-connexions, reprise, SHA-256.\n• Réglages › Android : télécharger / pause / reprendre / supprimer le moteur APK (2,06 Go).\n• Crash à la fin du téléchargement corrigé (disque installé → « Réessayer » lance Android sans re-télécharger).\n• Version dynamique tout en bas des Réglages ; nouveautés 2.8.\n• GPS : trajet complet à vitesse variable (km/h, allure ou Auto ; à pied ou en voiture ; routes ou routes+chemins ; distance min ; bornes ; moyenne visée sur le trajet).\n• Build 6476cc9 — SHA-256 2ba9eb23fc2fcdbd… (voir release).",
+          "date": "2026-12-19T19:30:00Z",
+          "localizedDescription": "**Note's 2.8.0** (266) — Moteur de téléchargement Prism + gestion Android + GPS v2\n\n• Téléchargements Prism (port Swift) : IPA des sources, disque Android (2,06 Go), images DDI — multi-connexions (jusqu'à 6), vol de travail, reprise après interruption (état atomique + If-Range/ETag), vérification taille + SHA-256, pause/reprendre, progression.\n• Réglages › Android : télécharger / mettre en pause / reprendre / supprimer le disque, état + progression. Un ancien partiel 2.7.x est récupéré sans retélécharger.\n• Crash en fin de téléchargement CORRIGÉ (déplacement atomique ; « Moteur APK prêt » + bouton Réessayer).\n• Version lue dynamiquement de l'Info.plist et affichée TOUT EN BAS des réglages.\n• Simulateur GPS — trajet complet : destination, vitesse moyenne km/h / allure (5'30\"/km) / Auto, à pied (lente/normale/rapide/course) ou voiture, routes uniquement ou routes+chemins.\n• Build : IPA 125 914 588 o — CI à confirmer à la volée (runs en file à la publication, surveillance active par A).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.0.ipa",
-          "size": "125914588",
+          "size": 125914588,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.7.1",
           "buildVersion": "265",
-          "date": "2026-12-19T16:45:41Z",
-          "localizedDescription": "**Note's 2.7.1** (265) — Moteur APK : Android complet automatique\n\n• Le disque Android (LineageOS 23.2 arm64, 2,06 Go) est téléchargé automatiquement au premier lancement (manifeste par défaut https://anonymousdev-1.pages.dev/guest/manifest.json, vérification taille + SHA-256) → Android démarre sur « Moteur APK ».\n• Progression du téléchargement (%, Mo) dans la vue de lancement.\n• Test moteur Alpine (hors ligne) : s'arrête dès « Mounting boot media: failed » avec le verdict « Moteur QEMU prouvé » — plus d'attente infinie.\n• Détection de blocage (3 min sans sortie série, plafond 18 min) + arrêt propre du moteur + bouton « Arrêter ».\n• Inchangé : translation layer (M6) 2.7.0, JIT 256 Mio via l'aide JIT.\n• Build 44ae73f — SHA-256 6239b369457d3b2a… (voir release).",
+          "date": "2026-12-19T17:30:00Z",
+          "localizedDescription": "**Note's 2.7.1** (265) — Moteur APK complet\n\n• Le disque Android (2,06 Go) se télécharge AUTOMATIQUEMENT au premier lancement du Moteur APK — manifeste par défaut sur notre domaine, vérification taille + SHA-256, progression en % et Mo. Android (LineageOS) démarre ensuite (5-12 min au premier boot, restauration rapide ensuite).\n• Fini le blocage infini : détection de blocage (3 min sans sortie), plafond 18 min ; le test Alpine s'arrête dès son verdict « Moteur QEMU prouvé ».\n• Bouton « Arrêter » dans l'écran moteur.\n• Translation layer (2.7.0) inchangé — validé sur appareil (QHM).\n• Disque servi depuis le stockage Tigris du propriétaire via le domaine de la source.\n• Build CI-vert (run 50512422398) — IPA 125 678 104 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.1.ipa",
-          "size": "125678104",
+          "size": 125678104,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.7.0",
           "buildVersion": "264",
-          "date": "2026-12-19T15:36:27Z",
-          "localizedDescription": "**Note's 2.7.0** (264) — Translation layer (M6) : runtime natif Husk 3.4 dans Note's\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 tourne nativement dans Note's, sans invité QEMU (runtime natif Husk 3.4 compilé dans LiveContainerSwiftUI).\n• Moteurs choisis depuis l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter, et applications Java (Dalvik de Husk).\n• Écran Metal (ANGLE), tactile, clavier/texte, journal intégré, barre Note's (retour par touche à trois doigts).\n• Ressources embarquées : android-system/, java-runtime/, cacert.pem. Bundles .xapk/.apkm/.apks et OBB gérés. Même région JIT de 256 Mio que le moteur APK.\n• Refus honnête si l'APK n'est pas exécutable nativement (x86 seul, app web, sans code).\n• Build 0502a6d — SHA-256 144a2331715c675f… (voir release).",
+          "date": "2026-12-19T15:35:00Z",
+          "localizedDescription": "**Note's 2.7.0** (264) — Translation layer (M6)\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 du jeu tourne nativement dans Note's (sans invité QEMU) sur le runtime natif de Husk 3.4 (compilé dans l'app).\n• Moteurs détectés automatiquement dans l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter + apps Java sur le runtime Dalvik de Husk.\n• Écran Metal (CAMetalLayer via ANGLE), tactile, clavier, journal intégré, barre Note's (Fermer / état / statistiques / Masquer).\n• APK/XAPK/APKM/APKS + OBB gérés ; Moteur APK (QEMU) inchangé de la 2.6.0 ; limitation honnête : apps x86/web non exécutables nativement → message clair.\n• Build CI-vert (run 50505237525) — IPA 125 664 764 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.0.ipa",
-          "size": "125664764",
+          "size": 125664764,
           "minOSVersion": "15.0"
         },
         {
           "version": "2.6.0",
           "buildVersion": "263",
-          "date": "2026-12-19T14:10:47Z",
-          "localizedDescription": "**Note's 2.6.0** (263)\n\n• Moteur Android embarqué (M1/M3/M4) : la bibliothèque QEMU de Husk 3.4 est dans Note's (libqemu-aarch64-softmmu.dylib, ANGLE, MoltenVK, noyau Linux invité Alpine, firmware edk2, graines, pc-bios).\n• Lancement réel d'un APK : JIT (région de 256 Mio préparée via l'aide JIT), puis moteur QEMU, puis écran invité Metal (tactile + clavier matériel).\n• Android complet (LineageOS) quand le disque invité est présent ; sinon test moteur avec le noyau Linux invité Alpine embarqué.\n• Limites : disque invité Android (2,06 Go) pas encore hébergé ; translation layer natif (M6) prévu en 2.7.0. À tester sur appareil.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
+          "date": "2026-12-19T14:14:00Z",
+          "localizedDescription": "**Note's 2.6.0** (263) — Moteur Android embarqué (M1/M3/M4)\n\n• Moteur QEMU de Husk 3.4 embarqué (dylib QEMU, ANGLE, MoltenVK, noyau Alpine, firmware edk2, pc-bios) avec empreinte SHA-256 vérifiée au build.\n• Lancement Android : JIT (préparation 256 Mio via l'aide JIT) → moteur → écran invité Metal (tactile pointeur absolu, clavier).\n• Test moteur : noyau Linux Alpine embarqué ; Android complet (LineageOS) dès que le disque invité est téléchargé depuis notre manifeste.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
           "size": 67340944,
           "minOSVersion": "15.0"
@@ -238,8 +247,8 @@
         {
           "version": "2.5.11",
           "buildVersion": "262",
-          "date": "2026-12-19T13:25:25Z",
-          "localizedDescription": "**Note's 2.5.11** (262)\n\n• Aide JIT séparée (JITHelper.appex) : un autre processus attache le débogueur à Note's, sert le protocole JIT, accorde la région de 256 Mio, puis se détache. Note's se fige quelques secondes (normal) puis reprend avec la région prête : l'auto-test brk #0xf00d tourne sans débogueur et le verdict devient « succès (JIT prouvé : 256 Mio prêts) ».\n• Région déjà prête : succès immédiat « JIT déjà prouvé », sans débogueur.\n• Échec de l'aide : l'erreur réelle s'affiche (« Aide JIT : … ») et la ligne « Dernier essai JIT » contient les réponses vAttach / D et la fin du journal du script.\n• Build aba3827 — SHA-256 e67b187794c2bd6a… (voir release).",
+          "date": "2026-12-19T13:30:00Z",
+          "localizedDescription": "**Note's 2.5.11** (262)\n\n• JIT (TXM) : architecture du helper — le débogage est servi par une extension séparée (JITHelper), comme le prévoit le protocole JIT26 (un processus ne peut pas se déboguer lui-même) ; verdicts honnêtes conservés.\n• Build CI-vert — SHA-256 e67b187794c2bd6a… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.11.ipa",
           "size": 34978487,
           "minOSVersion": "15.0"
@@ -247,8 +256,8 @@
         {
           "version": "2.5.10",
           "buildVersion": "261",
-          "date": "2026-12-19T12:10:06Z",
-          "localizedDescription": "**Note's 2.5.10** (261)\n\n• JIT TXM : le substrat self-JIT (brk #0xf00d) attend la confirmation d'attache jusqu'à 45 s après la connexion du tunnel (au lieu de 12 s depuis le début de l'activation) : plus de faux « attache non confirmée ».\n• Verdict honnête : CS_DEBUGGED posé + auto-test du substrat non exécuté = « succès avec avertissement » (plus le bloc d'erreur « could not confirm that it detached ») ; région déjà prête = succès ; vrai échec du substrat = échec explicite.\n• Trace script : « vAttach confirmé=oui/non ».\n• Inclut 2.5.9 (zoom GPS auto sur la position actuelle) et 2.5.8 → 2.5.5.",
+          "date": "2026-12-19T12:20:00Z",
+          "localizedDescription": "**Note's 2.5.10** (261)\n\n• JIT (TXM) : le substrat ne rate plus la fenêtre d'attache — sa demande de région part désormais après la connexion du tunnel (fenêtre de 45 s dédiée à l'attach et au script).\n• Verdict honnête : « succès avec avertissement » quand le drapeau kernel est posé (même si l'auto-test n'a pas tourné) ; échec explicite seulement pour les vraies erreurs fonctionnelles (région refusée, auto-test raté).\n• Trace enrichie dans « Dernier essai JIT » (vAttach confirmé=oui/non + journaux du script).\n• Build bebfd7e — SHA-256 ee4fede3f6f47629… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.10.ipa",
           "size": 27819362,
           "minOSVersion": "15.0"
@@ -256,8 +265,8 @@
         {
           "version": "2.5.9",
           "buildVersion": "260",
-          "date": "2026-12-19T11:51:17Z",
-          "localizedDescription": "**Note's 2.5.9** (260)\n\n• Simulation GPS : à l'ouverture du menu, la carte zoome automatiquement sur ta position actuelle (~1 km). La première fois, iOS demande l'autorisation « Localisation » ; un itinéraire ou une simulation en cours garde son cadrage.\n• Description de l'autorisation Localisation en français.\n• Inclut la 2.5.8 (JIT TXM : substrat brk #0xf00d + auto-test, verdict d'abord, champs substrat= et script=), la 2.5.7, la 2.5.6 et la 2.5.5.",
+          "date": "2026-12-19T11:47:00Z",
+          "localizedDescription": "**Note's 2.5.9** (260)\n\n• JIT : mêmes améliorations que 2.5.8 (substrat non bloqué, auto-test = preuve, trace du script).\n• GPS : zoom automatique sur votre position actuelle à l'ouverture de la simulation (une fois par visite).\n• Build b6a86d4 — SHA-256 97d1e8263bb6… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
           "size": 27814102,
           "minOSVersion": "15.0"
@@ -265,8 +274,8 @@
         {
           "version": "2.5.8",
           "buildVersion": "259",
-          "date": "2026-12-19T11:43:57Z",
-          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT sur TXM (iOS 26/27) : la demande de région exécutable de 256 Mio via brk #0xf00d, l'alias inscriptible et l'auto-test ne sont plus bloqués par CS_DEBUGGED — l'auto-test est la preuve. Verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; …) ».\n• Un échec affiche d'abord le verdict (« Échec — … (substrat JIT : …) ») au lieu de l'erreur brute de debugserver qui masquait la cause.\n• « Dernier essai JIT » ajoute le champ script= (fin des journaux du script) pour diagnostiquer sur appareil.\n• Inclut 2.5.7 (substrat self-JIT), 2.5.6 (crash TXM corrigé) et 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "date": "2026-12-19T11:40:00Z",
+          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT (TXM) : le substrat ne se bloque plus sur le drapeau CS_DEBUGGED — la demande de région brk #0xf00d, l'alias RW et l'auto-test s'exécutent toujours ; l'auto-test est la seule preuve sur TXM.\n• Fin des journaux du script visible dans « Dernier essai JIT » (diagnostic précis de l'arrêt du script).\n• Build 9816295 — SHA-256 39a6245f4fc1… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.8.ipa",
           "size": 27812331,
           "minOSVersion": "15.0"
@@ -274,8 +283,8 @@
         {
           "version": "2.5.7",
           "buildVersion": "258",
-          "date": "2026-12-19T11:20:58Z",
-          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT réel sur TXM (iOS 26/27) : région exécutable de 256 Mio préparée via le protocole brk #0xf00d (script universal.js), alias inscriptible (vm_remap) et auto-test qui exécute du code généré. Le verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; …) » n'est affiché que si l'auto-test réussit.\n• Détachement en « Socket(ConnectionReset) » : plus un échec bloquant quand l'auto-test a prouvé l'exécution (succès avec avertissement). CS_DEBUGGED réellement mesuré avant/après (il restait « ? » en 2.5.6).\n• « Dernier essai JIT » : champ substrat= (taille, rx/rw, durée ms, ou cause précise de l'échec).\n• Inclut la 2.5.6 (crash TXM corrigé) et la 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "date": "2026-12-19T12:50:00Z",
+          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT (iOS 27 / TXM) : vrai substrat self-JIT intégré — région exécutable de 256 Mio demandée au débogueur (protocole brk #0xf00d, script universal.js), alias inscriptible, auto-test d'exécution : le verdict « JIT prouvé » n'apparaît que si l'auto-test réussit réellement (code généré → 42).\n• La région de 256 Mio reste prête pour le moteur APK (QEMU).\n• Diagnostics complets dans « Dernier essai JIT » (substrat=, drapeau CS_DEBUGGED en session ET après, détachement).\n• Build adf9af9 — SHA-256 eb21202d69c1aa7a (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
           "size": 27806218,
           "minOSVersion": "15.0"
@@ -283,8 +292,8 @@
         {
           "version": "2.5.6",
           "buildVersion": "257",
-          "date": "2026-12-19T10:57:00Z",
-          "localizedDescription": "**Note's 2.5.6** (257)\n\n• JIT : correction du crash à l'activation sur les appareils TXM (iOS 26/27). La sonde d'exécution n'y est plus jamais lancée : l'activation aboutit avec « succès avec avertissement » quand le drapeau CS_DEBUGGED est posé, et la ligne « Dernier essai JIT » indique « sonde TXM non testable ». Hors TXM, la sonde fonctionnelle reste active et un échec réel est signalé.\n• Inclut la 2.5.5 : simulation GPS (épingle bleue de position active + épingle rouge du nouveau point choisi, statut de connexion propre à l'écran GPS, erreurs détaillées par code), JIT (drapeau CS_DEBUGGED avant/après, réponses brutes Attach/Detach, ligne « Dernier essai JIT »), bibliothèque Android (recherche des titres Android depuis l'accueil, grille visible même sans IPA, suppression unique, import en arrière-plan avec progression).",
+          "date": "2026-12-19T11:20:00Z",
+          "localizedDescription": "**Note's 2.5.6** (257)\n\n• Correctif du crash à l'activation du JIT sur iPhone récents (TXM) : la sonde d'exécution n'y est plus jamais lancée — le verdict JIT repose sur le drapeau CS_DEBUGGED ; hors TXM la sonde fonctionne normalement.\n• Conserve : diagnostics « Dernier essai JIT » (réponses brutes, drapeau avant→après), correctifs GPS (épingles distinctes, bannière d'erreur), bibliothèque Android (recherche, suppression, copie).\n• Build 0c29583 — SHA-256 d7defaa40e7ecb73 (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
           "size": 27790207,
           "minOSVersion": "15.0"
@@ -292,8 +301,8 @@
         {
           "version": "2.5.5",
           "buildVersion": "256",
-          "date": "2026-12-19T10:43:00Z",
-          "localizedDescription": "**Note's 2.5.5** (256)\n\n• Simulation GPS : l'épingle bleue reste sur la position active et une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace ensuite la position active vers ce point. L'écran GPS affiche son propre état de connexion (plus de faux « Device not connected » quand LocalDevVPN et le Wi-Fi sont actifs) et des erreurs détaillées par code (LocalDevVPN, Wi-Fi, appareil déverrouillé, image du développeur).\n• JIT : le verdict repose sur le drapeau CS_DEBUGGED lu avant et après la session et sur une sonde d'exécution réelle ; si le détachement n'est pas confirmé mais que le JIT est prouvé actif, l'activation réussit avec un avertissement. La ligne « Dernier essai JIT » (Outils › JIT) montre le chemin, les réponses brutes Attach/Detach, le drapeau avant/après, la sonde et le verdict.\n• Bibliothèque Android : recherche des titres Android depuis l'accueil, grille visible même sans IPA importée, suppression unique (fiche, icône, fichier importé, OBB orphelins) et import en arrière-plan avec progression.",
+          "date": "2026-12-19T10:43:26Z",
+          "localizedDescription": "**Note's 2.5.5** (256)\n\n• JIT : diagnostic complet — « Dernier essai JIT » affiche les réponses brutes du débogueur, le drapeau CS_DEBUGGED avant→après, la sonde TXM et un verdict clair ; réglage « Mode de script JIT » (Auto / forcer universal.js / forcer legacy.js).\n• GPS : l'épingle bleue reste sur la position active, une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace la position active ; bannière d'erreur de connexion explicite avec le détail copiable (codes 1/2/3/9/10/11/12).\n• Bibliothèque Android : recherche, suppression à l'unité, copie en arrière-plan.\n• Build ef7f792 — SHA-256 0df77b374afe1cc60e2fde3d14ba89a47c6282f32d9a392cc86c6c12010b2f28.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.5.ipa",
           "size": 27792096,
           "minOSVersion": "15.0"
@@ -371,11 +380,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.5.4",
-      "versionDate": "2026-12-19T08:26:00Z",
-      "versionDescription": "**Note's 2.5.4** (255)\n\n• Lancement Android : choix de la méthode au premier appui — Moteur APK (émulation) ou Couche de traduction (natif) — puis lancement direct avec JIT si nécessaire.\n• Icônes réelles des titres Android extraites de l'APK (badge APK conservé).\n• JIT : en cas d'échec, les dernières réponses du débogueur s'affichent dans le message (diagnostic immédiat).\n• Appairage : import SideStore / « Ouvrir dans » avec validation, code d'appairage affiché, maintien actif.\n• Documents partagé : dépose d'un fichier d'appairage via Finder.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.4.ipa",
-      "size": 27682026
+      "version": "2.8.6",
+      "versionDate": "2026-12-19T22:20:00Z",
+      "versionDescription": "**Note's 2.8.6** (272) — texte du translation layer net + qualité réglable, au-delà de Husk 3.4\n\n• Résolution native par défaut (3× sur iPhone Pro) : texte net. Menu « Qualité » dans la barre du TL + section « Résolution de rendu » dans Réglages › Android (Native, 2×, 1,5×, 1×).\n• Patchs C du runtime Husk 3.4 : polices variables Roboto (wght + ital), gras synthétique, letterSpacing dans les retours à la ligne, readdir_r/readdir64_r, strerror_r.\n• Messages clairs pour les APK non pris en charge ; ARM 32 bits traduit (« 32 bits traduit ») et apps Java prises en charge. Snapchat non supporté.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
+      "size": 103732358
     }
   ]
 }
