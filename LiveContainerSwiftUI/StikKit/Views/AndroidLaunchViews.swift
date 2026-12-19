@@ -2,15 +2,12 @@
 //  AndroidLaunchViews.swift
 //  Note's (StikKit)
 //
-//  Fiche d'un titre Android (méthode de lancement, infos, suppression, lancement)
-//  et vue de lancement direct. Le choix « Moteur APK / Translation layer » vit
-//  dans Note's (ruling R4c) ; aucun téléchargement séparé, aucune UI Husk.
-//  Depuis 2.6.0 : JIT QEMU (préparation 256 Mio via l'aide JIT) puis démarrage
-//  du moteur QEMU embarqué (Android/LineageOS si le disque invité est présent,
-//  sinon test moteur du noyau Linux invité Alpine). Depuis 2.7.0 : le
-//  translation layer (M6) démarre aussi réellement — le code ARM64 de l'app
-//  tourne nativement dans Note's sur le runtime natif de Husk 3.4, avec la même
-//  région JIT de 256 Mio (AndroidTranslationEngine / AndroidTranslationScreen).
+//  Fiche d'un titre Android (infos, suppression, lancement) et vue de lancement
+//  direct. Le moteur APK (émulation) est retiré depuis 2.8.4 : les apps
+//  importées sont lancées uniquement avec le translation layer natif
+//  (AndroidTranslationEngine / AndroidTranslationScreen). La région JIT de
+//  256 Mio est préparée par AndroidTranslationJIT pendant la session de l'aide
+//  JIT, puis le runtime natif démarre.
 //
 //  Vit dans StikKit pour que Réglages › Android et la grille d'accueil
 //  partagent les mêmes vues (et pour le type-check isolé de StikKit).
@@ -29,7 +26,7 @@ struct AndroidAppDetailSheet: View {
     @State private var showDeleteConfirm = false
     @State private var launchEntry: AndroidLibraryEntry?
 
-    /// Live copy so the extracted icon/name/choice appear without reopening the sheet.
+    /// Live copy so the extracted icon/name appear without reopening the sheet.
     private var current: AndroidLibraryEntry {
         library.entry(withID: entry.id) ?? entry
     }
@@ -43,15 +40,8 @@ struct AndroidAppDetailSheet: View {
         return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
     }
 
-    private var runtimeBinding: Binding<AndroidRuntime> {
-        Binding(
-            get: { current.runtime },
-            set: { library.setRuntime($0, for: entry.id) }
-        )
-    }
-
     private var subtitle: String {
-        current.format.uppercased() + (current.hasOBB ? " · OBB" : "") + " · " + current.runtime.shortName
+        current.format.uppercased() + (current.hasOBB ? " · OBB" : "") + " · Translation layer"
     }
 
     var body: some View {
@@ -70,17 +60,6 @@ struct AndroidAppDetailSheet: View {
                     }
                 }
 
-                Section(header: Text("Méthode de lancement"),
-                        footer: Text(current.runtime.detail)) {
-                    Picker("Méthode", selection: runtimeBinding) {
-                        ForEach(AndroidRuntime.allCases) { runtime in
-                            Label(runtime.shortName, systemImage: runtime.systemImage).tag(runtime)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
-
                 Section(header: Text("Informations")) {
                     LabeledContentCompat("Fichier", value: current.fileName)
                     if current.package != "—" && !current.package.isEmpty {
@@ -90,17 +69,11 @@ struct AndroidAppDetailSheet: View {
                     LabeledContentCompat("Ajouté le", value: current.addedAt.formatted(date: .abbreviated, time: .shortened))
                 }
 
-                Section {
-                    if !AndroidEngineFeature.isExecutionEnabled {
-                        Text("Le moteur d'exécution Android (Moteur APK / Translation layer) n'est pas encore intégré : le lancement réel arrive dans une prochaine version. L'import, la vraie icône et le badge APK fonctionnent déjà.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                Section(footer: Text("Le code ARM64 64 bits de l'app tourne nativement dans Note's avec des couches Android à la place d'Android (bibliothèque C, Java, GL/Vulkan, audio, entrées).")) {
                     Button {
                         launchEntry = current
                     } label: {
-                        Label("Lancer (\(current.runtime.shortName))", systemImage: "play.fill")
+                        Label("Lancer", systemImage: "play.fill")
                     }
                     Button {
                         stikPresentShareSheet(items: [fileURL])
@@ -175,13 +148,9 @@ final class AndroidLaunchCoordinator: ObservableObject {
         var isBusy: Bool { self == .running }
     }
 
-    /// Message honnête tant que le moteur n'est pas relié (T11).
-    static let notWiredMessage = "Le moteur d'exécution Android (Moteur APK / Translation layer) n'est pas encore intégré à Note's : l'app ne peut pas encore démarrer. Ton APK, sa vraie icône et son badge sont prêts ; le lancement réel arrive dans une prochaine version."
-
     @Published var jitState: StepState = .pending
     @Published var engineState: StepState = .pending
     @Published var launchState: StepState = .pending
-    @Published var showEngine = false
     @Published var translationPlan: AndroidTranslationPlan?
     @Published var entry: AndroidLibraryEntry
 
@@ -189,66 +158,23 @@ final class AndroidLaunchCoordinator: ObservableObject {
         self.entry = entry
     }
 
-    /// Déroulé réel (2.7.0) : 1) JIT si fichier d'appairage (région de
-    /// traduction 256 Mio via husk_ios_jit_prewarm, partagée par les deux
-    /// moteurs), 2) selon la méthode choisie : moteur QEMU embarqué (Moteur
-    /// APK : Android/LineageOS si disque invité présent, sinon test moteur
-    /// Alpine) ou runtime natif (Translation layer : analyse de l'APK, choix
-    /// du moteur, écran CAMetalLayer/ANGLE), 3) écran affiché.
+    /// Déroulé : 1) JIT si fichier d'appairage (région de traduction 256 Mio
+    /// via husk_ios_jit_prewarm), 2) translation layer (analyse de l'APK, choix
+    /// du moteur natif, écran CAMetalLayer/ANGLE), 3) écran affiché.
     func run() async {
         guard launchState != .running else { return }
-        guard AndroidEngineFeature.isExecutionEnabled else {
-            launchState = .warning(Self.notWiredMessage)
-            return
-        }
         launchState = .running
         engineState = .pending
-        // Les deux méthodes ont besoin de mémoire exécutable : la région JIT
-        // de 256 Mio est préparée par l'aide JIT (universal.js) puis partagée
-        // entre QEMU et le runtime natif (husk_ios_jit_get_mapping).
         await enableJITIfNeeded()
         guard case .ok = jitState else {
             engineState = .failed("JIT requis pour l'exécution Android (TXM).")
-            launchState = .failed("Moteur non démarré : active le JIT (appairage + aide JIT) puis réessaie.")
+            launchState = .failed("Translation layer non démarré : active le JIT (appairage + aide JIT) puis réessaie.")
             return
         }
-        if entry.runtime == .translation {
-            await runTranslation()
-            return
-        }
-        engineState = .running
-        let entryToLaunch = entry
-        let result: AndroidQEMUEngine.StartOutcome = await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let outcome = AndroidQEMUEngine.shared.startEngine(for: entryToLaunch)
-                continuation.resume(returning: outcome)
-            }
-        }
-        switch result {
-        case .started(let mode, let message, let warning):
-            engineState = .ok(message)
-            showEngine = true
-            if let warning {
-                launchState = .warning(warning)
-            } else {
-                launchState = .ok(mode == .android
-                    ? "Android démarre : l'écran de l'invité est affiché."
-                    : "Moteur QEMU embarqué démarré : l'écran invité est affiché.")
-            }
-        case .downloaded(let message):
-            engineState = .ok(message)
-            launchState = .warning("Moteur APK téléchargé et prêt. Appuie sur « Réessayer » pour lancer l'app : Android démarrera sans re-télécharger.")
-        case .alreadyRunning:
-            engineState = .ok("Moteur QEMU déjà lancé dans cette session (un seul moteur par processus).")
-            showEngine = true
-            launchState = .warning("Le moteur tourne déjà : redémarre Note's pour le relancer depuis zéro.")
-        case .failed(let message):
-            engineState = .failed(message)
-            launchState = .failed("Moteur non démarré.")
-        }
+        await runTranslation()
     }
 
-    /// Translation layer (M6) : prépare l'app (APK/splits/OBB, analyse
+    /// Translation layer : prépare l'app (APK/splits/OBB, analyse
     /// husk_tl_scan, choix du moteur) hors du fil principal puis ouvre l'écran
     /// du runtime natif. Message honnête si l'APK n'est pas exécutable nativement.
     private func runTranslation() async {
@@ -271,11 +197,10 @@ final class AndroidLaunchCoordinator: ObservableObject {
         }
     }
 
-    /// Active le JIT si un fichier d'appairage existe : l'aide
-    /// JIT (processus séparé) attache le débogueur, sert universal.js,
-    /// husk_ios_jit_prewarm() prépare la région de traduction 256 Mio, puis
-    /// husk_ios_jit_detach() détache. La région self-JIT de Note's n'est pas
-    /// utilisée par QEMU (régions distinctes).
+    /// Active le JIT si un fichier d'appairage existe : l'aide JIT (processus
+    /// séparé) attache le débogueur, sert universal.js, husk_ios_jit_prewarm()
+    /// prépare la région 256 Mio du translation layer, puis husk_ios_jit_detach()
+    /// détache. La région self-JIT de Note's n'est pas utilisée ici.
     private func enableJITIfNeeded() async {
         jitState = .running
         let hasPairing = FileManager.default.fileExists(atPath: PairingFileStore.url.path)
@@ -283,9 +208,9 @@ final class AndroidLaunchCoordinator: ObservableObject {
             jitState = .warning("Aucun fichier d'appairage : JIT non activé. Importe un fichier d'appairage dans Outils › Appairage.")
             return
         }
-        let outcome: JITExecution.QEMUPrewarmOutcome = await withCheckedContinuation { continuation in
+        let outcome: AndroidTranslationJIT.Outcome = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let result = AndroidQEMUEngine.shared.activateJIT()
+                let result = AndroidTranslationJIT.activate()
                 continuation.resume(returning: result)
             }
         }
@@ -305,7 +230,6 @@ final class AndroidLaunchCoordinator: ObservableObject {
 struct AndroidLaunchView: View {
     let entry: AndroidLibraryEntry
     @StateObject private var coordinator: AndroidLaunchCoordinator
-    @ObservedObject private var engine = AndroidQEMUEngine.shared
     @Environment(\.presentationMode) private var presentationMode
 
     init(entry: AndroidLibraryEntry) {
@@ -322,7 +246,7 @@ struct AndroidLaunchView: View {
                             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(coordinator.entry.name).font(.headline)
-                            Label(coordinator.entry.runtime.displayName, systemImage: coordinator.entry.runtime.systemImage)
+                            Label("Translation layer (natif)", systemImage: "bolt.horizontal.circle")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -330,15 +254,13 @@ struct AndroidLaunchView: View {
                 }
 
                 Section(header: Text("Lancement")) {
-                    if AndroidEngineFeature.isExecutionEnabled {
-                        stepRow("JIT (si besoin)", state: coordinator.jitState)
-                        stepRow("Moteur — \(coordinator.entry.runtime.shortName)", state: coordinator.engineState)
-                        if coordinator.engineState.isBusy {
-                            Text(engine.phaseDetail)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                    stepRow("JIT (si besoin)", state: coordinator.jitState)
+                    stepRow("Translation layer", state: coordinator.engineState)
+                    if coordinator.engineState.isBusy {
+                        Text("Préparation de l'app (APK, analyse, moteur natif)…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     stepRow("Démarrage de l'app", state: coordinator.launchState)
                 }
@@ -365,9 +287,6 @@ struct AndroidLaunchView: View {
             if coordinator.launchState == .pending {
                 await coordinator.run()
             }
-        }
-        .fullScreenCover(isPresented: $coordinator.showEngine) {
-            AndroidEngineScreen(engine: AndroidQEMUEngine.shared)
         }
         .fullScreenCover(item: $coordinator.translationPlan) { plan in
             AndroidTranslationScreen(plan: plan, title: coordinator.entry.name)

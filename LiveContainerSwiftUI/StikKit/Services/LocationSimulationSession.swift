@@ -20,6 +20,8 @@ final class LocationSimulationSession: ObservableObject {
     private var routeMetrics: KeepAliveActivityAttributes.RouteMetrics?
     private var activity: KeepAliveLiveActivity.Session?
     private var lastRouteActivityUpdate = Date()
+    /// Pas ajoutés à Apple Santé pendant un itinéraire à pied (nil sinon).
+    private var walkingStepRecorder: WalkingStepRecorder?
 
     private init() {}
 
@@ -46,6 +48,15 @@ final class LocationSimulationSession: ObservableObject {
     }
 
     func holdRouteDestination(at coordinate: CLLocationCoordinate2D, _ operation: @escaping () -> Void) {
+        if let recorder = walkingStepRecorder {
+            let total = routeMetrics?.distance ?? 0
+            let previous = min(1, max(0, routeProgress))
+            if total > 0 && previous < 1 {
+                recorder.add(distanceMeters: (1 - previous) * total)
+            }
+            recorder.finish()
+            walkingStepRecorder = nil
+        }
         routeID = nil
         self.coordinate = coordinate
         hasReachedRouteDestination = true
@@ -66,6 +77,8 @@ final class LocationSimulationSession: ObservableObject {
     func startRoute(at coordinate: CLLocationCoordinate2D, coordinates: [CLLocationCoordinate2D],
                     travelMode: RouteTravelMode, segmentSpeeds: [CLLocationSpeed]?,
                     distance: CLLocationDistance, duration: TimeInterval) -> UUID {
+        walkingStepRecorder?.finish()
+        walkingStepRecorder = (travelMode == .walking) ? WalkingStepRecorder() : nil
         pauseResending()
         resendOperation = nil
         hasReachedRouteDestination = false
@@ -86,6 +99,8 @@ final class LocationSimulationSession: ObservableObject {
     }
 
     func clearRoute() {
+        walkingStepRecorder?.finish()
+        walkingStepRecorder = nil
         routeID = nil
         routeCoordinates = nil
         routeSegmentSpeeds = nil
@@ -143,6 +158,14 @@ final class LocationSimulationSession: ObservableObject {
     }
 
     func updateCoordinate(_ coordinate: CLLocationCoordinate2D, progress: Double) {
+        let previous = min(1, max(0, routeProgress))
+        let current = min(1, max(0, progress))
+        if current > previous, let recorder = walkingStepRecorder {
+            let total = routeMetrics?.distance ?? 0
+            if total > 0 {
+                recorder.add(distanceMeters: (current - previous) * total)
+            }
+        }
         self.coordinate = coordinate
         routeProgress = progress
         let now = Date()

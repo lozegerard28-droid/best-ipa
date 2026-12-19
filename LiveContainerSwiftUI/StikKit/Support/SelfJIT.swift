@@ -110,7 +110,7 @@ private func stikJITLegacyRoundtrip() -> Int32
 
 extension SelfJIT {
     /// Taille de la région RX demandée : 256 Mio = taille du tampon de
-    /// traduction TCG de QEMU (tb-size=256) ; une seule allocation par vie de
+    /// traduction (tb-size=256 Mio) ; une seule allocation par vie de
     /// processus (règle « one-shot » du protocole brk #0xf00d).
     static let substrateBytes = 256 * 1024 * 1024
 
@@ -183,7 +183,7 @@ extension SelfJIT {
     }
 
     /// Attend que le débogueur ait attaché Note's (CS_DEBUGGED posé), sans
-    /// réclamer la région self-JIT : utilisé par le moteur QEMU embarqué, qui
+    /// réclamer la région self-JIT : utilisé par le translation layer, qui
     /// prépare sa propre région via husk_ios_jit_prewarm() (brk #0xf00d).
     static func waitForDebuggerAttachment(timeout: TimeInterval = attachConfirmationTimeout,
                                           shouldContinue: (() -> Bool)? = nil) -> Bool {

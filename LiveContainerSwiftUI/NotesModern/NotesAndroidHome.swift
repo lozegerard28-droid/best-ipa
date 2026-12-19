@@ -4,8 +4,8 @@
 //
 //  Cellule Android de la grille d'accueil : icône réelle extraite de l'APK
 //  (ou repli neutre), badge « APK » en haut à gauche. Un appui lance
-//  directement l'app avec la méthode choisie ; un appui long ouvre la fiche
-//  (méthode de lancement, infos, suppression).
+//  directement l'app avec le translation layer ; un appui long ouvre la fiche
+//  (infos, suppression).
 //
 
 import SwiftUI
@@ -33,10 +33,10 @@ struct AndroidAppIconCell: View {
             .buttonStyle(.plain)
             .contextMenu {
                 Button(action: onTap) {
-                    Label("Lancer (\(entry.runtime.shortName))", systemImage: "play.fill")
+                    Label("Lancer", systemImage: "play.fill")
                 }
                 Button(action: onInfo) {
-                    Label("Infos et méthode de lancement", systemImage: "info.circle")
+                    Label("Infos", systemImage: "info.circle")
                 }
             }
 

@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.8.3"
+    static let currentFeatureVersion = "2.8.4"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,8 +550,10 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
-        Feature(icon: "bolt.fill", color: .yellow, title: "Moteur APK plus propre et plus rapide",
-                detail: "Le chargement du module Android n'écrit plus le flot d'erreurs invité (SELinux, périphériques non implémentés) et ne bloque plus les redémarrages de réparation d'Android. QEMU tourne en priorité temps réel avec un panneau invité de 360 px au lieu de 1280×720 : moins de pixels à dessiner, démarrage plus rapide."),
+        Feature(icon: "figure.walk", color: .green, title: "Pas ajoutés à Apple Santé",
+                detail: "Pendant une simulation d'itinéraire à pied, Note's ajoute à Apple Santé des pas proportionnels à la distance parcourue (~1 330 pas/km), par petits blocs aléatoires. Outils › Ajouter des pas permet aussi de saisir un nombre exact de pas : la durée est proportionnelle, les pas sont répartis progressivement en blocs et intervalles aléatoires, avec Note's comme source dans Santé. Fonctionne sans simulateur GPS."),
+        Feature(icon: "bolt.horizontal.circle", color: .blue, title: "Émulation retirée, place au translation layer",
+                detail: "L'émulation Android complète et son disque de 2,06 Go sont retirés : plus de téléchargement de moteur, et l'espace éventuellement occupé est libéré au lancement. Les apps Android importées passent uniquement par le translation layer natif, qui sera amélioré ensuite."),
         Feature(icon: "map.fill", color: .green, title: "Simulation GPS : aperçu de l'itinéraire",
                 detail: "Dès que le trajet est calculé, un aperçu s'affiche : carte du tracé, distance et durée réelles, distance minimale proposée strictement supérieure à la distance réelle (précision 500 m à pied ou 1 km en voiture, puis 1 à 5 km), résumé de la vitesse et bouton Démarrer."),
         Feature(icon: "speedometer", color: .orange, title: "Vitesse modifiable pendant le trajet",

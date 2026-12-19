@@ -51,8 +51,6 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     @StateObject private var androidLibrary = AndroidLibrary.shared
     @State private var androidDetailEntry: AndroidLibraryEntry?
     @State private var androidLaunchEntry: AndroidLibraryEntry?
-    @State private var androidPreparedImport: AndroidImporter.Prepared?
-    @State private var showAndroidRuntimeChoice = false
     @State private var errorShow = false
     @State private var errorInfo = ""
 
@@ -371,27 +369,11 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         .fullScreenCover(item: $androidLaunchEntry) { entry in
             AndroidLaunchView(entry: entry)
         }
-        .sheet(isPresented: $showAndroidRuntimeChoice, onDismiss: { androidPreparedImport = nil }) {
-            if let prepared = androidPreparedImport {
-                AndroidRuntimeChoiceSheet(entries: prepared.packages) { runtimes in
-                    AndroidImporter.commit(prepared, runtimes: runtimes, into: androidLibrary)
-                    showAndroidRuntimeChoice = false
-                    let count = prepared.packages.count
-                    let translation = prepared.packages.filter { (runtimes[$0.id] ?? .emulation) == .translation }.count
-                    var text = "\(count) titre(s) importé(s)"
-                    if translation > 0 { text += " — \(translation) en translation layer, \(count - translation) en moteur APK" }
-                    if !prepared.obbs.isEmpty { text += " · OBB rattaché(s)" }
-                    LogManager.shared.addInfoLog("Android : \(text).")
-                } onCancel: {
-                    showAndroidRuntimeChoice = false
-                }
-            }
-        }
     }
 
     /// Import d'un APK/XAPK/APKM/APKS (+ OBB) : copie en arrière-plan dans
-    /// Documents/Android (bandeau de progression), puis demande la méthode de
-    /// lancement (Moteur APK ou Translation layer).
+    /// Documents/Android (bandeau de progression), puis ajoute les titres à la
+    /// bibliothèque (translation layer natif).
     private func handleAndroidImport(_ urls: [URL]) {
         guard !androidImporting else { return }
         androidImporting = true
@@ -410,8 +392,10 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                     errorShow = true
                 }
                 if !prepared.packages.isEmpty {
-                    androidPreparedImport = prepared
-                    showAndroidRuntimeChoice = true
+                    AndroidImporter.commit(prepared, into: androidLibrary)
+                    var text = "\(prepared.packages.count) titre(s) importé(s) en translation layer"
+                    if !prepared.obbs.isEmpty { text += " · OBB rattaché(s)" }
+                    LogManager.shared.addInfoLog("Android : \(text).")
                 } else if !prepared.obbs.isEmpty {
                     var attached = 0
                     for obb in prepared.obbs where androidLibrary.attachOBB(named: obb) { attached += 1 }

@@ -3,66 +3,17 @@
 //  Note's (StikKit)
 //
 //  Bibliothèque Android intégrée à Note's : APK/XAPK/APKM/APKS + OBB, import
-//  réel, stockage persistant, choix de la méthode de lancement (Moteur APK /
-//  Translation layer, comme Husk) et vraie icône extraite de l'APK.
+//  réel, stockage persistant et vraie icône extraite de l'APK. Depuis 2.8.4,
+//  le moteur APK (émulation) est retiré : les apps sont lancées uniquement
+//  avec le translation layer natif. L'ancien disque invité éventuellement
+//  téléchargé (Documents/NotesAndroid, 2,06 Go) est supprimé au lancement.
 //
 
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-// MARK: - Drapeau de l'exécution Android (T20, ruling médiateur R4c)
-
-/// Le choix « Moteur APK / Translation layer » est TOUJOURS visible dans Note's
-/// (à l'import et dans la fiche de l'app) : toutes les fonctions de Husk vivent
-/// dans Note's, sans interface Husk séparée et sans téléchargement d'IPA Husk.
-/// Depuis 2.6.0, le moteur APK (QEMU embarqué, M3/M4) démarre réellement dans
-/// Note's ; depuis 2.7.0, le translation layer (M6, runtime natif de Husk 3.4 :
-/// le code ARM64 de l'app tourne nativement, sans invité) démarre lui aussi.
-enum AndroidEngineFeature {
-    static let isExecutionEnabled = true
-}
-
-// MARK: - Méthode de lancement (les deux solutions de Husk)
-
-enum AndroidRuntime: String, Codable, CaseIterable, Identifiable {
-    /// Android complet émulé sous QEMU (LineageOS + ART), comme Husk.
-    case emulation
-    /// Le code ARM64 de l'app tourne nativement, avec des couches Android à la place d'Android.
-    case translation
-
-    var id: String { rawValue }
-
-    var shortName: String {
-        switch self {
-        case .emulation: return "Moteur APK"
-        case .translation: return "Translation layer"
-        }
-    }
-
-    var displayName: String {
-        switch self {
-        case .emulation: return "Moteur APK (émulation QEMU)"
-        case .translation: return "Translation layer (natif)"
-        }
-    }
-
-    var systemImage: String {
-        switch self {
-        case .emulation: return "cpu"
-        case .translation: return "bolt.horizontal.circle"
-        }
-    }
-
-    var detail: String {
-        switch self {
-        case .emulation:
-            return "Android complet (LineageOS) émulé sous QEMU. Compatible avec le plus d'apps ; démarrage plus lent et gourmand en mémoire."
-        case .translation:
-            return "Le code ARM64 64 bits de l'app tourne nativement sur l'iPhone, avec des couches Android à la place d'Android (bibliothèque C, Java, GL/Vulkan, audio, entrées). Démarrage en quelques secondes ; expérimental."
-        }
-    }
-}
+// MARK: - Fiche d'un titre Android
 
 struct AndroidLibraryEntry: Identifiable, Codable {
     var id: UUID
@@ -75,21 +26,13 @@ struct AndroidLibraryEntry: Identifiable, Codable {
     /// PNG file name inside Documents/Android/Icons, extracted from the APK.
     /// Optional so libraries saved by older versions still decode.
     var iconFileName: String? = nil
-    /// Méthode choisie à l'import (`AndroidRuntime.rawValue`). Optionnelle pour
-    /// décoder les bibliothèques enregistrées par les versions précédentes.
-    var runtimeRaw: String? = nil
     /// Noms des fichiers OBB rattachés (dans Documents/Android). Optionnel pour
     /// décoder les bibliothèques enregistrées par les versions précédentes ;
     /// permet à la suppression unique de retirer aussi les OBB devenus orphelins.
     var obbFileNames: [String]? = nil
 
-    var runtime: AndroidRuntime {
-        get { runtimeRaw.flatMap(AndroidRuntime.init(rawValue:)) ?? .emulation }
-        set { runtimeRaw = newValue.rawValue }
-    }
-
     init(id: UUID, name: String, package: String, fileName: String, format: String,
-         addedAt: Date, hasOBB: Bool, iconFileName: String? = nil, runtime: AndroidRuntime = .emulation,
+         addedAt: Date, hasOBB: Bool, iconFileName: String? = nil,
          obbFileNames: [String]? = nil) {
         self.id = id
         self.name = name
@@ -99,7 +42,6 @@ struct AndroidLibraryEntry: Identifiable, Codable {
         self.addedAt = addedAt
         self.hasOBB = hasOBB
         self.iconFileName = iconFileName
-        self.runtimeRaw = runtime.rawValue
         self.obbFileNames = obbFileNames
     }
 }
@@ -122,6 +64,7 @@ final class AndroidLibrary: ObservableObject {
     private var iconFailures = Set<UUID>()
 
     private init() {
+        Self.removeLegacyEmulationFiles()
         if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode([AndroidLibraryEntry].self, from: data) {
             entries = decoded
@@ -129,6 +72,23 @@ final class AndroidLibrary: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             self?.prepareMissingIcons()
         }
+    }
+
+    /// Retire les fichiers laissés par l'ancien moteur APK (disque invité
+    /// 2,06 Go, fichiers partiels, état de reprise) et son réglage de manifeste.
+    private static func removeLegacyEmulationFiles() {
+        let fm = FileManager.default
+        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = docs.appendingPathComponent("NotesAndroid", isDirectory: true)
+        if fm.fileExists(atPath: dir.path) {
+            do {
+                try fm.removeItem(at: dir)
+                LogManager.shared.addInfoLog("Android : ancien disque d'émulation supprimé (Documents/NotesAndroid).")
+            } catch {
+                LogManager.shared.addErrorLog("Android : impossible de supprimer l'ancien disque d'émulation — \(error.localizedDescription)")
+            }
+        }
+        UserDefaults.standard.removeObject(forKey: "notes.guestManifestURL")
     }
 
     var importDirectory: URL {
@@ -185,12 +145,6 @@ final class AndroidLibrary: ObservableObject {
         entries.insert(entry, at: 0)
         persist()
         prepareIconIfNeeded(for: entry.id)
-    }
-
-    func setRuntime(_ runtime: AndroidRuntime, for id: UUID) {
-        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
-        entries[index].runtime = runtime
-        persist()
     }
 
     /// Rattache un fichier OBB à l'app qui lui correspond (par package, puis par
@@ -332,7 +286,7 @@ enum AndroidImporter {
     static let packageExtensions: Set<String> = ["apk", "xapk", "apkm", "apks"]
 
     /// Copie les fichiers choisis dans Documents/Android et prépare les fiches,
-    /// sans les ajouter : l'utilisateur choisit d'abord la méthode de lancement.
+    /// sans les ajouter (l'appelant valide puis appelle `commit`).
     /// Chaque copie passe par un fichier « .part » puis un déplacement atomique :
     /// un fichier déjà présent (même nom) n'est remplacé qu'une fois la copie finie.
     static func prepare(urls: [URL], into library: AndroidLibrary,
@@ -382,7 +336,7 @@ enum AndroidImporter {
     }
 
     /// Copie en arrière-plan (APK/XAPK/OBB volumineux) : la progression et la
-    /// suite (`commit`, choix de la méthode) sont renvoyées sur le fil principal.
+    /// suite (`commit`) sont renvoyées sur le fil principal.
     static func prepareInBackground(urls: [URL], into library: AndroidLibrary,
                                     onProgress: @escaping (String) -> Void,
                                     completion: @escaping (Prepared) -> Void) {
@@ -394,10 +348,9 @@ enum AndroidImporter {
         }
     }
 
-    /// Ajoute les fiches avec la méthode choisie et rattache les OBB.
-    static func commit(_ prepared: Prepared, runtimes: [UUID: AndroidRuntime], into library: AndroidLibrary) {
-        for var entry in prepared.packages {
-            entry.runtime = runtimes[entry.id] ?? .emulation
+    /// Ajoute les fiches au translation layer et rattache les OBB.
+    static func commit(_ prepared: Prepared, into library: AndroidLibrary) {
+        for entry in prepared.packages {
             library.add(entry: entry)
         }
         for obb in prepared.obbs {
@@ -406,111 +359,19 @@ enum AndroidImporter {
     }
 }
 
-// MARK: - Choix de la méthode à l'installation
-
-struct AndroidRuntimeChoiceSheet: View {
-    let entries: [AndroidLibraryEntry]
-    let onConfirm: ([UUID: AndroidRuntime]) -> Void
-    let onCancel: () -> Void
-
-    @State private var selection: [UUID: AndroidRuntime]
-    @Environment(\.presentationMode) private var presentationMode
-    @Environment(\.colorScheme) private var colorScheme
-
-    init(entries: [AndroidLibraryEntry],
-         onConfirm: @escaping ([UUID: AndroidRuntime]) -> Void,
-         onCancel: @escaping () -> Void) {
-        self.entries = entries
-        self.onConfirm = onConfirm
-        self.onCancel = onCancel
-        var initial: [UUID: AndroidRuntime] = [:]
-        for entry in entries { initial[entry.id] = .emulation }
-        _selection = State(initialValue: initial)
-    }
-
-    var body: some View {
-        NavigationView {
-            Form {
-                Section(header: Text(entries.count == 1 ? "Méthode de lancement" : "Méthode pour chaque app"),
-                        footer: Text("Tu choisis comment l'APK sera lancé. Tu pourras changer de méthode plus tard dans la fiche de l'app (appui long sur l'icône).")) {
-                    ForEach(entries) { entry in
-                        VStack(alignment: .leading, spacing: 10) {
-                            if entries.count > 1 {
-                                Text(entry.name)
-                                    .font(.headline)
-                            }
-                            ForEach(AndroidRuntime.allCases) { runtime in
-                                runtimeOption(runtime, selected: (selection[entry.id] ?? .emulation) == runtime) {
-                                    selection[entry.id] = runtime
-                                }
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                }
-            }
-            .navigationTitle(entries.count == 1 ? "Installer \(entries.first?.name ?? "l'APK")" : "Installer les APK")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { onCancel() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Installer") { onConfirm(selection) }
-                }
-            }
-        }
-        .navigationViewStyle(.stack)
-    }
-
-    private func runtimeOption(_ runtime: AndroidRuntime, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundColor(selected ? .accentColor : .secondary)
-                    .font(.system(size: 20))
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(runtime.displayName, systemImage: runtime.systemImage)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.primary)
-                    Text(runtime.detail)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(selected
-                          ? Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.12)
-                          : Color.secondary.opacity(colorScheme == .dark ? 0.16 : 0.08))
-            )
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 // MARK: - Écran Réglages › Android
 
 struct ModernAndroidView: View {
     @StateObject private var library = AndroidLibrary.shared
-    @ObservedObject private var engineManager = AndroidEngineManager.shared
     @State private var showImporter = false
     @State private var status: String = ""
-    @State private var preparedImport: AndroidImporter.Prepared?
-    @State private var showRuntimeChoice = false
     @State private var detailEntry: AndroidLibraryEntry?
-    @State private var launchEntry: AndroidLibraryEntry?
     @State private var isImporting = false
-    @State private var showDeleteEngineConfirm = false
 
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Tu choisis à l'import entre le moteur APK et le translation layer, puis un appui sur l'icône lance l'app avec la méthode choisie.")) {
+                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Les apps sont lancées avec le translation layer natif ; un appui sur l'icône ouvre l'app.")) {
                     if library.entries.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Aucun titre importé", systemImage: "square.stack.3d.up.slash")
@@ -530,7 +391,7 @@ struct ModernAndroidView: View {
                                         Text(entry.name)
                                             .font(.headline)
                                             .foregroundColor(.primary)
-                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "") · \(entry.runtime.shortName)")
+                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "")")
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -561,37 +422,6 @@ struct ModernAndroidView: View {
                     }
                 }
 
-                // MARK: Moteur APK (disque Android) — télécharger, gérer, supprimer
-                Section(header: Text("Moteur APK (disque Android)"), footer: Text("Le moteur APK (LineageOS sous QEMU) utilise un disque invité de 2,06 Go. Téléchargement par Prism (multi-connexions, reprise après interruption) depuis notre stockage, vérifié par SHA-256. Le translation layer n'a pas besoin de ce disque.")) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "internaldrive.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white)
-                            .frame(width: 29, height: 29)
-                            .background(Color.gray, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Disque Android (LineageOS)")
-                            Text(engineStatusText)
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-                        Spacer()
-                        if engineManager.state.isBusy {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                    if engineManager.state.isBusy || engineManager.state.isDownloading {
-                        ProgressView(value: max(0, min(1, engineManager.progress)))
-                    }
-                    if !engineManager.detail.isEmpty {
-                        Text(engineManager.detail)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    engineActions
-                }
-
                 Section(header: Text("Stockage"), footer: Text("Les APK importés restent dans Documents/Android (partage de fichiers activé).")) {
                     HStack {
                         Text("Dossier d'import")
@@ -605,15 +435,6 @@ struct ModernAndroidView: View {
             .navigationTitle("Android")
         }
         .navigationViewStyle(.stack)
-        .onAppear { engineManager.refresh() }
-        .alert("Supprimer le moteur APK ?", isPresented: $showDeleteEngineConfirm) {
-            Button("Supprimer", role: .destructive) {
-                Task { await engineManager.deleteEngine() }
-            }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Le disque Android (2,06 Go) sera supprimé de Note's. Tu pourras le retélécharger ici. Tes APK et le translation layer ne sont pas touchés.")
-        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.apkUTType, .xapkUTType, .apkmUTType, .apksUTType, .archive, .data],
@@ -621,78 +442,9 @@ struct ModernAndroidView: View {
         ) { result in
             handleImport(result)
         }
-        .sheet(isPresented: $showRuntimeChoice, onDismiss: { preparedImport = nil }) {
-            if let prepared = preparedImport {
-                AndroidRuntimeChoiceSheet(entries: prepared.packages) { runtimes in
-                    AndroidImporter.commit(prepared, runtimes: runtimes, into: library)
-                    showRuntimeChoice = false
-                    showStatus(prepared, runtimes: runtimes)
-                } onCancel: {
-                    showRuntimeChoice = false
-                }
-            }
-        }
         .sheet(item: $detailEntry) { entry in
             AndroidAppDetailSheet(entry: entry) {
                 detailEntry = nil
-            }
-        }
-    }
-
-    private var engineStatusText: String {
-        switch engineManager.state {
-        case .notInstalled:
-            return "Non téléchargé"
-        case .preparing:
-            return "Préparation…"
-        case .downloading(let bytes, let total):
-            if total > 0 {
-                let pct = Int((Double(bytes) * 100 / Double(total)).rounded())
-                return "Téléchargement : \(pct) % (\(AndroidEngineManager.formatMB(bytes)) / \(AndroidEngineManager.formatMB(total)))"
-            }
-            return "Téléchargement : \(AndroidEngineManager.formatMB(bytes))"
-        case .verifying:
-            return "Vérification…"
-        case .paused(let bytes, _):
-            return "En pause (\(AndroidEngineManager.formatMB(bytes)) reçus)"
-        case .ready:
-            return "Installé (\(AndroidEngineManager.formatMB(engineManager.installedBytes)))"
-        case .failed(let message):
-            return "Échec : \(message)"
-        }
-    }
-
-    @ViewBuilder
-    private var engineActions: some View {
-        switch engineManager.state {
-        case .preparing, .downloading:
-            Button("Mettre en pause") {
-                engineManager.pauseDownload()
-            }
-        case .verifying:
-            EmptyView()
-        case .paused:
-            Button {
-                engineManager.startDownload()
-            } label: {
-                Label("Reprendre le téléchargement", systemImage: "arrow.clockwise.circle.fill")
-            }
-            Button(role: .destructive) {
-                Task { await engineManager.deleteEngine() }
-            } label: {
-                Label("Supprimer le téléchargement partiel", systemImage: "trash")
-            }
-        case .notInstalled, .failed:
-            Button {
-                engineManager.startDownload()
-            } label: {
-                Label("Télécharger le moteur APK (2,06 Go)", systemImage: "arrow.down.circle.fill")
-            }
-        case .ready:
-            Button(role: .destructive) {
-                showDeleteEngineConfirm = true
-            } label: {
-                Label("Supprimer le moteur APK (libère 2,06 Go)", systemImage: "trash.fill")
             }
         }
     }
@@ -725,8 +477,13 @@ struct ModernAndroidView: View {
             status = "Copie impossible : \(prepared.errors.joined(separator: " ; "))"
         }
         if !prepared.packages.isEmpty {
-            preparedImport = prepared
-            showRuntimeChoice = true
+            AndroidImporter.commit(prepared, into: library)
+            var text = "\(prepared.packages.count) titre(s) importé(s)"
+            if !prepared.obbs.isEmpty {
+                text += " · OBB rattaché(s)"
+            }
+            status = text + "."
+            LogManager.shared.addInfoLog("Android : \(text).")
         } else if !prepared.obbs.isEmpty {
             var attached = 0
             for obb in prepared.obbs where library.attachOBB(named: obb) { attached += 1 }
@@ -737,20 +494,6 @@ struct ModernAndroidView: View {
         } else if prepared.errors.isEmpty {
             status = "Aucun APK reconnu dans la sélection."
         }
-    }
-
-    private func showStatus(_ prepared: AndroidImporter.Prepared, runtimes: [UUID: AndroidRuntime]) {
-        let count = prepared.packages.count
-        let translation = prepared.packages.filter { (runtimes[$0.id] ?? .emulation) == .translation }.count
-        var text = "\(count) titre(s) importé(s)"
-        if translation > 0 {
-            text += " — \(translation) en translation layer, \(count - translation) en moteur APK"
-        }
-        if !prepared.obbs.isEmpty {
-            text += " · OBB rattaché(s)"
-        }
-        status = text + "."
-        LogManager.shared.addInfoLog("Android : \(text).")
     }
 }
 
