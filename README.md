@@ -16,7 +16,7 @@ Ship the perfect Note's IPA: an iOS app host (LiveContainer base + StikKit integ
 6. Distribution: full retention — every listed IPA stays downloadable forever; portal with ZERO emoji, ZERO GitHub traces; calcul'ette never highlighted.
 7. No embedded VPN (LocalDevVPN only), no Tor; advertised name is "Note's"; no Husk/StikDebug mentions in the UI (bottom credits excepted).
 8. Generic first-install config and generic app guide; GPS = touch map → point → start; offline maps work in airplane mode.
-9. **Husk is fully merged into Note's.** The Android engine (QEMU/ART/etc.) runs inside Note's itself, driven only by Note's own native UI. The Husk app/UI is NEVER launched, shown, installed or downloaded as a separate IPA; the user never sees a Husk screen. Owner wording: "il est directement fusionné avec Note's donc on ne voit jamais l'interface de Husk". Credits stay in the bottom credits section only.
+9. **All Husk features live inside Note's.** Every Husk function is kept, including the per-app launch method choice "Moteur APK" / "Translation layer", but implemented natively in Note's (Note's own screens, Note's own code). Husk is fused into Note's: the Husk app/UI is NEVER launched or shown, never installed separately, and no separate Husk IPA is downloaded. Owner: "toutes les fonctions de Husk sont toujours la MAIS elles vivent directement dans Note's". Credits only in the bottom credits section.
 
 ## Repos & layout
 
