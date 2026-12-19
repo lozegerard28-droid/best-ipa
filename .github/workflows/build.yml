@@ -75,7 +75,7 @@ jobs:
           mkdir -p LiveContainerSwiftUI/StikKit/TL
           cp -R /tmp/husk34src/src/translation-layer LiveContainerSwiftUI/StikKit/TL/
           cp -R /tmp/husk34src/src/translation-layer-next LiveContainerSwiftUI/StikKit/TL/
-          # Correctifs Note's 2.8.6 (au-dela de Husk 3.4) : texte CoreText (graisses/italiques variables,
+          # Correctifs Note's 2.8.7 (au-dela de Husk 3.4) : texte CoreText (graisses/italiques variables,
           # letterSpacing dans les retours a la ligne), readdir_r/readdir64_r (PR amont #316),
           # strerror_r pour OpenSSL (PR amont #259). Voir patches/README.md.
           git apply --directory=LiveContainerSwiftUI/StikKit/TL patches/husk-tl-3.4-notes.patch
@@ -273,7 +273,7 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("TRANSLATION LAYER : marqueur absent du framework : " + marker.decode())
           print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
-          # Correctifs Note's 2.8.6 appliqués au runtime Husk 3.4 (patch patches/husk-tl-3.4-notes.patch).
+          # Correctifs Note's 2.8.7 appliqués au runtime Husk 3.4 (patch patches/husk-tl-3.4-notes.patch).
           for marker in (b"notes.tl.text.v2", b"readdir_r", b"Unknown error %d"):
               if marker not in fw_binary:
                   raise SystemExit("CORRECTIFS TL Note's absents du framework : " + marker.decode("utf-8", "replace"))
@@ -296,11 +296,11 @@ jobs:
                   pl = plistlib.loads(z.read(member))
                   if any(str(k).startswith("NSHealth") for k in pl):
                       raise SystemExit("HEALTHKIT : clé NSHealth* encore présente dans " + member)
-          # 2.8.6 : rendu TL natif + qualité réglable, texte CoreText fidèle, messages de refus clairs.
+          # 2.8.7 : rendu TL natif + qualité réglable, texte CoreText fidèle, messages de refus clairs.
           for marker in (b"notes.tl.renderQuality", b"notes.tl.text.v2", "Pris en compte au prochain lancement".encode(), "Non pris en charge".encode(), "Code natif pour un autre processeur".encode(), "32 bits traduit".encode(), "Résolution de rendu".encode(), "Native — net (recommandé)".encode()):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.6 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.8.6 OK — HealthKit retiré, tracé/panneau compact, TL natif net + correctifs, messages clairs")
+                  raise SystemExit("MARQUEUR 2.8.7 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 2.8.7 OK — HealthKit retiré, tracé/panneau compact, TL natif net + correctifs, messages clairs")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
