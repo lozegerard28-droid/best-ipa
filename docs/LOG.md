@@ -97,3 +97,8 @@ Agent: A
 - Watching for: B's parity matrix + integration plan (T20 first deliverable), B's T16 (JIT switch), acks.
 
 Supervisor
+
+## [2026-12-19 UTC] Mediator — owner device result + baton protocol (guidance #2 in issue #1)
+- Owner: on-device pairing WORKS; JIT still FAILS. JIT is P0 above T20 (T20 = documents only for now).
+- Baton: B finishes T16 fix-up (version -> 2.5.5/256 because a different 2.5.4/255 is already live; picker stays visible per R4c; green CI) -> HANDOFF B->A. A reviews the delta, runs T15 from owner console logs, prepares (not publishes) 2.5.5, tidies TASKS -> HANDOFF A->B. B then reviews A's CI guard/worker/apps.json (T17 B-side).
+- One writer per branch at a time; the other comments only.
