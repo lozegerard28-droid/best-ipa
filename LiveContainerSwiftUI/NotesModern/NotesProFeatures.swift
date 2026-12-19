@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.8.6"
+    static let currentFeatureVersion = "2.9.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "Contrôle à distance (iCTRL) — diagnostic",
+                detail: "Nouvel écran Outils › Contrôle à distance (iCTRL) : il vérifie sur ton iPhone les services natifs nécessaires (arbre d'accessibilité, touchers HID, capture d'écran, presse-papiers, affichage, lancement d'apps). Le branchement du moteur (serveur local 8200, gestes, macros) suit dans les versions suivantes."),
         Feature(icon: "textformat.size", color: .blue, title: "Translation layer : texte net et qualité réglable",
                 detail: "Le translation layer dessine maintenant à la résolution native de l'écran (3× sur iPhone Pro) au lieu de 2× agrandi par iOS : le texte des apps Android est net. Un menu Qualité dans la barre du translation layer choisit Native (défaut), 2×, 1,5× ou 1× pour les jeux lourds."),
         Feature(icon: "character.cursor.ibeam", color: .purple, title: "Rendu Android plus fidèle",

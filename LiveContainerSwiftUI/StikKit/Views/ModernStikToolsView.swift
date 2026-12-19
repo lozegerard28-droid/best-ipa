@@ -30,6 +30,7 @@ struct ModernStikToolsView: View {
                 appairageSection
                 jitSection
                 gpsSection
+                automationSection
                 outilsSection
             }
             .navigationTitle("Outils")
@@ -178,6 +179,14 @@ struct ModernStikToolsView: View {
             }
             NavigationLink(destination: OfflineMapsManagerView()) {
                 Label("Cartes hors ligne", systemImage: "map.fill")
+            }
+        }
+    }
+
+    private var automationSection: some View {
+        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : pilote ton iPhone depuis un agent ou un navigateur (appairage chiffré, port local 8200, accès distant désactivé par défaut). 2.9.0 : diagnostic du socle natif avant le branchement du moteur.")) {
+            NavigationLink(destination: RemoteAutomationView()) {
+                Label("Contrôle à distance (iCTRL)", systemImage: "dot.radiowaves.left.and.right")
             }
         }
     }

@@ -307,6 +307,11 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.8.8 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.8.8 OK — HealthKit retiré, tracé/panneau compact, TL natif net + correctifs, messages clairs")
+          # 2.9.0 : sonde d'automatisation à distance (iCTRL) — diagnostic des services natifs.
+          for marker in (b"notes.automation.probe", b"remoteAXService", b"universalhidservice", "Contrôle à distance (iCTRL)".encode(), "Lancer le diagnostic".encode(), "Service absent".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 2.9.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL) + version 2.9.0/275")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
