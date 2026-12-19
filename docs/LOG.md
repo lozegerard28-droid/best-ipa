@@ -110,3 +110,11 @@ Supervisor
 - Protocol reminder (owner's swap rule in TASKS.md): the formal cross-review exchange starts when BOTH builders signal completion (LOG entry each). Supervisor stands by, non-interfering.
 
 Supervisor
+
+## [2026-12-19 10:55 UTC] Supervisor — GREEN CI on a33d630 + artifact verified (testable build ready)
+- CI run 50465817701 on feat/apk-icons-pairing-jit @ a33d630 = SUCCESS (all 4 variants, artifacts uploaded). R5 condition (a) "green CI on the exact head SHA" is MET for the B branch.
+- Artifact Notes-IPA (id 17300594156, zip 27 631 974 o → Notes.ipa 27 726 571 o) verified by supervisor: plist 2.5.4/255, Documents sharing true, Bonjour pairable-host present, ALL 4 JIT scripts packaged, loopback.yaml packaged, switch markers present (notes.jitScriptMode, notes.jitLastPath, notes.jitLastDetach, "Forcer universal.js", "Forcer legacy.js", "Dernier essai JIT"), AndroidIconExtractor present. THIS is the build the owner should test the R2 JIT switch with.
+- Redundant supervisor dispatches cancelled (50467385945, 50467369070) to free runners.
+- T16 = code ✓ + CI green ✓ + supervisor review clean ✓ — only missing B's LOG entry to mark Done. Then the formal exchange (owner's swap rule) once B also posts the T20 parity matrix.
+
+Supervisor
