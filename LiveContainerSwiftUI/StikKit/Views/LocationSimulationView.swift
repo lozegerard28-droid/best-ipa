@@ -838,22 +838,13 @@ final class LocationSearchCompleter: NSObject, ObservableObject, MKLocalSearchCo
 }
 
 struct LocationSimulationView: View {
-    @ObservedObject private var tunnel = TunnelManager.shared
-    @State private var showConnectedStatus = false
+    // La simulation GPS ouvre son propre tunnel RPPairing (simulate_location) :
+    // l'état de connexion affiché ici est celui de ce tunnel, pas celui du tunnel JIT.
     @State private var locationConnectionNotice: String?
     @State private var connectionErrorMessage: String?
-    private var isDeviceConnected: Bool {
-        tunnel.isConnected && !tunnel.isStarting && tunnel.lastError == nil && connectionErrorMessage == nil
-    }
-    private var needsConnectionStatus: Bool {
-        if tunnel.isStarting {
-            return !tunnel.hasConnectedThisSession || connectionErrorMessage != nil
-        }
-        return !isDeviceConnected
-    }
+    @State private var didCopyGPSDiagnostic = false
     @ObservedObject private var simulationSession = LocationSimulationSession.shared
     @State private var coordinate: CLLocationCoordinate2D?
-    @State private var previousNeedsConnectionStatus = false
     @State private var focusRegionRequest: MKCoordinateRegion?
     @State private var focusRegionToken = 0
     @State private var offlineTilesEnabled = true
@@ -1092,7 +1083,8 @@ struct LocationSimulationView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             NoteMapView(
-                pinCoordinate: simulatedCoordinate ?? coordinate,
+                pinCoordinate: coordinate,
+                activeCoordinate: simulatedCoordinate,
                 routePolyline: routePolyline,
                 routeStart: routeStartCoordinate,
                 routeEnd: routeEndCoordinate,
@@ -1127,16 +1119,22 @@ struct LocationSimulationView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 8) {
-                if tunnel.isRetrying || locationConnectionNotice != nil || needsConnectionStatus ||
-                    (showConnectedStatus && isDeviceConnected) || tunnel.connectionNotice != nil {
+                if !pairingExists || locationConnectionNotice != nil || connectionErrorMessage != nil {
                     Group {
-                        if let notice = locationConnectionNotice, !tunnel.isRetrying {
+                        if !pairingExists {
+                            gpsStatusBanner(
+                                icon: "doc.badge.plus",
+                                color: .orange,
+                                title: "Fichier d'appairage introuvable",
+                                detail: "Importe ton fichier d'appairage dans Réglages › Outils, puis reviens ici."
+                            )
+                        } else if let notice = locationConnectionNotice {
                             Label(notice, systemImage: "airplane")
                                 .font(.subheadline)
                                 .foregroundStyle(.green)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            DeviceConnectionStatusView(errorMessage: connectionErrorMessage)
+                        } else if let error = connectionErrorMessage {
+                            gpsErrorBanner(error)
                         }
                     }
                     .padding(12)
@@ -1150,16 +1148,7 @@ struct LocationSimulationView: View {
             .padding(.horizontal)
             .padding(.top, 4)
         }
-        .onChange(of: needsConnectionStatus) { isVisible in
-            showConnectedStatus = previousNeedsConnectionStatus && !isVisible && isDeviceConnected
-            previousNeedsConnectionStatus = isVisible
-        }
-        .task(id: showConnectedStatus) {
-            guard showConnectedStatus else { return }
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            guard !Task.isCancelled else { return }
-            showConnectedStatus = false
-        }
+        .onChange(of: connectionErrorMessage) { _ in didCopyGPSDiagnostic = false }
         .onReceive(NotificationCenter.default.publisher(for: .locationTunnelConnected).receive(on: DispatchQueue.main)) { notification in
             locationConnectionNotice = notification.object as? String
         }
@@ -1283,7 +1272,6 @@ struct LocationSimulationView: View {
             hasRestoredSimulation = true
         }
         .onDisappear {
-            showConnectedStatus = false
             locationConnectionNotice = nil
             searchRequests.removeAll()
             dismissLocationSearch()
@@ -1715,12 +1703,92 @@ struct LocationSimulationView: View {
         showAlert = true
     }
 
+    private func gpsErrorMessage(code: Int32) -> String {
+        switch code {
+        case 1:
+            return "L'adresse IP cible est invalide. Vérifie Réglages › Outils (adresse par défaut : 10.7.0.1)."
+        case 2:
+            return "Le fichier d'appairage est introuvable ou illisible. Réimporte-le dans Réglages › Outils."
+        case 3:
+            return "Impossible de créer le tunnel vers l'appareil. Vérifie que LocalDevVPN est activé et que le Wi-Fi est connecté."
+        case 9:
+            return "Impossible de joindre le service d'appairage de l'appareil. Vérifie que LocalDevVPN est activé, que le Wi-Fi est connecté et que l'appareil est déverrouillé."
+        case 10:
+            return "Le service de localisation simulée n'est pas disponible. Vérifie que l'image du développeur (DDI) est montée."
+        case 11:
+            return "L'appareil a refusé la position demandée."
+        case 12:
+            return "Impossible d'effacer la position simulée."
+        default:
+            return "Erreur inconnue."
+        }
+    }
+
+    private func gpsStatusBanner(icon: String, color: Color, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.subheadline)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func gpsErrorBanner(_ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Connexion à l'appareil impossible")
+                    .font(.subheadline)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Button {
+                let details = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
+                UIPasteboard.general.string = "Note's GPS:\n\(detail)\n\(details)"
+                didCopyGPSDiagnostic = true
+            } label: {
+                Image(systemName: didCopyGPSDiagnostic ? "checkmark" : "doc.on.doc")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(didCopyGPSDiagnostic ? "Erreur copiée" : "Copier l'erreur")
+            .task(id: didCopyGPSDiagnostic) {
+                guard didCopyGPSDiagnostic else { return }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !Task.isCancelled else { return }
+                didCopyGPSDiagnostic = false
+            }
+        }
+    }
+
     @ViewBuilder
     private var pinControls: some View {
         if let coord = coordinate {
             Text(String(format: "%.6f, %.6f", coord.latitude, coord.longitude))
                 .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
+            if let active = simulatedCoordinate, !NoteMapView.sameCoordinate(active, coord) {
+                Label(
+                    String(format: "Position active : %.6f, %.6f — « Simuler la position » la déplace ici.", active.latitude, active.longitude),
+                    systemImage: "location.fill"
+                )
+                .font(.caption.monospaced())
+                .foregroundStyle(.blue)
+                .multilineTextAlignment(.center)
+            }
         } else {
             Text("Touche la carte ou cherche un lieu.")
                 .font(.footnote)
@@ -1827,9 +1895,7 @@ struct LocationSimulationView: View {
         guard pairingExists, let coord = coordinate, !isBusy else { return }
         replaceSimulation(at: coord,
             errorTitle: "Simulation impossible",
-            errorMessage: { code in
-                "Could not simulate location (error \(code)). Make sure the device is connected and the DDI is mounted."
-            }
+            errorMessage: { code in gpsErrorMessage(code: code) }
         ) {
             routePlaybackCoordinate = nil
             beginBackgroundTask()
@@ -1847,9 +1913,7 @@ struct LocationSimulationView: View {
         }
         replaceSimulation(at: firstCoordinate,
             errorTitle: "Simulation d'itinéraire impossible",
-            errorMessage: { code in
-                "Could not start route simulation (error \(code)). Make sure the device is connected and the DDI is mounted."
-            }
+            errorMessage: { code in gpsErrorMessage(code: code) }
         ) {
             beginBackgroundTask()
             isShowingCompletedRoute = false
@@ -1902,8 +1966,8 @@ struct LocationSimulationView: View {
                 } else {
                     onFailure()
                     alertTitle = errorTitle
-                    alertMessage = errorMessage(code)
-                    connectionErrorMessage = "Code \(code): \(alertMessage)"
+                    alertMessage = "\(errorMessage(code)) (code \(code))"
+                    connectionErrorMessage = alertMessage
                     locationConnectionNotice = nil
                     showAlert = true
                 }
@@ -1918,7 +1982,7 @@ struct LocationSimulationView: View {
         LocationSimulationSession.shared.clearRoute()
         runLocationCommand(
             errorTitle: "Échec de l'arrêt",
-            errorMessage: { code in "Impossible d'arrêter la simulation (erreur \(code))." },
+            errorMessage: { code in gpsErrorMessage(code: code) },
             operation: clear_simulated_location
         ) {
             endBackgroundTask()

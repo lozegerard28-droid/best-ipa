@@ -297,7 +297,10 @@ final class NoteMapAnnotation: MKPointAnnotation {
 /// Carte MKMapView avec tuiles hors ligne, épingles et itinéraire.
 /// Remplace l'API SwiftUI Map (iOS 17) pour rester compatible iOS 15.
 struct NoteMapView: UIViewRepresentable {
+    /// Épingle choisie par l'utilisateur (nouveau point à simuler).
     var pinCoordinate: CLLocationCoordinate2D?
+    /// Position réellement simulée sur l'appareil (peut différer de l'épingle choisie).
+    var activeCoordinate: CLLocationCoordinate2D? = nil
     var routePolyline: MKPolyline?
     var routeStart: CLLocationCoordinate2D?
     var routeEnd: CLLocationCoordinate2D?
@@ -309,9 +312,14 @@ struct NoteMapView: UIViewRepresentable {
     var onRegionChange: ((MKCoordinateRegion) -> Void)?
 
     static let pinIdentifier = "notesPin"
+    static let activeIdentifier = "notesActive"
     static let startIdentifier = "notesStart"
     static let endIdentifier = "notesEnd"
     static let currentIdentifier = "notesCurrent"
+
+    static func sameCoordinate(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Bool {
+        abs(a.latitude - b.latitude) < 1e-7 && abs(a.longitude - b.longitude) < 1e-7
+    }
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
@@ -375,8 +383,15 @@ struct NoteMapView: UIViewRepresentable {
                 if let c = parent.routeStart { make(c, NoteMapView.startIdentifier, "Départ") }
                 if let c = parent.routeEnd { make(c, NoteMapView.endIdentifier, "Arrivée") }
                 if let c = parent.routeCurrent { make(c, NoteMapView.currentIdentifier, "Position simulée") }
-            } else if let c = parent.pinCoordinate {
-                make(c, NoteMapView.pinIdentifier, "Épingle")
+            } else {
+                let selected = parent.pinCoordinate
+                let active = parent.activeCoordinate
+                let sameSpot: Bool = {
+                    guard let selected, let active else { return false }
+                    return NoteMapView.sameCoordinate(selected, active)
+                }()
+                if let c = active { make(c, NoteMapView.activeIdentifier, "Position active") }
+                if let c = selected, !sameSpot { make(c, NoteMapView.pinIdentifier, "Nouvelle position") }
             }
             let existing = map.annotations.compactMap { $0 as? NoteMapAnnotation }
             let existingKeys = existing.map { "\($0.coordinate.latitude),\($0.coordinate.longitude),\($0.kind)" }
@@ -428,6 +443,9 @@ struct NoteMapView: UIViewRepresentable {
                 view.markerTintColor = .systemRed
                 view.glyphImage = UIImage(systemName: "flag.fill")
             case NoteMapView.currentIdentifier:
+                view.markerTintColor = .systemBlue
+                view.glyphImage = UIImage(systemName: "location.fill")
+            case NoteMapView.activeIdentifier:
                 view.markerTintColor = .systemBlue
                 view.glyphImage = UIImage(systemName: "location.fill")
             default:
