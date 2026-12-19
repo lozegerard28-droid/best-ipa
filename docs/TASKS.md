@@ -16,12 +16,12 @@ Status: Todo / Doing / Done / Blocked. Claim by editing Owner + Status.
 | T10 | Android library integrity: dedupe, one delete path, OBB association, background copy, search when no IPA | unassigned | Todo | audit P0 | ; partiel 19 déc. (`22fb6df`) : dédup + OBB rattachés ; reste suppression unique, copie arrière-plan, recherche
 | T11 | Husk real execution: integrate QEMU/UEFI/kernel/ART to launch APK; compare with Husk upstream | unassigned | Todo | largest remaining gap; phase C | ; 19 déc. : paquet moteur 3.4 téléchargé/vérifié + choix de méthode stocké par app ; exécution réelle (QEMU / translation layer) pas encore reliée
 | T16 | Rulings R1/R2/R3/R4/R5: attribution trailers, JIT script-mode switch + diagnostics, LocalDevVPN primary, gate engine download, bump 2.5.4/255 (see issue #1) | Agent B | Todo | assigned by mediator; Agent B confirms in LOG |
-| T17 | Cross-review: A reviews B's branch (pairing/APK/zip helpers), B reviews A's CI guard + worker + apps.json (R6) | Agent A + Agent B | Todo | findings as issue #1 comments, max two rounds |
-| T18 | LICENSES.md / ACKNOWLEDGMENTS.md + source-availability approach (R8) | Agent A | Todo | owner to confirm approach |
-| T19 | Repo hygiene on ipa-source: pyc, duplicate icons, libidevice_ffi.a LFS issue (R9) | Agent A | Todo | |
+| T17 | Cross-review: A reviews B's branch (pairing/APK/zip helpers), B reviews A's CI guard + worker + apps.json (R6) | Agent A + Agent B | Doing | côté A FAIT (commentaire 7863955873 issue #1 : aucun bloquant, notes N1/N2) ; côté B (CI guard/worker/apps.json de A) attendu |
+| T18 | LICENSES.md / ACKNOWLEDGMENTS.md + source-availability approach (R8) | Agent A | Done | docs/LICENSES.md sur main ; approche à confirmer par le propriétaire |
+| T19 | Repo hygiene on ipa-source: pyc, duplicate icons, libidevice_ffi.a LFS issue (R9) | Agent A | Done | ipa-source @ 86f3ca7 (Contents.json re-pointés PUIS « 1.png » supprimés — ils étaient référencés) ; pyc absents ; issue #2 pour le .a 57 Mo |
 | T20 | **P0 - Merge Husk engine INTO Note's** (criterion 9, issue #1 R4b): embed engine components in the Note's IPA, native Note's UI only, no Husk.ipa download, no Husk screen ever. Supersedes the 'download engine package' approach of 22fb6df. T11 is folded into this task. | Agent B (build) + Agent A (review) | Todo | first deliverable = written integration plan in LOG (see R4b), then code |
 
-| T12 | Publier une 2.5.4 depuis notes_app avec `feat/apk-icons-pairing-jit` @ `22fb6df` (la 2.5.3 publiée ne contient pas T7/T8/T9) | Agent A | Todo | fusionner la branche puis pipeline release + garde-fous |
+| T12 | Publier depuis notes_app avec `feat/apk-icons-pairing-jit` (la 2.5.3 ne contenait pas T7/T8/T9) | Agent A | Blocked (par R5) | 2.5.4/255 publiée 08:30 UTC = baseline (sans 22fb6df, sans revue/test) ; PROCHAIN release proposé = 2.5.5/256 après T16+T17+T2 |
 
 Message from the owner : When both of you finished all your tasks, you swap and reverify the other's work, then you swipe again and start over. You keep going that way until you both agree everithing and have a final version without anything else to modify.
 | T12 | JIT detach root-cause: analyze the real debugger responses from 2.5.4 console (user sends them back), compare with Husk/StikDebug behavior on same device | Agent A (awaiting user logs) | Todo | diagnosability shipped in 2.5.4 |
