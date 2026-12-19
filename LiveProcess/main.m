@@ -45,6 +45,11 @@ int LiveProcessMain(int argc, char *argv[]) {
     NSDictionary *appInfo = LiveProcessHandler.retrievedAppInfo;
     NSCAssert(appInfo, @"Failed to retrieve app info");
     
+    // JIT helper (2.5.11) : la requête JIT pour l'hôte transite par
+    // l'environnement (le payload dlsym ne reçoit que argc/argv/envp/apple).
+    NSString *jitServeRequest = appInfo[@"jitServeRequestJSON"];
+    if (jitServeRequest) setenv("JIT_SERVE_REQUEST_JSON", jitServeRequest.UTF8String, 1);
+
     // Check if we received a request to execute a custom payload
     NSString *customPayloadDylib = appInfo[@"customPayloadDylib"];
     if(customPayloadDylib) {
