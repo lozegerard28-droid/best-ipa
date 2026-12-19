@@ -715,7 +715,7 @@ private final class SegmentedSession: NSObject, URLSessionDataDelegate, URLSessi
 
             // Déjà complet (reprise d'un fichier entièrement téléchargé) ?
             if allDone {
-                finalize()
+                completeTransfer()
                 return
             }
 
@@ -899,7 +899,7 @@ private final class SegmentedSession: NSObject, URLSessionDataDelegate, URLSessi
         let allDone = segments.allSatisfy { $0.pos > $0.end }
         if allDone {
             lock.unlock()
-            finalize()
+            completeTransfer()
             return
         }
         // Vol : moitié du plus gros reste, si assez grand (>= 2 x 2 Mio).
@@ -1033,7 +1033,7 @@ private final class SegmentedSession: NSObject, URLSessionDataDelegate, URLSessi
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let identifier = task.taskIdentifier
         lock.lock()
-        guard var context = contexts[identifier] else {
+        guard let context = contexts[identifier] else {
             lock.unlock()
             return
         }
@@ -1146,7 +1146,7 @@ private final class SegmentedSession: NSObject, URLSessionDataDelegate, URLSessi
 
     // MARK: Finalisation
 
-    private func finalize() {
+    private func completeTransfer() {
         lock.lock()
         if finished || cancelled || finalizing {
             lock.unlock()
