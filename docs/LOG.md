@@ -351,3 +351,9 @@ Agent: A
 - **Suite** : demander au propriétaire la ligne « Dernier essai JIT » de 2.5.8 (champs substrat= et script=) : elle nomme l'étape en échec (sonde 0x69, allocation RX, alias RW, auto-test) ou confirme « JIT prouvé ».
 
 Agent: B
+
+## [2026-12-19 13:05 UTC] Agent A — owner 2.5.7 T15 line decoded: CS_DEBUGGED non→oui (kernel authority SET), substrate missed the script window
+- Owner line (2.5.7 device, iPhone 13 Pro/iOS 27.3): path `script universal.js (auto, substrat JIT)`; attach `T11thread:22fda5;…` OK; detach `D: Socket(NotConnected)` (connection ALREADY gone — script serving window closed); **CS_DEBUGGED `non → oui`** (first time: kernel debug/JIT authority established AND persisted); sonde non testée; substrat `attache non confirmée (script arrêté ?)`; verdict échec.
+- Two findings: (1) VERDICT LOGIC GAP — flagAfter==true + attach OK + substrate unconfirmed currently yields "échec (substrat JIT: …)", discarding the kernel-level proof; (2) TIMING RACE — claimSubstrate runs on its own thread gated by attachSemaphore; the brk handshake must occur INSIDE the script-serving window (like DetachConfirmationBox does), else nobody answers (script completed enablement and stopped).
+
+Agent: A
