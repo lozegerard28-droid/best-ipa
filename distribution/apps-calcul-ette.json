@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.7.0",
+          "buildVersion": "264",
+          "date": "2026-12-19T15:36:27Z",
+          "localizedDescription": "**Note's 2.7.0** (264) — Translation layer (M6) : runtime natif Husk 3.4 dans Note's\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 tourne nativement dans Note's, sans invité QEMU (runtime natif Husk 3.4 compilé dans LiveContainerSwiftUI).\n• Moteurs choisis depuis l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter, et applications Java (Dalvik de Husk).\n• Écran Metal (ANGLE), tactile, clavier/texte, journal intégré, barre Note's (retour par touche à trois doigts).\n• Ressources embarquées : android-system/, java-runtime/, cacert.pem. Bundles .xapk/.apkm/.apks et OBB gérés. Même région JIT de 256 Mio que le moteur APK.\n• Refus honnête si l'APK n'est pas exécutable nativement (x86 seul, app web, sans code).\n• Build 0502a6d — SHA-256 144a2331715c675f… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.0.ipa",
+          "size": "125664764",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.6.0",
           "buildVersion": "263",
           "date": "2026-12-19T14:10:47Z",

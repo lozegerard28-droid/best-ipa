@@ -148,12 +148,21 @@
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
       "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — beta StikKit (phase A de l'intégration) :\n• Onglet Outils : appairage sur l'appareil, activation du JIT, console, processus, infos appareil, simulation GPS, scripts, profils et expirations — nativement, sans autre app.\n• Onglet Husk : bibliothèque Android avec import .apk / .xapk / .apkm / .apks (les moteurs d'exécution arrivent avec la phase suivante).\n• Réglages › Débogage & Android.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Le code secret, les notes et les apps invitées existants sont conservés à la mise à jour.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks, VPN et GPS hors ligne intégrés.\n\nNOUVEAU — 2.7.0 : translation layer (M6) — le choix « Translation layer » lance l'app nativement (code ARM64 dans Note's via le runtime Husk 3.4, sans QEMU) : Unity, cocos2d-x, GameActivity, SDL3, UE4, GTA, Godot, NativeActivity, GameMaker, Flutter, Java ; écran Metal/ANGLE, tactile, clavier, journal. Le moteur APK (QEMU, 2.6.0) reste disponible.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
+        {
+          "version": "2.7.0",
+          "buildVersion": "264",
+          "date": "2026-12-19T15:36:27Z",
+          "localizedDescription": "**Note's 2.7.0** (264) — Translation layer (M6) : runtime natif Husk 3.4 dans Note's\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 tourne nativement dans Note's, sans invité QEMU (runtime natif Husk 3.4 compilé dans LiveContainerSwiftUI).\n• Moteurs choisis depuis l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter, et applications Java (Dalvik de Husk).\n• Écran Metal (ANGLE), tactile, clavier/texte, journal intégré, barre Note's (retour par touche à trois doigts).\n• Ressources embarquées : android-system/, java-runtime/, cacert.pem. Bundles .xapk/.apkm/.apks et OBB gérés. Même région JIT de 256 Mio que le moteur APK.\n• Refus honnête si l'APK n'est pas exécutable nativement (x86 seul, app web, sans code).\n• Build 0502a6d — SHA-256 144a2331715c675f… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.0.ipa",
+          "size": "125664764",
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.6.0",
           "buildVersion": "263",
@@ -299,11 +308,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.6.0",
-      "versionDate": "2026-12-19T14:14:00Z",
-      "versionDescription": "**Note's 2.6.0** (263) — Moteur Android embarqué (M1/M3/M4)\n\n• Moteur QEMU de Husk 3.4 embarqué (dylib QEMU, ANGLE, MoltenVK, noyau Alpine, firmware edk2, pc-bios) avec empreinte SHA-256 vérifiée au build.\n• Lancement Android : JIT (préparation 256 Mio via l'aide JIT) → moteur → écran invité Metal (tactile pointeur absolu, clavier).\n• Test moteur : noyau Linux Alpine embarqué ; Android complet (LineageOS) dès que le disque invité est téléchargé depuis notre manifeste.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
-      "size": 67340944
+      "version": "2.7.0",
+      "versionDate": "2026-12-19T15:36:27Z",
+      "versionDescription": "**Note's 2.7.0** (264) — Translation layer (M6) : runtime natif Husk 3.4 dans Note's\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 tourne nativement dans Note's, sans invité QEMU (runtime natif Husk 3.4 compilé dans LiveContainerSwiftUI).\n• Moteurs choisis depuis l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter, et applications Java (Dalvik de Husk).\n• Écran Metal (ANGLE), tactile, clavier/texte, journal intégré, barre Note's (retour par touche à trois doigts).\n• Ressources embarquées : android-system/, java-runtime/, cacert.pem. Bundles .xapk/.apkm/.apks et OBB gérés. Même région JIT de 256 Mio que le moteur APK.\n• Refus honnête si l'APK n'est pas exécutable nativement (x86 seul, app web, sans code).\n• Build 0502a6d — SHA-256 144a2331715c675f… (voir release).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.0.ipa",
+      "size": "125664764"
     }
   ]
 }

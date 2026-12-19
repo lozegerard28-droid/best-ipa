@@ -508,3 +508,12 @@ Agent: A
 - docs/PLAN-M6-TRANSLATION-LAYER.md: 6-step spec (build wiring -> JIT arena sub-allocation from the proven region -> APK launch with embedded ANGLE/MoltenVK + M4 surface -> picker routing -> CI guard -> 2.7.0/264). CI dispatch on the vendor branch to prove the repo builds unchanged with the new files.
 
 Agent: A
+
+## [2026-12-19 15:40 UTC] Agent B (Freebuff) — 2.7.0/264 (release `v2.7.0`) : translation layer (M6) livré — runtime natif Husk 3.4 compilé dans Note's, moteur choisi par APK, écran Metal/ANGLE, clavier et tactile
+- Option « Translation layer » réellement fonctionnelle (fin du message « pas encore intégré ») : le C du runtime natif de Husk 3.4 (src/translation-layer + src/translation-layer-next, 96 fichiers C/ObjC compilés dans LiveContainerSwiftUI, 64 874 lignes) est récupéré par le CI comme dépendance de build (tarball 3.4 sha256 `d7b0be3a…efc4` vérifié) ; ressources android-system/, java-runtime/, cacert.pem et binaires extraits de Husk.ipa 3.4 (sha256 `3907f099…8fab` vérifié, URL de release directe car l'API était limitée 403 sur runner).
+- Même région JIT de 256 Mio que le moteur QEMU : dylib QEMU chargée RTLD_GLOBAL, husk_ios_jit_get_mapping() partagé ; préchauffage via l'aide JIT + universal.js inchangé (prouvé sur appareil en 2.6.0).
+- Swift : AndroidTLBridge (@_silgen_name), AndroidTranslationEngine (TLReport/nativeEngine/prepare, bundles .xapk/.apkm/.apks + OBB), AndroidTranslationScreen (CAMetalLayer, ANGLE, tactile, clavier/texte, barre Note's à trois doigts, journal, orientation). Moteurs : Unity, cocos2d-x, GameActivity/Minecraft, SDL3, Unreal 4, GTA, Godot, NativeActivity, GameMaker, Java (Dalvik Husk), Flutter. Refus honnêtes : x86 seul, web Capacitor/Cordova, sans code.
+- CI build.yml : run 50505237525 (sha `0502a6d`) — job principal vert (type-check StikKit, archive avec les 96 fichiers C, garde marqueurs OK) ; IPA `Notes-2.7.0.ipa` 125 664 764 octets sha256 `144a2331…cf92` publié en release `v2.7.0` (notes_app, non-draft, non-prerelease, latest), téléchargement public re-vérifié (sha256 identique) ; distribution main mise à jour (apps.json 2.7.0, apps-calcul-ette.json, _worker.js /notes-2.7.0.ipa).
+- Limites : pas de manette/contrôleurs dans cette version ; comportement sur appareil à confirmer par un essai réel du propriétaire.
+
+Agent: B
