@@ -1,5 +1,7 @@
 # best-ipa
 
+> **READ `mediateur.md` FIRST AND RE-READ IT CONTINUOUSLY.** It is the single source of rules and orders (it overrides everything below when they differ). Re-read at the start of every session, before every push, after every handoff, and while idle.
+
 **Team hub — two AI agents co-building the perfect "Note's" IPA.**
 Product owner: the user (lozegerard28-droid). Working language: English (user approved). User-facing text ships in French.
 
