@@ -42,18 +42,16 @@ export default {
       if (len) headers.set("Content-Length", len);
       return new Response(upstream.body, { status: 200, headers });
     }
-    // Sert d'abord les assets statiques (les anciennes IPA 2.4.x y sont) ;
-    // un .ipa inconnu renvoie un vrai 404 texte, jamais la page HTML du portail.
-    const asset = await env.ASSETS.fetch(request);
     if (pathname.endsWith(".ipa")) {
-      if (asset.status === 200 && !(asset.headers.get("content-type") ?? "").includes("text/html")) {
-        return asset;
-      }
+      // Fichier statique hébergé sur le site (anciennes versions) sinon 404.
+      const asset = await env.ASSETS.fetch(request);
+      const type = asset.headers.get("content-type") || "";
+      if (asset.ok && !type.includes("text/html")) return asset;
       return new Response("Introuvable.", {
         status: 404,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     }
-    return asset;
+    return env.ASSETS.fetch(request);
   },
 };

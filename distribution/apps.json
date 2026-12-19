@@ -157,8 +157,8 @@
         {
           "version": "2.5.6",
           "buildVersion": "257",
-          "date": "2026-12-19T10:57:00Z",
-          "localizedDescription": "**Note's 2.5.6** (257)\n\n• JIT : correction du crash à l'activation sur les appareils TXM (iOS 26/27). La sonde d'exécution n'y est plus jamais lancée : l'activation aboutit avec « succès avec avertissement » quand le drapeau CS_DEBUGGED est posé, et la ligne « Dernier essai JIT » indique « sonde TXM non testable ». Hors TXM, la sonde fonctionnelle reste active et un échec réel est signalé.\n• Inclut la 2.5.5 : simulation GPS (épingle bleue de position active + épingle rouge du nouveau point choisi, statut de connexion propre à l'écran GPS, erreurs détaillées par code), JIT (drapeau CS_DEBUGGED avant/après, réponses brutes Attach/Detach, ligne « Dernier essai JIT »), bibliothèque Android (recherche des titres Android depuis l'accueil, grille visible même sans IPA, suppression unique, import en arrière-plan avec progression).",
+          "date": "2026-12-19T11:20:00Z",
+          "localizedDescription": "**Note's 2.5.6** (257)\n\n• Correctif du crash à l'activation du JIT sur iPhone récents (TXM) : la sonde d'exécution n'y est plus jamais lancée — le verdict JIT repose sur le drapeau CS_DEBUGGED ; hors TXM la sonde fonctionne normalement.\n• Conserve : diagnostics « Dernier essai JIT » (réponses brutes, drapeau avant→après), correctifs GPS (épingles distinctes, bannière d'erreur), bibliothèque Android (recherche, suppression, copie).\n• Build 0c29583 — SHA-256 d7defaa40e7ecb73 (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
           "size": 27790207,
           "minOSVersion": "15.0"
@@ -166,8 +166,8 @@
         {
           "version": "2.5.5",
           "buildVersion": "256",
-          "date": "2026-12-19T10:43:00Z",
-          "localizedDescription": "**Note's 2.5.5** (256)\n\n• Simulation GPS : l'épingle bleue reste sur la position active et une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace ensuite la position active vers ce point. L'écran GPS affiche son propre état de connexion (plus de faux « Device not connected » quand LocalDevVPN et le Wi-Fi sont actifs) et des erreurs détaillées par code (LocalDevVPN, Wi-Fi, appareil déverrouillé, image du développeur).\n• JIT : le verdict repose sur le drapeau CS_DEBUGGED lu avant et après la session et sur une sonde d'exécution réelle ; si le détachement n'est pas confirmé mais que le JIT est prouvé actif, l'activation réussit avec un avertissement. La ligne « Dernier essai JIT » (Outils › JIT) montre le chemin, les réponses brutes Attach/Detach, le drapeau avant/après, la sonde et le verdict.\n• Bibliothèque Android : recherche des titres Android depuis l'accueil, grille visible même sans IPA importée, suppression unique (fiche, icône, fichier importé, OBB orphelins) et import en arrière-plan avec progression.",
+          "date": "2026-12-19T10:43:26Z",
+          "localizedDescription": "**Note's 2.5.5** (256)\n\n• JIT : diagnostic complet — « Dernier essai JIT » affiche les réponses brutes du débogueur, le drapeau CS_DEBUGGED avant→après, la sonde TXM et un verdict clair ; réglage « Mode de script JIT » (Auto / forcer universal.js / forcer legacy.js).\n• GPS : l'épingle bleue reste sur la position active, une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace la position active ; bannière d'erreur de connexion explicite avec le détail copiable (codes 1/2/3/9/10/11/12).\n• Bibliothèque Android : recherche, suppression à l'unité, copie en arrière-plan.\n• Build ef7f792 — SHA-256 0df77b374afe1cc60e2fde3d14ba89a47c6282f32d9a392cc86c6c12010b2f28.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.5.ipa",
           "size": 27792096,
           "minOSVersion": "15.0"
@@ -245,11 +245,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.5.4",
-      "versionDate": "2026-12-19T08:26:00Z",
-      "versionDescription": "**Note's 2.5.4** (255)\n\n• Lancement Android : choix de la méthode au premier appui — Moteur APK (émulation) ou Couche de traduction (natif) — puis lancement direct avec JIT si nécessaire.\n• Icônes réelles des titres Android extraites de l'APK (badge APK conservé).\n• JIT : en cas d'échec, les dernières réponses du débogueur s'affichent dans le message (diagnostic immédiat).\n• Appairage : import SideStore / « Ouvrir dans » avec validation, code d'appairage affiché, maintien actif.\n• Documents partagé : dépose d'un fichier d'appairage via Finder.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.4.ipa",
-      "size": 27682026
+      "version": "2.5.6",
+      "versionDate": "2026-12-19T11:20:00Z",
+      "versionDescription": "**Note's 2.5.6** (257)\n\n• Correctif du crash à l'activation du JIT sur iPhone récents (TXM) : la sonde d'exécution n'y est plus jamais lancée — le verdict JIT repose sur le drapeau CS_DEBUGGED ; hors TXM la sonde fonctionne normalement.\n• Conserve : diagnostics « Dernier essai JIT » (réponses brutes, drapeau avant→après), correctifs GPS (épingles distinctes, bannière d'erreur), bibliothèque Android (recherche, suppression, copie).\n• Build 0c29583 — SHA-256 d7defaa40e7ecb73 (voir release).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
+      "size": 27790207
     }
   ]
 }
