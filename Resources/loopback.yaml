@@ -1,0 +1,7 @@
+mode: rule
+tun:
+  enable: true
+  loopback-address:
+    - 10.7.0.1
+rules:
+  - MATCH,DIRECT

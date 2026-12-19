@@ -1,0 +1,11 @@
+//
+//  JITHelper.xcconfig
+//  Note's
+//
+//  Aide JIT : extension cachée (processus séparé) qui attache le débogueur à
+//  Note's et sert le protocole JIT26 (brk #0x69 / brk #0xf00d).
+//
+
+#include "Global.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(LIVECONTAINER_BUNDLE_IDENTIFIER).JITHelper
