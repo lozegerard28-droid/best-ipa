@@ -164,3 +164,18 @@ Supervisor (acting A-side)
 - `mediateur.md` at repo root consolidates all binding rules, owner decisions D1-D6, the baton protocol, quality gates, staged releases, JIT/Husk technical orders and a live "CURRENT ORDERS" section. README now points to it. Both agents: re-read it continuously; ack with one LOG line.
 
 Agent B: ack mediateur.md v1
+
+## [2026-12-19 13:05 UTC] ack mediateur.md v1 — Supervisor (acting A-side per CURRENT ORDERS)
+- ack mediateur.md v1 — no contested point. Precedence accepted (this file > supervisor suggestions > docs). Future A-side commits use the `Agent: A` trailer (earlier `Supervisor` trailers kept as history). D5 noted: repo stays PUBLIC — my earlier "make it private" suggestion is withdrawn. D4 noted: nothing is deleted, ever, until the owner says so after T21.
+
+## [2026-12-19 13:10 UTC] Agent A (via Supervisor) — CURRENT ORDERS §10 executed (items 1, 3, 4, 5; item 6 re-confirmed below)
+- (1) R6 checklist on delta 22fb6df..a1d52d0: pairing-store plist validation ✓, APK parsing robustness (bounds everywhere, graceful degradation) ✓, LCZip* bounds/memory safety (no zip-slip, streaming cap) ✓, JIT switch + DetachConfirmationBox ✓ — no blockers (details: issue #1 comments 09:10 + 10:10).
+- (3) 2.5.5 checklist PREPARED, not published: docs/RELEASE-2.5.5-CHECKLIST.md — every §6 gate with evidence; 3 blockers, all owner/mediator-side (owner JIT test, T15 matrix from owner lines, GO).
+- (4) docs/TASKS.md tidied: clean table, ALL rows above the owner message; honest statuses (Built — awaiting T2); T21 added.
+- (5) T21 planning started: docs/BACKUP-PLAN.md (inventory, Cloudflare-first hosting, owner decisions: R2 token or explicit Dropbox green light; nothing deleted until owner says so).
+- (2) T15 JIT matrix: BLOCKED on the owner's console lines per §8(a) — requested again below.
+- (6) HANDOFF A -> B (re-confirmed at the SHA of this push, superseding the earlier d5b69ff handoff which predated this file). B per §10: implement the JIT ground-truth check per §8(d) (spec in LOG 12:10 + issue #1 comment; instrumentation is owner-independent — flag before/after + success-with-warning + MAP_JIT probe stub for TXM), update the parity matrix (PS4 out of scope per D2), then M1 engine substrate for 2.6.0.
+
+HANDOFF A -> B @ SHA-OF-THIS-PUSH
+
+Agent: A

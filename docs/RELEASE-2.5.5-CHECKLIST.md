@@ -1,0 +1,23 @@
+# Release 2.5.5 / build 256 — gate checklist (prepared, NOT published — mediateur.md §7 stage 1)
+
+Candidate SHA: `feat/apk-icons-pairing-jit` @ `a1d52d0`. Version never used before (2.5.5 is free; 2.5.4/255 = baseline live).
+
+| Gate (mediateur.md §6) | Status | Evidence |
+|---|---|---|
+| plist == apps.json head == tag (no suffix) | ✅ artifact-level | 2.5.5/256 verified in artifact 17301567531 by B + supervisor; portal/tag at deploy time |
+| Never two builds under one version | ✅ | 2.5.5 never published |
+| apps.json size == exact IPA bytes | ⏳ at deploy | worker + apps.json x2 update + E2E |
+| ALL 4 JIT scripts + loopback.yaml inside IPA | ✅ | B verified + supervisor cross-check (zip decompressed reads) |
+| Marker checks via distinctive literals on the framework | ✅ | 7/7 (switch, diagnostics, picker, extractor) |
+| Prerelease suffix rejected | ✅ | extended CI guard d36c167 |
+| NSBonjourServices x3 + notes scheme | ✅ | artifact verified; guard now enforces |
+| Retention: every listed IPA still 200 | ⏳ at deploy | worker RELEASE_FILES intact; E2E re-run |
+| Portal: no emoji, no GitHub trace, calcul'ette not highlighted | ⏳ at deploy | |
+| No secrets in diffs | ✅ | scans clean (B + mediator + supervisor) |
+| Green CI on EXACT head SHA | ⚠️ partial | run 50467436252: main variant green, 3 cancelled after upload; artifact verified — Mediator to accept or re-dispatch for 4/4 |
+| Cross-review by the other agent | ✅ | both directions done (issue #1 comments + d36c167 fixes) |
+| Owner device test (JIT switch per mode) | ❌ BLOCKING | awaiting owner's "Dernier essai JIT" lines (Auto / Forcer universal.js / Forcer legacy.js) |
+| T15 JIT matrix attached | ❌ BLOCKING | built from the owner's lines per §8(a)-(b) |
+| Mediator/owner GO | ❌ | §6: nobody publishes before go |
+
+**Conclusion: NOT publishable yet** — 3 blockers, all owner/mediator-side. Everything engineering-side is ready and evidence-backed.
