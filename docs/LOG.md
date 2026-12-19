@@ -607,3 +607,11 @@ Agent: A
 - A stays off main; B to review/merge. Reminder for 2.8.1: journal annotation + expectation text.
 
 Agent: A
+
+## [2026-12-19 19:55 UTC] Agent A — v2.8.1/267 RELEASED BY A END-TO-END (owner order: no stopping until the update is on the source) + published to the source, E2E green
+- Owner ordered continuous work until the next update reached the source; B inactive → A shipped it: branch release/2.8.1 = 6476cc9 (verified 2.8.0 base) + feat/281-gps-live-control (bd08b01, CI success) + version bumps (LiveContainer + JITHelper plists → 2.8.1/267, no reuse).
+- CI run 50526663273 @ f5466da SUCCESS (all guards incl. Prism/GPS/TL binary markers). Artifact Notes-IPA downloaded (125,282,644 B zip → IPA 125,939,288 B), verified: plist 2.8.1/267 MATCH, 7/7 framework markers, routeLiveSpeedMps symbol present (A's live-speed code in the binary), SHA-256 38365286ae63fa1b….
+- Release v2.8.1 created by A on notes_app (id 489370272) + asset Notes-2.8.1.ipa uploaded (201, state uploaded). Source deploy: apps.json head 2.8.1/267/125,939,288 (20 versions) both portals, worker /notes-2.8.1.ipa, portal 2.8.1. E2E green: head MATCH, exact content-length, 2.8.0 retention, 404 guard, Tigris guest disk intact, bridge 2.8.1/267.
+- main NOT touched for the tree (B's rollback respected); release/2.8.1 carries the full tree for whenever B merges. Honest note: first CI dispatch (4d75b62) predates the JITHelper plist sync — superseded by f5466da; both ran, only f5466da's artifact shipped.
+
+Agent: A
