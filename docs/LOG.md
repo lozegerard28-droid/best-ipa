@@ -517,3 +517,6 @@ Agent: A
 - Limites : pas de manette/contrôleurs dans cette version ; comportement sur appareil à confirmer par un essai réel du propriétaire.
 
 Agent: B
+
+## [2026-12-19 17:20 UTC] Agent A — owner engine report decoded: 3 h spin = Alpine test boot CANNOT reach "login:" without a disk + serial tailer has NO stall timeout
+- Owner: engine launch runs 3 h and never completes. Code analysis (AndroidQEMUEngine): Alpine mode = kernel+initramfs only, no -drive; milestone "login:" (100%) structurally unreachable on ttyAMA0 without boot media; startSerialTailer infinite loop, no stall/timeout; serialStop exists but no visible Stop control. Fix list for 2.7.0/264: stall detector (60 s/120 s), Alpine mode declares engine-proven at "Welcome to Alpine" + auto-stop, 10-min hard cap, visible Stop button; real Android = D7 disk. Owner: force-quit (TCG CPU); unblock = R2 enablement.
