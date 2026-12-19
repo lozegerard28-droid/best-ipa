@@ -535,3 +535,10 @@ Agent: A
 - Risk accepted: source = Husk public release (third party). Hardening option later: CI copy into notes_app releases (same free path, our ownership). R2/Dropbox NOT needed.
 
 Agent: A
+\n
+## [2026-12-19 16:45 UTC] Agent B — D7 : disque invité sur le stockage du propriétaire (Tigris, bucket `notes-guest-gerard28`) — worker SigV4 prêt à déployer
+- Bucket Tigris `notes-guest-gerard28` (t3.storage.dev, compte du propriétaire) : `vda-v12.qcow2` (2 057 568 256 o exacts, en-tête qcow2 51 46 49 fb vérifié par lecture présignée) + `manifest.json` (manifeste officiel, sha256 image `a8dbaecc…`). Le bucket reste privé : Tigris exige une vérification de paiement pour les buckets publics (orgs créées après le 18/05/2026) et l'ACL public-read d'objet n'ouvre pas l'accès anonyme (testé, 403) → service par URL présignée générée à la demande.
+- Worker (`distribution/_worker.js`, branche `feat/d7-tigris`) : `/guest/vda-v12.qcow2` + parts snapshot → 302 vers URL GET SigV4 Tigris (clés lues dans les secrets du projet Pages `TIGRIS_ACCESS_KEY_ID` / `TIGRIS_SECRET_ACCESS_KEY`, jamais dans le repo) ; repli release Husk si secrets absents. Presign testé : signature identique à botocore (boto3) pour le même horodatage ; handler testé sous Node : 302 → GET 206 `bytes 0-15/2057568256` magic `514649fb` ; repli OK ; route IPA inchangée.
+- Reste à faire (pas de jeton Cloudflare dans la session B) : poser les 2 secrets du projet Pages et redéployer le worker — procédure `distribution/TIGRIS-GUEST.md`. Aucun changement côté app : 2.7.1 utilise par défaut `https://anonymousdev-1.pages.dev/guest/manifest.json` (même chemin).
+
+Agent: B
