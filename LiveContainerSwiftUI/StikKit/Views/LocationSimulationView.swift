@@ -1027,31 +1027,17 @@ struct LocationSimulationView: View {
         simulationSession.routeCoordinates == nil ? routePlaybackCoordinate : simulationSession.coordinate
     }
 
+    /// Résumé compact sur UNE ligne pour le panneau du bas : le détail complet
+    /// (vitesse, réglages, limitations) reste dans l'aperçu de l'itinéraire.
     private var routeSummaryText: String? {
         guard let routePlan else { return nil }
-        let realText = RouteSpeedParser.formatDistanceKilometers(routePlan.realDistance)
-        let realDurationText = RouteSpeedParser.formatDuration(routePlan.realDuration)
-        let simulatedText = RouteSpeedParser.formatDistanceKilometers(routePlan.distance)
-        let duration = routeSpeedPlan?.totalDuration ?? routePlan.expectedTravelTime
-        let durationText = RouteSpeedParser.formatDuration(duration)
+        let realDistance = RouteSpeedParser.formatDistanceKilometers(routePlan.realDistance)
+        let realDuration = RouteSpeedParser.formatDuration(routePlan.realDuration)
         let extended = routePlan.distance > routePlan.realDistance + 50
-        var text = "Distance réelle : \(realText) • Durée réelle : \(realDurationText)\n"
-        text += extended ? "Prolongé à : \(simulatedText) • \(durationText)" : "Simulation : \(simulatedText) • \(durationText)"
-        if let plan = routeSpeedPlan {
-            let average = RouteSpeedParser.formatKilometersPerHour(plan.averageSpeed)
-            switch speedEntryMode {
-            case .auto:
-                if travelMode == .driving {
-                    text += " • Auto (limitations) · moy. \(average) km/h"
-                } else {
-                    text += " • Auto \(walkingAutoStyle.title.lowercased()) · moy. \(average) km/h"
-                }
-            case .kilometersPerHour, .pace:
-                let targetText = RouteSpeedParser.formatKilometersPerHour(plan.targetAverageSpeed)
-                text += " • moy. \(average) km/h · cible \(targetText) km/h"
-            }
-        }
-        return text
+        guard extended else { return "Réel : \(realDistance) • \(realDuration)" }
+        let simulated = RouteSpeedParser.formatDistanceKilometers(routePlan.distance)
+        let duration = RouteSpeedParser.formatDuration(routeSpeedPlan?.totalDuration ?? routePlan.expectedTravelTime)
+        return "Réel \(realDistance) → \(simulated) • \(duration)"
     }
 
     private var routeStatusText: String {
@@ -1206,7 +1192,7 @@ struct LocationSimulationView: View {
             VStack(spacing: 0) {
                 Spacer()
 
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     if isImportingCoordinates {
                         ProgressView("Import des coordonnées…")
                             .font(.footnote)
@@ -1218,10 +1204,10 @@ struct LocationSimulationView: View {
                         pinControls
                     }
                 }
-                .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+                .padding(8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
             }
         }
         .safeAreaInset(edge: .top) {
@@ -2120,115 +2106,123 @@ struct LocationSimulationView: View {
     }
 
     private var liveSpeedControls: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 12) {
-                Button {
-                    changePlaybackSpeed(increase: false)
-                } label: {
-                    Label("Moins vite", systemImage: "minus.circle")
-                }
-                .disabled(playbackSpeed.multiplier <= RoutePlaybackSpeedControl.minimumMultiplier + 0.001)
-                .accessibilityLabel("Ralentir la simulation")
-
-                Text("Vitesse ×\(RouteSpeedParser.formatMultiplier(playbackSpeed.multiplier))")
-                    .font(.footnote.monospaced().weight(.semibold))
-                    .frame(minWidth: 92)
-
-                Button {
-                    changePlaybackSpeed(increase: true)
-                } label: {
-                    Label("Plus vite", systemImage: "plus.circle")
-                }
-                .disabled(playbackSpeed.multiplier >= RoutePlaybackSpeedControl.maximumMultiplier - 0.001)
-                .accessibilityLabel("Accélérer la simulation")
+        HStack(spacing: 10) {
+            Button {
+                changePlaybackSpeed(increase: false)
+            } label: {
+                Image(systemName: "minus.circle")
+                    .frame(width: 30, height: 24)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            Text("La vitesse peut être augmentée ou réduite pendant tout le trajet.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            .disabled(playbackSpeed.multiplier <= RoutePlaybackSpeedControl.minimumMultiplier + 0.001)
+            .accessibilityLabel("Ralentir la simulation")
+
+            Text("×\(RouteSpeedParser.formatMultiplier(playbackSpeed.multiplier))")
+                .font(.footnote.monospacedDigit().weight(.semibold))
+                .frame(minWidth: 38)
+
+            Button {
+                changePlaybackSpeed(increase: true)
+            } label: {
+                Image(systemName: "plus.circle")
+                    .frame(width: 30, height: 24)
+            }
+            .disabled(playbackSpeed.multiplier >= RoutePlaybackSpeedControl.maximumMultiplier - 0.001)
+            .accessibilityLabel("Accélérer la simulation")
         }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    private func routeIconButton(_ systemName: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.footnote.weight(.medium))
+                .frame(width: 26, height: 24)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .accessibilityLabel(label)
     }
 
     private var routeControls: some View {
-        VStack(spacing: 10) {
-            Text(routeStatusText)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            if isPrefetchingRouteSpeeds, let percent = routeSpeedPrefetchPercent {
-                ProgressView(value: Double(percent), total: 100)
-                    .controlSize(.small)
-            } else if isLoadingRoute || isPrefetchingRouteSpeeds {
-                ProgressView()
-                    .controlSize(.small)
+        VStack(spacing: 6) {
+            if isLoadingRoute {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Calcul de l'itinéraire…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else if isPrefetchingRouteSpeeds {
+                HStack(spacing: 6) {
+                    if let percent = routeSpeedPrefetchPercent {
+                        ProgressView(value: Double(percent), total: 100)
+                            .controlSize(.small)
+                            .frame(width: 64)
+                        Text(travelMode == .driving ? "Limitations… \(percent) %" : "Préparation… \(percent) %")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ProgressView().controlSize(.small)
+                        Text(travelMode == .driving ? "Limitations…" : "Préparation…")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else if isShowingCompletedRoute, simulationSession.hasReachedRouteDestination {
+                Text("Arrivée atteinte.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
+
+            if !isLoadingRoute, routePlan == nil, !isPrefetchingRouteSpeeds {
+                Text(routeStartSelection == nil ? "Choisis un départ." : (routeEndSelection == nil ? "Choisis une arrivée." : "Itinéraire…"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             if !isLoadingRoute, let routeSummaryText {
                 Text(routeSummaryText)
-                    .font(.footnote.monospaced())
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if let routeExtensionNotice {
-                Label(routeExtensionNotice, systemImage: "arrow.triangle.turn.up.right.diamond")
-                    .font(.caption2)
-                    .foregroundStyle(.orange)
-                    .multilineTextAlignment(.center)
-            }
-
-            if travelMode == .driving, routePlan != nil {
-                routeAttributionLink
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
 
             if isRouteRunning {
                 liveSpeedControls
             }
 
-            HStack(spacing: 10) {
-                Button {
-                    presentRoutePreview()
-                } label: {
-                    Label("Aperçu de l'itinéraire", systemImage: "map")
-                        .font(.footnote.weight(.medium))
+            HStack(spacing: 6) {
+                routeIconButton("map", label: "Aperçu de l'itinéraire") { presentRoutePreview() }
+                    .disabled(routePlan == nil || isBusy || isRouteRunning)
+                routeIconButton("slider.horizontal.3", label: "Réglages du trajet") { showRouteSettings = true }
+                    .disabled(isBusy || isRouteRunning || isLoadingRoute || isPrefetchingRouteSpeeds)
+                routeIconButton("bookmark", label: "Ajouter l'itinéraire aux favoris") { showSaveBookmark = true }
+                    .disabled(routeStartSelection == nil || routeEndSelection == nil)
+                resetSelectionButton
+                    .controlSize(.small)
+                    .font(.footnote.weight(.medium))
+                Spacer(minLength: 2)
+                if hasActiveSimulation {
+                    Button("Arrêter", action: clear)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .font(.footnote)
+                        .tint(.red)
+                        .disabled(!pairingExists || isBusy)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(routePlan == nil || isBusy || isRouteRunning)
-
-                Button {
-                    showRouteSettings = true
-                } label: {
-                    Label("Réglages du trajet", systemImage: "slider.horizontal.3")
-                        .font(.footnote.weight(.medium))
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(isBusy || isRouteRunning || isLoadingRoute || isPrefetchingRouteSpeeds)
+                Button("Démarrer", action: simulateRoute)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .font(.footnote.weight(.semibold))
+                    .disabled(!canStartRouteSimulation)
             }
 
-            HStack(spacing: 12) {
-                Button("Arrêter", action: clear)
-                    .buttonStyle(.bordered)
-                    .tint(.red)
-                    .disabled(!pairingExists || isBusy || !hasActiveSimulation)
-
-                Button("Démarrer l'itinéraire", action: simulateRoute)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!canStartRouteSimulation)
-
-                resetSelectionButton
-
-                Button {
-                    showSaveBookmark = true
-                } label: {
-                    Image(systemName: "bookmark")
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Ajouter l'itinéraire aux favoris")
-                .disabled(routeStartSelection == nil || routeEndSelection == nil)
+            if travelMode == .driving, routePlan != nil {
+                routeAttributionLink
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
         }
     }

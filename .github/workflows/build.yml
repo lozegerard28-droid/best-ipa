@@ -265,11 +265,11 @@ jobs:
           print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
           for marker in (b"PrismDownloader", b"notes.prism.download", b"notes.android.engine.manager", b"RouteSpeedSimulator", b"notes.gps.routespeed", b"notes.gps.osrm", b"notes.qemu.fastboot", b"notes.gps.preview", b"notes.gps.previewData", b"notes.gps.liveSpeed", b"notes.gps.minDistanceScale"):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.2 absent du framework : " + marker.decode())
-          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode()):
+                  raise SystemExit("MARQUEUR 2.8.3 absent du framework : " + marker.decode())
+          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode(), "Choisis un départ.".encode(), "Arrivée atteinte.".encode()):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.2 absent du framework : " + marker.decode())
-          print("guard 2.8.2 OK — démarrage moteur accéléré, aperçu d'itinéraire, distance réelle et vitesse en cours présents")
+                  raise SystemExit("MARQUEUR 2.8.3 absent du framework : " + marker.decode())
+          print("guard 2.8.3 OK — démarrage moteur accéléré, aperçu d'itinéraire, distance réelle, vitesse en cours, panneau compact et tracé visible présents")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

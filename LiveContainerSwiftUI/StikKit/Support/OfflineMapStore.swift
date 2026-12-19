@@ -405,9 +405,21 @@ struct NoteMapView: UIViewRepresentable {
         func syncRoute(on map: MKMapView) {
             let routeOverlays = map.overlays.filter { $0 is MKPolyline }
             if let line = parent.routePolyline {
-                if routeOverlays.count != 1 || (routeOverlays.first as? MKPolyline)?.pointCount != line.pointCount {
+                // Identité de l'objet (pas seulement le nombre de points) : un
+                // itinéraire recalculé avec autant de points doit se redessiner.
+                if routeOverlays.count != 1 || (routeOverlays.first as? MKPolyline) !== line {
                     map.removeOverlays(routeOverlays)
-                    map.addOverlay(line, level: .aboveRoads)
+                    // Le fond de tuiles (hors ligne / OSM) est au niveau
+                    // .aboveLabels : le tracé doit être AU-DESSUS de lui, sinon
+                    // les tuiles opaques le cachent complètement.
+                    let tiles = map.overlays(in: .aboveLabels).filter { !($0 is MKPolyline) }
+                    if let top = tiles.last {
+                        // insertOverlay(_:above:) place l'overlay dans le niveau
+                        // .aboveLabels, juste au-dessus de la tuile de fond.
+                        map.insertOverlay(line, above: top)
+                    } else {
+                        map.addOverlay(line, level: .aboveLabels)
+                    }
                 }
             } else if !routeOverlays.isEmpty {
                 map.removeOverlays(routeOverlays)
@@ -420,8 +432,10 @@ struct NoteMapView: UIViewRepresentable {
             }
             if let line = overlay as? MKPolyline {
                 let renderer = MKPolylineRenderer(polyline: line)
-                renderer.strokeColor = UIColor.systemBlue.withAlphaComponent(0.8)
-                renderer.lineWidth = 5
+                renderer.strokeColor = UIColor.systemBlue
+                renderer.lineWidth = 6
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
                 return renderer
             }
             return MKOverlayRenderer(overlay: overlay)
