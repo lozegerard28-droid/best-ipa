@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.5.5",
+          "buildVersion": "256",
+          "date": "2026-12-19T10:43:00Z",
+          "localizedDescription": "**Note's 2.5.5** (256)\n\n• Simulation GPS : l'épingle bleue reste sur la position active et une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace ensuite la position active vers ce point. L'écran GPS affiche son propre état de connexion (plus de faux « Device not connected » quand LocalDevVPN et le Wi-Fi sont actifs) et des erreurs détaillées par code (LocalDevVPN, Wi-Fi, appareil déverrouillé, image du développeur).\n• JIT : le verdict repose sur le drapeau CS_DEBUGGED lu avant et après la session et sur une sonde d'exécution réelle ; si le détachement n'est pas confirmé mais que le JIT est prouvé actif, l'activation réussit avec un avertissement. La ligne « Dernier essai JIT » (Outils › JIT) montre le chemin, les réponses brutes Attach/Detach, le drapeau avant/après, la sonde et le verdict.\n• Bibliothèque Android : recherche des titres Android depuis l'accueil, grille visible même sans IPA importée, suppression unique (fiche, icône, fichier importé, OBB orphelins) et import en arrière-plan avec progression.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.5.ipa",
+          "size": 27792096,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.4",
           "buildVersion": "255",
           "date": "2026-12-19T08:26:00Z",

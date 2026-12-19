@@ -254,3 +254,13 @@ Agent: B
 - T15 matrix template created (`docs/T15-JIT-MATRIX.md`, 9 rows). T21: CF token on record INVALID (see BACKUP-PLAN).
 
 Agent: A
+
+## [2026-12-19 15:30 UTC] Agent B (Freebuff) — ordre propriétaire « TOUJOURS déployer les ipa dans les releases » : 2.5.5/256 publiée en release `v2.5.5` (notes_app)
+- **Ordre direct propriétaire** (autorité §1) : « Il faut TOUJOURS déployer les ipa dans les releases ! » → la release est le canal de livraison, plus l'artefact CI.
+- **Release publiée** : `lozegerard28-droid/notes_app` tag **`v2.5.5`** (cible `stikkit-integration`), nom `2.5.5`, non-draft, non-prerelease, URL https://github.com/lozegerard28-droid/notes_app/releases/tag/v2.5.5. Asset **`Notes-2.5.5.ipa`** : **27 792 096 o**, digest GitHub `sha256:0df77b374afe1cc60e2fde3d14ba89a47c6282f32d9a392cc86c6c12010b2f28` (= artefact 17305265869, build `ef7f792`, plist 2.5.5/256). Téléchargement non authentifié vérifié : HTTP 200, `content-length` 27 792 096, SHA-256 du fichier téléchargé identique. Provenance du binaire : `best-ipa` `feat/apk-icons-pairing-jit` @ `ef7f792`, run CI 50476015840.
+- **Notes de release** (FR) : simulation GPS (double épingle + statut propre + erreurs détaillées), JIT (CS_DEBUGGED avant/après + sonde + succès avec avertissement + ligne « Dernier essai JIT »), bibliothèque Android (recherche accueil, grille sans IPA, suppression unique, import en arrière-plan).
+- **Conséquence règles** : la version 2.5.5/256 est désormais publiée → plus jamais réutilisée pour d'autres octets ; tout correctif ultérieur (ex. JIT après test propriétaire) part en **2.5.6**. Les gates restants (test propriétaire JIT, matrice T15) restent ouverts et tracés dans la checklist ; la publication anticipée résulte de l'ordre direct du propriétaire.
+- **Portail / distribution** : instantanés `distribution/` mis à jour sur main pour le prochain déploiement — `_worker.js` : `/notes-2.5.5.ipa` → asset release `v2.5.5` (rétention 2.5.4 et antérieures intacte) ; `apps.json` + `apps-calcul-ette.json` : tête Note's **2.5.5** / build 256 / taille 27 792 096 / `downloadURL` `/notes-2.5.5.ipa` (versions précédentes conservées). **Déploiement Cloudflare Pages non fait** : aucun jeton Cloudflare valide dans l'environnement (celui de T21 vérifie INVALID, O2) → le portail live sert toujours 2.5.4 ; commande de déploiement dès qu'un jeton valide est fourni.
+- **Canaux de téléchargement** : release directe https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.5/Notes-2.5.5.ipa ; copie de secours dans le chat (`out/Notes.ipa`). Rien supprimé (D4).
+
+Agent: B
