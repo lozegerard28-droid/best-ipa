@@ -22,6 +22,14 @@
 //  phase1Arguments / startSerialTailer), app/JITBootstrap.swift (prewarm /
 //  detach), app/GuestImage.swift + GuestManifest.swift (seeds, manifeste),
 //  src/ios-jit/husk-display.h + husk-ios-jit.h, docs/00 et docs/04.
+//  2.8.1 (retours propriétaire : « beaucoup d'erreurs et très lent ») : aligné
+//  sur le QemuRunner 3.4 — plus de « -d guest_errors,unimp » pendant le
+//  démarrage Android (flux continu d'erreurs SELinux / accès non implémentés
+//  qui coûtait des images), pas de « -no-reboot » pour Android (il redémarre
+//  seul pour se réparer), panneau invité 360 px au lieu de 1280×720 (le
+//  remplissage logiciel domine), fil QEMU en QoS .userInteractive avec 16 Mio
+//  de pile (les vCPU héritent du QoS ; sinon cœurs efficacité = plusieurs fois
+//  plus lent).
 //
 
 import Combine
@@ -555,9 +563,16 @@ final class AndroidQEMUEngine: ObservableObject {
                 ? "Android (LineageOS) démarre sous QEMU — premier démarrage 5 à 7 min."
                 : "Moteur QEMU embarqué : noyau Linux invité en cours de démarrage."
         }
-        Thread.detachNewThread { [weak self] in
+        let qemuThread = Thread { [weak self] in
             self?.runQEMU(symbols: syms, args: args)
         }
+        // QoS temps réel + grande pile comme Husk 3.4 : les vCPU créés par
+        // QEMU héritent du QoS ; laissé par défaut, ils partent sur les cœurs
+        // d'efficacité et le démarrage devient plusieurs fois plus lent.
+        qemuThread.name = "notes.qemu"
+        qemuThread.qualityOfService = .userInteractive
+        qemuThread.stackSize = 16 * 1024 * 1024
+        qemuThread.start()
 
         let message: String
         if mode == .android {
@@ -573,7 +588,7 @@ final class AndroidQEMUEngine: ObservableObject {
         cargs.append(nil)
         let count = Int32(args.count)
         let modeName = runningMode?.rawValue ?? "?"
-        LogManager.shared.addInfoLog("Moteur QEMU (\(Self.logMarker)) : qemu_init, \(args.count) arguments, profil \(modeName)")
+        LogManager.shared.addInfoLog("Moteur QEMU (\(Self.logMarker)) : démarrage accéléré · notes.qemu.fastboot · QoS temps réel, panneau 360 px, journal invité -d désactivé · qemu_init, \(args.count) arguments, profil \(modeName)")
         cargs.withUnsafeMutableBufferPointer { buffer in
             syms.qemuInit(count, buffer.baseAddress)
         }
@@ -645,8 +660,24 @@ final class AndroidQEMUEngine: ObservableObject {
             "-display", "none",
             "-monitor", "none",
             "-no-reboot",
-            "-d", "guest_errors,unimp",
         ]
+    }
+
+    /// Panneau invité en portrait : 360 px de large (le coût d'affichage est
+    /// proportionnel au nombre de pixels, remplis par logiciel) et une hauteur
+    /// au format de l'écran, arrondie à un multiple de 8, minimum 480.
+    static func guestPanelSize() -> (width: Int, height: Int) {
+        var size = CGSize(width: 390, height: 844)
+        if Thread.isMainThread {
+            size = UIScreen.main.bounds.size
+        } else {
+            DispatchQueue.main.sync { size = UIScreen.main.bounds.size }
+        }
+        guard size.width > 0, size.height > 0 else { return (360, 640) }
+        let width = 360
+        let exact = Double(width) * Double(size.height) / Double(size.width)
+        let height = max(480, Int((exact / 8).rounded()) * 8)
+        return (width, height)
     }
 
     private func androidArguments(symbols syms: QEMUSymbols, serialPath: String) -> [String] {
@@ -657,6 +688,7 @@ final class AndroidQEMUEngine: ObservableObject {
             let availableMiB = Int(available / 1_048_576)
             memMiB = min(4096, max(1536, availableMiB - 1024))
         }
+        let display = Self.guestPanelSize()
         return [
             "qemu-system-aarch64",
             "-M", "virt,highmem=on",
@@ -674,7 +706,7 @@ final class AndroidQEMUEngine: ObservableObject {
             "-device", "virtio-net-pci,netdev=net0",
             "-netdev", "user,id=net0,hostfwd=tcp:127.0.0.1:5555-:5555,hostfwd=tcp:127.0.0.1:5599-:5599",
             "-L", "\(bundle)/pc-bios",
-            "-device", "virtio-gpu-pci,xres=1280,yres=720",
+            "-device", "virtio-gpu-pci,xres=\(display.width),yres=\(display.height)",
             "-device", "qemu-xhci,id=usb-bus",
             "-device", "usb-tablet,bus=usb-bus.0",
             "-device", "usb-kbd,bus=usb-bus.0",
@@ -683,7 +715,11 @@ final class AndroidQEMUEngine: ObservableObject {
             "-serial", "chardev:ser0",
             "-display", "none",
             "-monitor", "none",
-            "-d", "guest_errors,unimp",
+            // Pas de « -d guest_errors,unimp » : Android génère un flux continu
+            // de refus SELinux et d'accès non implémentés, chacun formaté et
+            // journalisé sur le fil qui fait tourner la machine (Husk 3.4 l'a
+            // retiré pour cette raison). Pas de « -no-reboot » non plus :
+            // Android redémarre seul pour se réparer (recovery).
         ]
     }
 

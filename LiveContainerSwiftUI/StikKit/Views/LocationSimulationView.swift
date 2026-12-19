@@ -88,8 +88,14 @@ enum RouteTravelMode: String, Codable, CaseIterable {
 
 private struct RouteSimulationPlan {
     let displayCoordinates: [CLLocationCoordinate2D]
+    /// Distance de l'itinéraire simulé (après prolongement éventuel).
     let distance: CLLocationDistance
+    /// Durée simulée (plan de vitesse ou estimation avant le plan).
     let expectedTravelTime: TimeInterval
+    /// Distance réelle du trajet, sans détour ni prolongement.
+    let realDistance: CLLocationDistance
+    /// Durée réelle du trajet (service d'itinéraire), sans vitesse simulée.
+    let realDuration: TimeInterval
 }
 
 private enum RouteSimulationDefaults {
@@ -394,7 +400,11 @@ private func buildPlaybackSamples(
             .distance(from: CLLocation(latitude: end.latitude, longitude: end.longitude))
         segmentDistances.append(segmentDistance)
         if configuration.isDriving {
-            speedLimits.append(savedSegmentSpeeds?[index] ?? nearestSpeedLimit(forSegmentFrom: start, to: end, using: speedWays))
+            let saved: CLLocationSpeed? = {
+                guard let savedSegmentSpeeds, index < savedSegmentSpeeds.count else { return nil }
+                return savedSegmentSpeeds[index]
+            }()
+            speedLimits.append(saved ?? nearestSpeedLimit(forSegmentFrom: start, to: end, using: speedWays))
         } else {
             speedLimits.append(nil)
         }
@@ -934,7 +944,9 @@ struct LocationSimulationView: View {
     @StateObject private var destinationSearchCompleter = LocationSearchCompleter()
     @State private var showCoordinateImporter = false
     @State private var isRouteMode = false
-    @State private var travelMode: RouteTravelMode = .driving
+    // À pied par défaut : la recherche des limitations de vitesse (Overpass)
+    // ne se déclenche qu'une fois « En voiture » choisi explicitement.
+    @State private var travelMode: RouteTravelMode = .walking
     @State private var importedTrack: [CLLocationCoordinate2D]?
     @State private var routeStartSelection: RouteSearchSelection?
     @State private var routeEndSelection: RouteSearchSelection?
@@ -959,6 +971,15 @@ struct LocationSimulationView: View {
     @State private var pathKind: RoutePathKind = .roadsAndPaths
     @State private var minSpeedKmhText = ""
     @State private var maxSpeedKmhText = ""
+    /// Trajet réel (sans prolongement) : sert de base à la distance minimale.
+    @State private var baseRouteGeometry: RouteGeometryResult?
+    /// Valeurs de distance minimale strictement supérieures à la distance réelle.
+    @State private var routeMinimumOptions: [CLLocationDistance] = []
+    /// Distance minimale choisie (0 = distance réelle seule).
+    @State private var selectedMinimumDistance: CLLocationDistance = 0
+    @State private var showRoutePreview = false
+    /// Vitesse modifiable pendant la simulation d'itinéraire.
+    @StateObject private var playbackSpeed = RoutePlaybackSpeedControl()
 
     private static let routeDurationFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
@@ -1008,13 +1029,14 @@ struct LocationSimulationView: View {
 
     private var routeSummaryText: String? {
         guard let routePlan else { return nil }
-        let distanceText = RouteSpeedParser.formatDistanceKilometers(routePlan.distance)
+        let realText = RouteSpeedParser.formatDistanceKilometers(routePlan.realDistance)
+        let realDurationText = RouteSpeedParser.formatDuration(routePlan.realDuration)
+        let simulatedText = RouteSpeedParser.formatDistanceKilometers(routePlan.distance)
         let duration = routeSpeedPlan?.totalDuration ?? routePlan.expectedTravelTime
-        let durationText = Self.routeDurationFormatter.string(from: duration)
-        var text = distanceText
-        if let durationText, !durationText.isEmpty {
-            text += " • ETA \(durationText)"
-        }
+        let durationText = RouteSpeedParser.formatDuration(duration)
+        let extended = routePlan.distance > routePlan.realDistance + 50
+        var text = "Distance réelle : \(realText) • Durée réelle : \(realDurationText)\n"
+        text += extended ? "Prolongé à : \(simulatedText) • \(durationText)" : "Simulation : \(simulatedText) • \(durationText)"
         if let plan = routeSpeedPlan {
             let average = RouteSpeedParser.formatKilometersPerHour(plan.averageSpeed)
             switch speedEntryMode {
@@ -1046,9 +1068,9 @@ struct LocationSimulationView: View {
             let isFetchingRoadSpeeds = travelMode == .driving && savedDrivingRoute == nil
             if let percent = routeSpeedPrefetchPercent {
                 let progress = (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
-                return isFetchingRoadSpeeds ? "Matching road speeds… \(progress)" : "Preparing route… \(progress)"
+                return isFetchingRoadSpeeds ? "Recherche des limitations de vitesse… \(progress)" : "Préparation de l'itinéraire… \(progress)"
             }
-            return isFetchingRoadSpeeds ? "Vitesses routières…" : "Préparation de l'itinéraire…"
+            return isFetchingRoadSpeeds ? "Recherche des limitations de vitesse…" : "Préparation de l'itinéraire…"
         }
         if routePlan != nil {
             return "Itinéraire prêt."
@@ -1291,6 +1313,9 @@ struct LocationSimulationView: View {
         .sheet(isPresented: $showRouteSettings) {
             routeSettingsSheet
         }
+        .sheet(isPresented: $showRoutePreview) {
+            routePreviewSheet
+        }
         .alert(alertTitle, isPresented: $showAlert) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -1355,7 +1380,7 @@ struct LocationSimulationView: View {
                 }
                 if isRouteMode, !isShowingCompletedRoute, routePlaybackSamples.isEmpty,
                    routeStartSelection != nil, routeEndSelection != nil {
-                    refreshRoute(savedDrivingRoute: savedDrivingRoute)
+                    refreshRoute(savedDrivingRoute: savedDrivingRoute, autoPresentPreview: false)
                 }
             }
             hasRestoredSimulation = true
@@ -1741,31 +1766,181 @@ struct LocationSimulationView: View {
         refreshRoute()
     }
 
-    private func prepareImportedRoute(_ coordinates: [CLLocationCoordinate2D], requestID: UUID) {
-        let displayCoordinates = sampledRouteCoordinates(
-            from: coordinates,
-            targetDistance: RouteSimulationDefaults.pathSamplingDistance
-        )
-        prepareRoute(displayCoordinates, requestID: requestID)
+    // MARK: - Distance minimale, trajet réel et aperçu
+
+    private func requestedMinimumDistance(for realDistance: CLLocationDistance, options: [CLLocationDistance]) -> CLLocationDistance {
+        guard let kilometers = RouteSpeedParser.parseDistanceKilometers(minDistanceKmText) else { return 0 }
+        let requested = kilometers * 1000
+        guard requested > realDistance + 0.5, !options.isEmpty else { return 0 }
+        return options.first(where: { $0 >= requested - 0.5 }) ?? options.last ?? 0
     }
 
-    private func prepareRoute(_ displayCoordinates: [CLLocationCoordinate2D], requestID: UUID,
-                              savedSegmentSpeeds: [CLLocationSpeed]? = nil) {
-        guard displayCoordinates.count > 1 else { return }
-        let distance = distanceAlong(displayCoordinates)
-        let fallbackSpeed = initialRouteFallbackSpeed()
-        setRoutePlan(RouteSimulationPlan(
-            displayCoordinates: displayCoordinates,
-            distance: distance,
-            expectedTravelTime: distance / max(0.5, fallbackSpeed)
-        ))
+    /// L'utilisateur choisit une distance minimale strictement supérieure à la
+    /// distance réelle (liste construite par RouteMinimumDistanceScale) : on
+    /// reconstruit l'itinéraire à partir du trajet réel déjà calculé.
+    private func selectMinimumDistance(_ value: CLLocationDistance) {
+        guard value != selectedMinimumDistance, !isRouteRunning else { return }
+        let realDistance = routePlan?.realDistance ?? 0
+        let valid = value > realDistance + 0.5
+        let target = valid ? value : 0
+        selectedMinimumDistance = target
+        minDistanceKmText = target > 0 ? RouteSpeedParser.formatKilometersForStorage(target) : ""
+        saveRouteSpeedSettings()
+        LogManager.shared.addInfoLog("Distance minimale · notes.gps.minDistanceScale · \(RouteSpeedParser.formatDistanceKilometers(target)) (réelle \(RouteSpeedParser.formatDistanceKilometers(realDistance)))")
+        // Depuis la feuille de réglages, c'est refreshRoute() (au retour)
+        // qui reconstruit l'itinéraire avec tous les nouveaux réglages.
+        if !showRouteSettings {
+            rebuildRouteForMinimumDistance()
+        }
+    }
 
+    @MainActor
+    private func deliverBaseRoute(
+        _ baseGeometry: RouteGeometryResult,
+        requestID: UUID,
+        mode: RouteTravelMode,
+        savedSegmentSpeeds: [CLLocationSpeed]? = nil,
+        imported: Bool = false,
+        preSampled: Bool = false,
+        autoPresentPreview: Bool = true
+    ) async {
+        guard !Task.isCancelled, routeRequestID == requestID else { return }
+        let baseSampled = preSampled
+            ? baseGeometry.coordinates
+            : sampledRouteCoordinates(
+                from: baseGeometry.coordinates,
+                targetDistance: RouteSimulationDefaults.pathSamplingDistance
+            )
+        let realDistance = distanceAlong(baseSampled)
+        let realDuration = baseGeometry.expectedTravelTime > 0
+            ? baseGeometry.expectedTravelTime
+            : realDistance / max(0.5, RouteSpeedSimulator.defaultDrivingLimit)
+        let options = RouteMinimumDistanceScale.options(
+            above: realDistance,
+            isDriving: mode == .driving,
+            roadsAndPaths: pathKind == .roadsAndPaths
+        )
+        let selected = requestedMinimumDistance(for: realDistance, options: options)
+        let geometry: RouteGeometryResult
+        if selected > 0, realDistance + 1 < selected {
+            if imported {
+                let track = extendCoordinatesByPingPong(baseSampled, minDistance: selected)
+                let distance = distanceAlong(track)
+                let factor = baseGeometry.distance > 0 ? distance / baseGeometry.distance : 1
+                geometry = RouteGeometryResult(
+                    coordinates: track,
+                    distance: distance,
+                    expectedTravelTime: baseGeometry.expectedTravelTime * factor,
+                    extended: true
+                )
+            } else if let start = routeStartSelection?.coordinate, let end = routeEndSelection?.coordinate {
+                geometry = await extendRouteGeometryIfNeeded(
+                    baseGeometry,
+                    start: start,
+                    end: end,
+                    minDistance: selected,
+                    mode: mode
+                )
+            } else {
+                geometry = baseGeometry
+            }
+        } else {
+            geometry = baseGeometry
+        }
+        guard !Task.isCancelled, routeRequestID == requestID else { return }
+        let displayCoordinates = geometry.extended
+            ? sampledRouteCoordinates(from: geometry.coordinates, targetDistance: RouteSimulationDefaults.pathSamplingDistance)
+            : baseSampled
+        let actualDistance = distanceAlong(displayCoordinates)
+        let fallbackSpeed = initialRouteFallbackSpeed()
+        let plan = RouteSimulationPlan(
+            displayCoordinates: displayCoordinates,
+            distance: actualDistance,
+            expectedTravelTime: actualDistance / max(0.5, fallbackSpeed),
+            realDistance: realDistance,
+            realDuration: realDuration
+        )
+        let notice: String? = geometry.extended
+            ? "Itinéraire prolongé à \(RouteSpeedParser.formatDistanceKilometers(actualDistance)) pour respecter la distance minimale."
+            : nil
+        baseRouteGeometry = RouteGeometryResult(
+            coordinates: baseSampled,
+            distance: realDistance,
+            expectedTravelTime: realDuration,
+            extended: false
+        )
+        routeMinimumOptions = options
+        selectedMinimumDistance = selected
+        setRoutePlan(plan)
+        routeExtensionNotice = notice
+        isLoadingRoute = false
         if let routePolyline {
             focusOnMapRect(routePolyline.boundingMapRect)
         }
+        // Les vitesses enregistrées ne s'appliquent qu'au tracé d'origine :
+        // après un détour, chaque portion est relue sur les routes.
+        let reusableSavedSpeeds = geometry.extended ? nil : savedSegmentSpeeds
+        prefetchRouteSpeeds(for: displayCoordinates, requestID: requestID, savedSegmentSpeeds: reusableSavedSpeeds)
+        LogManager.shared.addInfoLog("Itinéraire réel · notes.gps.previewData · \(RouteSpeedParser.formatDistanceKilometers(realDistance)) · \(RouteSpeedParser.formatDuration(realDuration)) · mode \(mode == .driving ? "voiture" : "à pied") · minimum \(RouteSpeedParser.formatDistanceKilometers(selected))")
+        if autoPresentPreview {
+            presentRoutePreview()
+        }
+    }
 
-        prefetchRouteSpeeds(for: displayCoordinates, requestID: requestID,
-                           savedSegmentSpeeds: savedSegmentSpeeds)
+    /// Recalcule seulement le prolongement (distance minimale) à partir du
+    /// trajet réel déjà calculé : pas de nouvelle recherche de base.
+    private func rebuildRouteForMinimumDistance() {
+        guard let base = baseRouteGeometry, !isRouteRunning else { return }
+        routeLoadTask?.cancel()
+        routeSpeedPrefetchTask?.cancel()
+        routeRequestID = UUID()
+        let requestID = routeRequestID
+        isLoadingRoute = true
+        isPrefetchingRouteSpeeds = false
+        routeSpeedPrefetchPercent = nil
+        let mode = travelMode
+        let imported = importedTrack != nil
+        let savedSpeeds = savedDrivingRoute?.segmentSpeeds
+        routeLoadTask = Task {
+            await self.deliverBaseRoute(
+                base,
+                requestID: requestID,
+                mode: mode,
+                savedSegmentSpeeds: savedSpeeds,
+                imported: imported,
+                preSampled: true,
+                autoPresentPreview: false
+            )
+        }
+    }
+
+    private var minimumDistanceBinding: Binding<CLLocationDistance> {
+        Binding(
+            get: { selectedMinimumDistance },
+            set: { selectMinimumDistance($0) }
+        )
+    }
+
+    private func presentRoutePreview() {
+        guard let plan = routePlan else { return }
+        LogManager.shared.addInfoLog("Aperçu de l'itinéraire · notes.gps.preview · réel \(RouteSpeedParser.formatDistanceKilometers(plan.realDistance)) (\(RouteSpeedParser.formatDuration(plan.realDuration))) · simulé \(RouteSpeedParser.formatDistanceKilometers(plan.distance)) · mode \(travelMode == .driving ? "voiture" : "à pied")")
+        showRoutePreview = true
+    }
+
+    private func editSettingsFromPreview() {
+        showRoutePreview = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            showRouteSettings = true
+        }
+    }
+
+    private func changePlaybackSpeed(increase: Bool) {
+        if increase {
+            playbackSpeed.increase()
+        } else {
+            playbackSpeed.decrease()
+        }
+        LogManager.shared.addInfoLog("Vitesse en cours · notes.gps.liveSpeed · ×\(RouteSpeedParser.formatMultiplier(playbackSpeed.current()))")
     }
 
     private func prefetchRouteSpeeds(
@@ -1807,7 +1982,8 @@ struct LocationSimulationView: View {
                     }
                     if duration > 0 {
                         routePlan = .init(displayCoordinates: plan.displayCoordinates, distance: plan.distance,
-                                          expectedTravelTime: duration)
+                                          expectedTravelTime: duration, realDistance: plan.realDistance,
+                                          realDuration: plan.realDuration)
                     }
                 }
                 isPrefetchingRouteSpeeds = false
@@ -1938,6 +2114,43 @@ struct LocationSimulationView: View {
         }
     }
 
+    private var canStartRouteSimulation: Bool {
+        pairingExists && !isBusy && !isRouteRunning && !isLoadingRoute && !isPrefetchingRouteSpeeds
+            && routePlan != nil && !routePlaybackSamples.isEmpty
+    }
+
+    private var liveSpeedControls: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 12) {
+                Button {
+                    changePlaybackSpeed(increase: false)
+                } label: {
+                    Label("Moins vite", systemImage: "minus.circle")
+                }
+                .disabled(playbackSpeed.multiplier <= RoutePlaybackSpeedControl.minimumMultiplier + 0.001)
+                .accessibilityLabel("Ralentir la simulation")
+
+                Text("Vitesse ×\(RouteSpeedParser.formatMultiplier(playbackSpeed.multiplier))")
+                    .font(.footnote.monospaced().weight(.semibold))
+                    .frame(minWidth: 92)
+
+                Button {
+                    changePlaybackSpeed(increase: true)
+                } label: {
+                    Label("Plus vite", systemImage: "plus.circle")
+                }
+                .disabled(playbackSpeed.multiplier >= RoutePlaybackSpeedControl.maximumMultiplier - 0.001)
+                .accessibilityLabel("Accélérer la simulation")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Text("La vitesse peut être augmentée ou réduite pendant tout le trajet.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
     private var routeControls: some View {
         VStack(spacing: 10) {
             Text(routeStatusText)
@@ -1950,10 +2163,13 @@ struct LocationSimulationView: View {
             } else if isLoadingRoute || isPrefetchingRouteSpeeds {
                 ProgressView()
                     .controlSize(.small)
-            } else if let routeSummaryText {
+            }
+            if !isLoadingRoute, let routeSummaryText {
                 Text(routeSummaryText)
                     .font(.footnote.monospaced())
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let routeExtensionNotice {
@@ -1967,15 +2183,31 @@ struct LocationSimulationView: View {
                 routeAttributionLink
             }
 
-            Button {
-                showRouteSettings = true
-            } label: {
-                Label("Réglages du trajet", systemImage: "slider.horizontal.3")
-                    .font(.footnote.weight(.medium))
+            if isRouteRunning {
+                liveSpeedControls
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .disabled(isBusy || isRouteRunning || isLoadingRoute || isPrefetchingRouteSpeeds)
+
+            HStack(spacing: 10) {
+                Button {
+                    presentRoutePreview()
+                } label: {
+                    Label("Aperçu de l'itinéraire", systemImage: "map")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(routePlan == nil || isBusy || isRouteRunning)
+
+                Button {
+                    showRouteSettings = true
+                } label: {
+                    Label("Réglages du trajet", systemImage: "slider.horizontal.3")
+                        .font(.footnote.weight(.medium))
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isBusy || isRouteRunning || isLoadingRoute || isPrefetchingRouteSpeeds)
+            }
 
             HStack(spacing: 12) {
                 Button("Arrêter", action: clear)
@@ -1985,15 +2217,7 @@ struct LocationSimulationView: View {
 
                 Button("Démarrer l'itinéraire", action: simulateRoute)
                     .buttonStyle(.borderedProminent)
-                    .disabled(
-                        !pairingExists ||
-                        isBusy ||
-                        isRouteRunning ||
-                        isLoadingRoute ||
-                        isPrefetchingRouteSpeeds ||
-                        routePlan == nil ||
-                        routePlaybackSamples.isEmpty
-                    )
+                    .disabled(!canStartRouteSimulation)
 
                 resetSelectionButton
 
@@ -2066,6 +2290,7 @@ struct LocationSimulationView: View {
             )
             simulatedCoordinate = nil
             routePlaybackCoordinate = firstCoordinate
+            playbackSpeed.reset()
             startRoutePlayback(routeID: routeID, speedPlan: speedPlan)
         }
     }
@@ -2158,6 +2383,7 @@ struct LocationSimulationView: View {
     private func cancelRoutePlayback(resetMarker: Bool) {
         routePlaybackTask?.cancel()
         routePlaybackTask = nil
+        playbackSpeed.reset()
         if resetMarker {
             routePlaybackCoordinate = nil
         }
@@ -2248,9 +2474,12 @@ struct LocationSimulationView: View {
         routeSpeedPrefetchPercent = nil
         isLoadingRoute = false
         isPrefetchingRouteSpeeds = false
+        baseRouteGeometry = nil
+        routeMinimumOptions = []
+        selectedMinimumDistance = 0
     }
 
-    private func refreshRoute(savedDrivingRoute: LocationBookmark.DrivingRoute? = nil) {
+    private func refreshRoute(savedDrivingRoute: LocationBookmark.DrivingRoute? = nil, autoPresentPreview: Bool = true) {
         resetRoutePlan()
         self.savedDrivingRoute = nil
 
@@ -2263,29 +2492,59 @@ struct LocationSimulationView: View {
         }
 
         let requestID = routeRequestID
-        let minDistance = configuredMinDistanceMeters()
-        if travelMode == .driving, let savedDrivingRoute,
+        let mode = travelMode
+        let selectedPathKind = pathKind
+
+        // Favori voiture : tracé et vitesses par portion déjà enregistrés.
+        if mode == .driving, let savedDrivingRoute,
            savedDrivingRoute.track.count > 1,
            savedDrivingRoute.segmentSpeeds.count == savedDrivingRoute.track.count - 1,
            savedDrivingRoute.segmentSpeeds.allSatisfy({ $0.isFinite && $0 > 0 }) {
             let savedTrack = savedDrivingRoute.track.map(\.coordinate)
             let savedDistance = distanceAlong(savedTrack)
-            if minDistance == nil || savedDistance + 1 >= (minDistance ?? 0) {
-                self.savedDrivingRoute = savedDrivingRoute
-                prepareRoute(savedTrack, requestID: requestID,
-                             savedSegmentSpeeds: savedDrivingRoute.segmentSpeeds)
-                return
+            var realDuration = savedDistance / RouteSpeedSimulator.defaultDrivingLimit
+            var simulated = 0.0
+            for (index, pair) in zip(savedTrack, savedTrack.dropFirst()).enumerated() {
+                let segment = CLLocation(latitude: pair.0.latitude, longitude: pair.0.longitude)
+                    .distance(from: CLLocation(latitude: pair.1.latitude, longitude: pair.1.longitude))
+                simulated += segment / savedDrivingRoute.segmentSpeeds[index]
             }
-        }
-        if let importedTrack {
-            var track = importedTrack
-            if let minDistance, distanceAlong(track) < minDistance {
-                track = extendCoordinatesByPingPong(track, minDistance: minDistance)
-                routeExtensionNotice = "Itinéraire prolongé à \(RouteSpeedParser.formatDistanceKilometers(distanceAlong(track))) pour respecter la distance minimale."
+            if simulated > 0 { realDuration = simulated }
+            self.savedDrivingRoute = savedDrivingRoute
+            let base = RouteGeometryResult(coordinates: savedTrack, distance: savedDistance,
+                                           expectedTravelTime: realDuration, extended: false)
+            routeLoadTask = Task {
+                await self.deliverBaseRoute(
+                    base,
+                    requestID: requestID,
+                    mode: mode,
+                    savedSegmentSpeeds: savedDrivingRoute.segmentSpeeds,
+                    imported: importedTrack != nil,
+                    preSampled: true,
+                    autoPresentPreview: autoPresentPreview
+                )
             }
-            prepareImportedRoute(track, requestID: requestID)
             return
         }
+
+        // Tracé importé (GPX/CSV) : le trajet réel est le tracé lui-même.
+        if let importedTrack {
+            let distance = distanceAlong(importedTrack)
+            let duration = distance / max(0.5, initialRouteFallbackSpeed())
+            let base = RouteGeometryResult(coordinates: importedTrack, distance: distance,
+                                           expectedTravelTime: duration, extended: false)
+            routeLoadTask = Task {
+                await self.deliverBaseRoute(
+                    base,
+                    requestID: requestID,
+                    mode: mode,
+                    imported: true,
+                    autoPresentPreview: autoPresentPreview
+                )
+            }
+            return
+        }
+
         let startPoint = MKMapPoint(routeStart)
         let endPoint = MKMapPoint(routeEnd)
         let bounds = MKMapRect(x: min(startPoint.x, endPoint.x), y: min(startPoint.y, endPoint.y),
@@ -2293,9 +2552,6 @@ struct LocationSimulationView: View {
         let padding = 500 * MKMapPointsPerMeterAtLatitude(routeEnd.latitude)
         focusOnMapRect(bounds.insetBy(dx: -max(padding, bounds.width * 0.1), dy: -max(padding, bounds.height * 0.1)))
         isLoadingRoute = true
-        let mode = travelMode
-        let selectedPathKind = pathKind
-        let configuration = currentSpeedConfiguration()
 
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: routeStart))
@@ -2313,40 +2569,12 @@ struct LocationSimulationView: View {
                     fallbackRequest: request
                 )
                 guard !Task.isCancelled else { return }
-                let geometry = await extendRouteGeometryIfNeeded(
+                await self.deliverBaseRoute(
                     baseGeometry,
-                    start: routeStart,
-                    end: routeEnd,
-                    minDistance: minDistance,
-                    mode: mode
+                    requestID: requestID,
+                    mode: mode,
+                    autoPresentPreview: autoPresentPreview
                 )
-                guard !Task.isCancelled else { return }
-                let displayCoordinates = sampledRouteCoordinates(
-                    from: geometry.coordinates,
-                    targetDistance: RouteSimulationDefaults.pathSamplingDistance
-                )
-                let actualDistance = distanceAlong(displayCoordinates)
-                let estimatedTarget = RouteSpeedSimulator.estimatedAverageSpeed(for: configuration)
-                let fallbackSpeed = mode.fixedSpeed ?? estimatedTarget ?? RouteSimulationDefaults.importedRouteFallbackSpeedMetersPerSecond
-                let routePlan = RouteSimulationPlan(
-                    displayCoordinates: displayCoordinates,
-                    distance: actualDistance,
-                    expectedTravelTime: actualDistance / max(0.5, fallbackSpeed)
-                )
-                let notice: String? = geometry.extended
-                    ? "Itinéraire prolongé à \(RouteSpeedParser.formatDistanceKilometers(actualDistance)) pour respecter la distance minimale."
-                    : nil
-
-                await MainActor.run {
-                    guard !Task.isCancelled, routeRequestID == requestID else { return }
-                    self.setRoutePlan(routePlan)
-                    routeExtensionNotice = notice
-                    isLoadingRoute = false
-                    if let routePolyline {
-                        focusOnMapRect(routePolyline.boundingMapRect)
-                    }
-                    prefetchRouteSpeeds(for: displayCoordinates, requestID: requestID)
-                }
             } catch is CancellationError {
                 await MainActor.run {
                     guard routeRequestID == requestID else { return }
@@ -2547,11 +2775,6 @@ struct LocationSimulationView: View {
 
     // MARK: - Réglages de vitesse : configuration, persistance, favoris
 
-    private func configuredMinDistanceMeters() -> CLLocationDistance? {
-        guard let kilometers = RouteSpeedParser.parseDistanceKilometers(minDistanceKmText) else { return nil }
-        return kilometers * 1000
-    }
-
     private func currentSpeedConfiguration() -> RouteSpeedConfiguration {
         let manualSpeed: CLLocationSpeed?
         switch speedEntryMode {
@@ -2659,14 +2882,50 @@ struct LocationSimulationView: View {
             speedKmhText: $speedKmhText,
             paceText: $paceText,
             walkingAutoStyle: $walkingAutoStyle,
-            minDistanceKmText: $minDistanceKmText,
+            realDistance: routePlan?.realDistance,
+            minimumDistanceOptions: routeMinimumOptions,
+            selectedMinimumDistance: minimumDistanceBinding,
             pathKind: $pathKind,
             minSpeedKmhText: $minSpeedKmhText,
             maxSpeedKmhText: $maxSpeedKmhText
         ) {
             saveRouteSpeedSettings()
-            refreshRoute()
+            // Laisse la feuille de réglages se fermer avant de présenter
+            // l'aperçu du nouvel itinéraire.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                refreshRoute()
+            }
         }
+    }
+
+    private var routePreviewSheet: some View {
+        RoutePreviewSheet(
+            routeStart: routeStartSelection,
+            routeEnd: routeEndSelection,
+            plan: routePlan,
+            polyline: routePolyline,
+            travelMode: travelMode,
+            pathKind: pathKind,
+            speedPlan: routeSpeedPlan,
+            speedEntryMode: speedEntryMode,
+            walkingAutoStyle: walkingAutoStyle,
+            usesSavedDrivingRoute: savedDrivingRoute != nil,
+            minimumDistanceOptions: routeMinimumOptions,
+            selectedMinimumDistance: selectedMinimumDistance,
+            isLoadingRoute: isLoadingRoute,
+            isPrefetchingSpeeds: isPrefetchingRouteSpeeds,
+            prefetchPercent: routeSpeedPrefetchPercent,
+            extensionNotice: routeExtensionNotice,
+            offlineTilesEnabled: offlineTilesEnabled,
+            canStart: canStartRouteSimulation,
+            onSelectMinimumDistance: { value in selectMinimumDistance(value) },
+            onEditSettings: { editSettingsFromPreview() },
+            onStart: {
+                showRoutePreview = false
+                simulateRoute()
+            },
+            onClose: { showRoutePreview = false }
+        )
     }
 
     private func startRoutePlayback(routeID: UUID, speedPlan: RouteSpeedPlan?) {
@@ -2688,13 +2947,18 @@ struct LocationSimulationView: View {
 
             for (offset, sample) in samples.dropFirst().enumerated() {
                 let index = offset + 1
+                // Multiplicateur choisi par l'utilisateur PENDANT le trajet :
+                // les délais sont divisés par ce facteur, la correction de
+                // moyenne continue de travailler en temps simulé (baseDelay).
+                let multiplier = max(0.1, playbackSpeed.current())
                 let plannedRemaining = max(plannedSuffix[index], 0.001)
                 let remainingTarget = max(0.05, targetTotalDuration - simulatedElapsed)
                 let rawCorrection = remainingTarget / plannedRemaining
                 let smoothed = 0.7 * trimFactor + 0.3 * rawCorrection
                 trimFactor = min(1.22, max(0.78, smoothed))
-                let delay = max(0.02, sample.delayFromPrevious * trimFactor)
-                simulatedElapsed += delay
+                let baseDelay = max(0.02, sample.delayFromPrevious * trimFactor)
+                let delay = max(0.02, baseDelay / multiplier)
+                simulatedElapsed += baseDelay
                 try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 guard !Task.isCancelled,
                       await LocationSimulationSession.shared.waitUntilPlaying(routeID),
@@ -2771,7 +3035,9 @@ private struct RouteSimulationSettingsView: View {
     @Binding var speedKmhText: String
     @Binding var paceText: String
     @Binding var walkingAutoStyle: WalkingAutoStyle
-    @Binding var minDistanceKmText: String
+    let realDistance: CLLocationDistance?
+    let minimumDistanceOptions: [CLLocationDistance]
+    @Binding var selectedMinimumDistance: CLLocationDistance
     @Binding var pathKind: RoutePathKind
     @Binding var minSpeedKmhText: String
     @Binding var maxSpeedKmhText: String
@@ -2779,6 +3045,7 @@ private struct RouteSimulationSettingsView: View {
 
     @Environment(\.presentationMode) private var presentationMode
     @State private var errorMessage: String?
+    @State private var pendingMinDistance: CLLocationDistance = 0
 
     var body: some View {
         NavigationView {
@@ -2789,6 +3056,7 @@ private struct RouteSimulationSettingsView: View {
                 itinerarySection
                 applySection
             }
+            .onAppear { pendingMinDistance = selectedMinimumDistance }
             .navigationTitle("Réglages du trajet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -2889,18 +3157,21 @@ private struct RouteSimulationSettingsView: View {
                     Text(kind.title).tag(kind)
                 }
             }
-            HStack {
-                Text("Distance minimale")
-                Spacer()
-                TextField("Facultatif", text: $minDistanceKmText)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 90)
-                Text("km").foregroundColor(.secondary)
+            if let realDistance, !minimumDistanceOptions.isEmpty {
+                Picker("Distance minimale", selection: $pendingMinDistance) {
+                    Text("Distance réelle (\(RouteSpeedParser.formatDistanceKilometers(realDistance)))").tag(0.0)
+                    ForEach(minimumDistanceOptions, id: \.self) { option in
+                        Text("\(RouteSpeedParser.formatDistanceKilometers(option)) (+\(RouteSpeedParser.formatDistanceDelta(option - realDistance)))").tag(option)
+                    }
+                }
+                Text("Le choix part de la distance réelle : toute valeur proposée est strictement supérieure. Précision : 500 m à pied (1 km en voiture), puis 1, 2, 3, 4 et jusqu'à 5 km selon la longueur. L'itinéraire est prolongé par un détour pour parcourir au moins cette distance.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            } else {
+                Text("La distance minimale se choisit dans l'aperçu de l'itinéraire, une fois le trajet réel calculé.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
             }
-            Text("Si l'itinéraire calculé est plus court que cette distance, il est prolongé (détour) pour parcourir au moins cette distance avant d'arriver à destination.")
-                .font(.caption)
-                .foregroundColor(.secondary)
         }
     }
 
@@ -2994,14 +3265,242 @@ private struct RouteSimulationSettingsView: View {
             errorMessage = "La vitesse minimale doit être inférieure à la vitesse maximale."
             return
         }
-        if !minDistanceKmText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           RouteSpeedParser.parseDistanceKilometers(minDistanceKmText) == nil {
-            errorMessage = "Distance minimale invalide (en km, entre 0 et 500)."
-            return
-        }
         errorMessage = nil
+        if pendingMinDistance != selectedMinimumDistance {
+            selectedMinimumDistance = pendingMinDistance
+        }
         onApply()
         presentationMode.wrappedValue.dismiss()
+    }
+}
+
+// MARK: - Aperçu de l'itinéraire (trajet réel, distance minimale, simulation)
+
+private struct RoutePreviewRow: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+            Spacer(minLength: 12)
+            Text(value)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
+    }
+}
+
+/// Aperçu affiché après le calcul du trajet : carte du tracé, distance et
+/// durée RÉELLES, choix de la distance minimale (strictement supérieure à la
+/// distance réelle, échelle 500 m / 1 km puis 1 à 5 km), résumé de la vitesse
+/// simulée (limitations recherchées uniquement en mode voiture) et bouton de
+/// démarrage. Marqueur : notes.gps.preview.
+private struct RoutePreviewSheet: View {
+    let routeStart: RouteSearchSelection?
+    let routeEnd: RouteSearchSelection?
+    let plan: RouteSimulationPlan?
+    let polyline: MKPolyline?
+    let travelMode: RouteTravelMode
+    let pathKind: RoutePathKind
+    let speedPlan: RouteSpeedPlan?
+    let speedEntryMode: RouteSpeedEntryMode
+    let walkingAutoStyle: WalkingAutoStyle
+    let usesSavedDrivingRoute: Bool
+    let minimumDistanceOptions: [CLLocationDistance]
+    let selectedMinimumDistance: CLLocationDistance
+    let isLoadingRoute: Bool
+    let isPrefetchingSpeeds: Bool
+    let prefetchPercent: Int?
+    let extensionNotice: String?
+    let offlineTilesEnabled: Bool
+    let canStart: Bool
+    let onSelectMinimumDistance: (CLLocationDistance) -> Void
+    let onEditSettings: () -> Void
+    let onStart: () -> Void
+    let onClose: () -> Void
+
+    @State private var focusRegion: MKCoordinateRegion?
+    @State private var focusToken = 0
+
+    var body: some View {
+        NavigationView {
+            Form {
+                mapSection
+                realSection
+                minimumSection
+                simulatedSection
+                actionSection
+            }
+            .navigationTitle("Aperçu de l'itinéraire")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fermer") { onClose() }
+                }
+            }
+            .onAppear { focusRoute() }
+            .onChange(of: polyline?.pointCount) { _ in focusRoute() }
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    private var mapSection: some View {
+        Section {
+            NoteMapView(
+                pinCoordinate: routeStart?.coordinate,
+                activeCoordinate: nil,
+                routePolyline: polyline,
+                routeStart: routeStart?.coordinate,
+                routeEnd: routeEnd?.coordinate,
+                routeCurrent: nil,
+                showsOfflineTiles: offlineTilesEnabled,
+                focusRegion: focusRegion,
+                focusToken: focusToken,
+                onTap: nil
+            )
+            .frame(height: 250)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .listRowInsets(EdgeInsets())
+        }
+    }
+
+    private var realSection: some View {
+        Section(header: Text("Trajet réel"),
+                footer: Text("Distance et durée réelles du trajet, telles que le service d'itinéraire les calcule : sans détour et sans vitesse simulée.")) {
+            if let plan {
+                RoutePreviewRow(title: "Distance réelle", value: RouteSpeedParser.formatDistanceKilometers(plan.realDistance))
+                RoutePreviewRow(title: "Durée réelle", value: RouteSpeedParser.formatDuration(plan.realDuration))
+                RoutePreviewRow(title: "Déplacement", value: travelMode == .driving ? "En voiture" : "À pied")
+                RoutePreviewRow(title: "Itinéraire", value: pathKind.title)
+            } else if isLoadingRoute {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Calcul de l'itinéraire réel…").foregroundColor(.secondary)
+                }
+            } else {
+                Text("Choisis un départ et une arrivée pour voir le trajet réel.")
+                    .foregroundColor(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var minimumSection: some View {
+        if let plan {
+            Section(header: Text("Distance minimale"),
+                    footer: Text("Toute valeur proposée est strictement supérieure à la distance réelle (\(RouteSpeedParser.formatDistanceKilometers(plan.realDistance))). Précision : 500 m à pied (1 km en voiture), puis 1, 2, 3, 4 et jusqu'à 5 km selon la longueur. L'itinéraire est prolongé par un détour avant d'arriver à destination.")) {
+                Picker("Distance minimale", selection: Binding(
+                    get: { selectedMinimumDistance },
+                    set: { onSelectMinimumDistance($0) }
+                )) {
+                    Text("Distance réelle seule — \(RouteSpeedParser.formatDistanceKilometers(plan.realDistance))").tag(0.0)
+                    ForEach(minimumDistanceOptions, id: \.self) { option in
+                        Text("\(RouteSpeedParser.formatDistanceKilometers(option)) (+\(RouteSpeedParser.formatDistanceDelta(option - plan.realDistance)))").tag(option)
+                    }
+                }
+                .pickerStyle(.menu)
+                if isLoadingRoute {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Prolongation de l'itinéraire…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                } else if let extensionNotice {
+                    Label(extensionNotice, systemImage: "arrow.triangle.turn.up.right.diamond")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                } else if selectedMinimumDistance > 0 {
+                    Text("Distance minimale choisie : \(RouteSpeedParser.formatDistanceKilometers(selectedMinimumDistance)).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Aucun détour : la simulation suit exactement le trajet réel.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var simulatedSection: some View {
+        if let plan {
+            Section(header: Text("Itinéraire simulé"),
+                    footer: Text("La vitesse de simulation peut être augmentée ou réduite (×0,5 à ×5) avec les boutons − / + pendant tout le trajet.")) {
+                RoutePreviewRow(title: "Distance simulée", value: RouteSpeedParser.formatDistanceKilometers(plan.distance))
+                RoutePreviewRow(title: "Durée simulée", value: RouteSpeedParser.formatDuration(speedPlan?.totalDuration ?? plan.expectedTravelTime))
+                if let speedPlan {
+                    RoutePreviewRow(title: "Vitesse moyenne", value: "\(RouteSpeedParser.formatKilometersPerHour(speedPlan.averageSpeed)) km/h")
+                    switch speedEntryMode {
+                    case .auto:
+                        if travelMode == .driving {
+                            RoutePreviewRow(title: "Réglage vitesse", value: "Auto — limitations de vitesse")
+                        } else {
+                            RoutePreviewRow(title: "Réglage vitesse", value: "Auto — \(walkingAutoStyle.title) (\(RouteSpeedParser.formatKilometersPerHour(speedPlan.targetAverageSpeed)) km/h)")
+                        }
+                    case .kilometersPerHour, .pace:
+                        RoutePreviewRow(title: "Vitesse cible", value: "\(RouteSpeedParser.formatKilometersPerHour(speedPlan.targetAverageSpeed)) km/h")
+                    }
+                }
+                if isPrefetchingSpeeds {
+                    HStack(spacing: 8) {
+                        if let percent = prefetchPercent {
+                            ProgressView(value: Double(percent), total: 100).controlSize(.small)
+                        } else {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(travelMode == .driving ? "Recherche des limitations de vitesse…" : "Préparation de l'itinéraire…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                } else if travelMode == .driving {
+                    Text(usesSavedDrivingRoute
+                         ? "Limitations de vitesse : vitesses enregistrées du favori reprises."
+                         : "Limitations de vitesse : recherchées uniquement en mode voiture (données OpenStreetMap), prises en compte.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                } else {
+                    Text("Limitations de vitesse : non recherchées (mode à pied).")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+
+    private var actionSection: some View {
+        Section {
+            Button {
+                onEditSettings()
+            } label: {
+                Label("Modifier les réglages du trajet", systemImage: "slider.horizontal.3")
+            }
+            .disabled(isLoadingRoute)
+
+            Button {
+                onStart()
+            } label: {
+                Label("Démarrer l'itinéraire", systemImage: "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!canStart)
+        } footer: {
+            if !canStart {
+                Text(isLoadingRoute || isPrefetchingSpeeds ? "Préparation de l'itinéraire en cours…" : "Vérifie le fichier d'appairage et attends que l'itinéraire soit prêt.")
+            }
+        }
+    }
+
+    private func focusRoute() {
+        guard let polyline else { return }
+        let rect = polyline.boundingMapRect
+        guard !rect.isNull, !rect.isEmpty, rect.size.width.isFinite, rect.size.height.isFinite else { return }
+        focusRegion = MKCoordinateRegion(rect)
+        focusToken += 1
     }
 }
 

@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.8"
+    static let currentFeatureVersion = "2.8.1"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,14 +550,12 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
-        Feature(icon: "arrow.down.circle.fill", color: .blue, title: "Téléchargements Prism",
-                detail: "Les IPA (sources, liens) et le moteur APK passent par le moteur Prism : plusieurs connexions en parallèle, reprise après interruption et vérification SHA-256. La progression s'affiche et le téléchargement peut être mis en pause."),
-        Feature(icon: "internaldrive.fill", color: .green, title: "Moteur APK géré dans les réglages",
-                detail: "Réglages › Android permet de télécharger, mettre en pause, reprendre ou supprimer le moteur APK (disque Android de 2,06 Go). Le crash en fin de téléchargement est corrigé : Android démarre au lancement suivant."),
-        Feature(icon: "location.fill", color: .orange, title: "Simulateur GPS : trajet complet",
-                detail: "Choisis une destination, une vitesse moyenne en km/h, en allure (5'30\"/km) ou Auto, une distance minimale, des routes ou des chemins, et une vitesse qui varie naturellement (à pied ou en voiture) pour tenir la moyenne demandée."),
-        Feature(icon: "info.circle.fill", color: .gray, title: "Version tout en bas des réglages",
-                detail: "La version de Note's reste à jour et s'affiche désormais tout en bas de la page Réglages.")
+        Feature(icon: "bolt.fill", color: .yellow, title: "Moteur APK plus propre et plus rapide",
+                detail: "Le chargement du module Android n'écrit plus le flot d'erreurs invité (SELinux, périphériques non implémentés) et ne bloque plus les redémarrages de réparation d'Android. QEMU tourne en priorité temps réel avec un panneau invité de 360 px au lieu de 1280×720 : moins de pixels à dessiner, démarrage plus rapide."),
+        Feature(icon: "map.fill", color: .green, title: "Simulation GPS : aperçu de l'itinéraire",
+                detail: "Dès que le trajet est calculé, un aperçu s'affiche : carte du tracé, distance et durée réelles, distance minimale proposée strictement supérieure à la distance réelle (précision 500 m à pied ou 1 km en voiture, puis 1 à 5 km), résumé de la vitesse et bouton Démarrer."),
+        Feature(icon: "speedometer", color: .orange, title: "Vitesse modifiable pendant le trajet",
+                detail: "Pendant que l'itinéraire est en cours, les boutons − / + augmentent ou réduisent la vitesse de simulation (×0,5 à ×5). Les limitations de vitesse ne sont recherchées qu'après avoir choisi le mode voiture ; en mode à pied, aucune recherche n'est faite.")
     ]
 
     var body: some View {

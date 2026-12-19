@@ -17,10 +17,16 @@
 //  researched: yes — sources : Prism (moteur de téléchargement, pour le volet
 //  téléchargements), MapKit MKDirections, FOSSGIS OSRM (routing.openstreetmap.de,
 //  profils routed-car / routed-foot), Overpass API (maxspeed).
+//  2.8.1 : échelle de distance minimale strictement supérieure à la distance
+//  réelle (pas de 500 m à pied / 1 km en voiture, puis 1 à 5 km), contrôle de
+//  vitesse en cours de trajet (multiplicateur appliqué aux délais de lecture).
+//  Husk 3.4 QemuRunner.swift (référence moteur, lu pour le volet chargement) :
+//  -d retiré (flux continu d'erreurs invité), QoS .userInteractive, panneau 360 px.
 //
 
 import Foundation
 import CoreLocation
+import Combine
 
 // MARK: - Réglages du trajet
 
@@ -231,6 +237,122 @@ enum RouteSpeedParser {
             return String(format: "%.0f km", kilometers)
         }
         return String(format: "%.1f km", kilometers).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// Écart de distance lisible : « 500 m », « 1,5 km ».
+    static func formatDistanceDelta(_ meters: Double) -> String {
+        if meters < 999.5 {
+            return "\(Int(meters.rounded())) m"
+        }
+        return String(format: "%.1f km", meters / 1000).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// Durée lisible : « 45 s », « 9 min », « 1 h 05 min ».
+    static func formatDuration(_ seconds: TimeInterval) -> String {
+        let total = Int(max(0, seconds).rounded())
+        if total < 60 { return "\(total) s" }
+        let minutes = total / 60
+        if minutes < 60 { return "\(minutes) min" }
+        return String(format: "%d h %02d min", minutes / 60, minutes % 60)
+    }
+
+    /// Multiplicateur de vitesse en cours de trajet : « ×1 », « ×1,25 ».
+    static func formatMultiplier(_ multiplier: Double) -> String {
+        String(format: "%g", multiplier).replacingOccurrences(of: ".", with: ",")
+    }
+
+    /// Valeur en kilomètres à enregistrer (réglages, favoris).
+    static func formatKilometersForStorage(_ meters: Double) -> String {
+        String(format: "%.2f", meters / 1000).replacingOccurrences(of: ".", with: ",")
+    }
+}
+
+// MARK: - Échelle de la distance minimale
+
+/// La distance minimale se choisit APRÈS le trajet réel et doit être
+/// strictement supérieure à sa distance. Précision : 500 m à pied (un détour
+/// de 500 m est faisable), 1 km en voiture (sorties et détours plus grands),
+/// puis le pas grandit avec la longueur : 1, 2, 3, 4 et jusqu'à 5 km.
+enum RouteMinimumDistanceScale {
+    static let logMarker = "notes.gps.minDistanceScale"
+    static let maximumDistanceMeters: CLLocationDistance = 500_000
+    static let largestStep: CLLocationDistance = 5_000
+    static let walkingStep: CLLocationDistance = 500
+    static let drivingStep: CLLocationDistance = 1_000
+
+    /// Pas le plus fin réalisable : 500 m à pied, 1 km en voiture.
+    static func baseStep(isDriving: Bool, roadsAndPaths: Bool) -> CLLocationDistance {
+        isDriving ? drivingStep : walkingStep
+    }
+
+    /// Pas de l'échelle à utiliser pour une distance donnée (≤ 5 km).
+    static func step(forDistance distance: CLLocationDistance, isDriving: Bool) -> CLLocationDistance {
+        if distance < 5_000 { return isDriving ? drivingStep : walkingStep }
+        if distance < 10_000 { return 1_000 }
+        if distance < 20_000 { return 2_000 }
+        if distance < 30_000 { return 3_000 }
+        if distance < 40_000 { return 4_000 }
+        return largestStep
+    }
+
+    /// Première valeur strictement supérieure à la distance réelle.
+    static func firstStrictlyGreater(than realDistance: CLLocationDistance, isDriving: Bool) -> CLLocationDistance {
+        let step = baseStep(isDriving: isDriving, roadsAndPaths: true)
+        let safeReal = realDistance.isFinite ? max(0, realDistance) : 0
+        let next = (floor(safeReal / step) + 1) * step
+        return min(maximumDistanceMeters, max(step, next))
+    }
+
+    /// Valeurs proposées, toutes strictement supérieures à la distance réelle,
+    /// sur une échelle dont le pas va de 500 m / 1 km jusqu'à 5 km.
+    static func options(
+        above realDistance: CLLocationDistance,
+        isDriving: Bool,
+        roadsAndPaths: Bool,
+        limit: Int = 24
+    ) -> [CLLocationDistance] {
+        let safeReal = realDistance.isFinite ? max(0, realDistance) : 0
+        var result: [CLLocationDistance] = []
+        var value = firstStrictlyGreater(than: safeReal, isDriving: isDriving)
+        while result.count < limit, value <= maximumDistanceMeters, value > safeReal + 0.5 {
+            result.append(value)
+            value += step(forDistance: value, isDriving: isDriving)
+        }
+        return result
+    }
+}
+
+// MARK: - Vitesse en cours de trajet
+
+/// Multiplicateur de vitesse modifiable PENDANT la simulation d'itinéraire :
+/// les délais entre points sont divisés par le multiplicateur (1,25× = 25 %
+/// plus rapide), sans recalculer l'itinéraire ni les limitations.
+final class RoutePlaybackSpeedControl: ObservableObject {
+    static let logMarker = "notes.gps.liveSpeed"
+    static let minimumMultiplier = 0.5
+    static let maximumMultiplier = 5.0
+    static let step = 0.25
+
+    @Published private(set) var multiplier: Double = 1.0
+    private let lock = NSLock()
+    private var stored: Double = 1.0
+
+    func current() -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        return stored
+    }
+
+    func increase() { set(current() + Self.step) }
+    func decrease() { set(current() - Self.step) }
+    func reset() { set(1.0) }
+
+    func set(_ value: Double) {
+        let clamped = min(Self.maximumMultiplier, max(Self.minimumMultiplier, (value * 4).rounded() / 4))
+        lock.lock()
+        stored = clamped
+        lock.unlock()
+        DispatchQueue.main.async { [weak self] in self?.multiplier = clamped }
     }
 }
 
