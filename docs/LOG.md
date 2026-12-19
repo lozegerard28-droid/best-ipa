@@ -535,3 +535,13 @@ Agent: A
 - Risk accepted: source = Husk public release (third party). Hardening option later: CI copy into notes_app releases (same free path, our ownership). R2/Dropbox NOT needed.
 
 Agent: A
+
+## [2026-12-19 16:45 UTC] Agent A — D7 OWNER-HOSTED: Tigris bucket (owner org loze.gerard28) + signed proxy live, E2E FULL SHA MATCH; Alpine owner log decodes display pipeline PROVEN
+- Owner demanded independence from third parties and provided his Tigris S3 keys (org loze.gerard28). Bucket notes-guest-gerard28 (private, free tier 5 GB no card): manifest.json + vda-v12.qcow2 (2,057,568,256 B) + vdb parts 00/01 — all uploaded via multipart from GitHub source, byte-exact (vda SHA a8dbaecc… MATCH; parts concat SHA 9d7cb0bb… MATCH).
+- Worker v2: /guest/* = SigV4 header-signed proxy to the bucket (WebCrypto), keys in PAGES SECRETS (TIG_AK/TIG_SK via wrangler pages secret put) — NEVER in the repo (worker file secretless, distribution copy verified). 404 guard restored (ASSETS html fallback treated as absent). Fallback to GitHub 302 if secrets absent.
+- Bug found en route: worker double-hashed the signature (shaHex(hmac) instead of hexOf(hmac)) — fixed; also removed cf cacheEverything on signed fetches (had poisoned the edge with a cached 502).
+- E2E FINAL GREEN: manifest exact; vda 200 content-length 2,057,568,256 AND full-file SHA through OUR domain = a8dbaecc… MATCH (2 GB pulled in one 78 s pass); parts exact; unknown .ipa 404; 2.7.0 IPA + apps.json head intact.
+- Owner device log (Alpine engine test, 2.7.0): virtio-gpu probed, fb0 on the Metal layer, console text VISIBLE on screen = DISPLAY PIPELINE PROVEN; Virtio Tablet/Keyboard inputs enumerated; "Run /init" 55% hit; "Mounting boot media: failed." = expected (test boot has NO disk — Alpine can't find its apks); repeated bottom text = fb console redraw (cosmetic, stall-fix will handle). Confirms root cause posted earlier (7869856103): no disk -> no login: -> infinite spinner; fix = manifest default (B one-liner, URL UNCHANGED: https://anonymousdev-1.pages.dev/guest/manifest.json) + stall detector + auto-stop at Welcome-to-Alpine for the diskless test.
+- R2/Dropbox/GitHub-dependency: all retired for D7; hosting is OWNER-OWNED (Tigris org loze.gerard28) behind OUR domain.
+
+Agent: A
