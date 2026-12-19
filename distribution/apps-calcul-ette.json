@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.3",
+          "buildVersion": "269",
+          "date": "2026-12-19T19:47:00Z",
+          "localizedDescription": "**Note's 2.8.3** (269) — Tracé d'itinéraire visible + panneau du bas compact\n\n• Tracé visible : la ligne bleue de l'itinéraire passe AU-DESSUS du fond de carte (tuiles hors ligne / OSM) et se redessine à chaque recalcul — carte principale et aperçu.\n• Panneau du bas compact : résumé sur une seule ligne (« Réel : 2,3 km • 28 min » ou « Réel → prolongé »), textes détaillés retirés (ils restent dans l'aperçu de l'itinéraire), boutons en icônes compactes (aperçu, réglages, favori, réinitialiser), Arrêter/Démarrer en taille petite, vitesse en cours sur une seule ligne ×0,5–×5 : la carte reprend l'écran.\n• Inclut 2.8.2 : moteur APK accéléré (Husk 3.4) et GPS complet (limitations après « En voiture », distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse en cours).\n• Build CI-vert (run 50530493736, `ffe825c`) — IPA 126 021 110 o — SHA-256 00ec1d6d…",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.3.ipa",
+          "size": "126021110",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.2",
           "buildVersion": "268",
           "date": "2026-12-19T19:20:00Z",

@@ -8,6 +8,8 @@
 // (TIG_AK / TIG_SK) — jamais dans ce fichier ni le repo. Si les secrets
 // sont absents, repli : redirection 302 vers les assets publics Husk.
 const RELEASE_FILES = {
+  "/notes-2.8.3.ipa":
+    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.3/Notes-2.8.3.ipa",
   "/notes-2.8.2.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.2/Notes-2.8.2.ipa",
   "/notes-2.8.1.ipa":
