@@ -101,6 +101,34 @@ jobs:
             ${{ matrix.icon }} \
             ${{ matrix.id_override }}
 
+      - name: Fetch and embed Android engine runtime (Husk 3.4 — dépendance de build)
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -H "Accept: application/octet-stream" \
+            -o /tmp/husk34.ipa \
+            "https://api.github.com/repos/Leviidev/Husk/releases/assets/711925305"
+          echo "3907f099d91411c24d703d825276102d2ba213c628cd6701fb977c25fe398fab  /tmp/husk34.ipa" | shasum -a 256 -c -
+          rm -rf /tmp/husk34 && mkdir -p /tmp/husk34
+          unzip -q /tmp/husk34.ipa -d /tmp/husk34
+          SRC="/tmp/husk34/Payload/Husk.app"
+          DEST="archive.xcarchive/Products/Applications/LiveContainer.app"
+          echo "0977aea8539c383e0782e4dd51e8d91692c23b68513582f03e1f5650d601e594  $SRC/Frameworks/libqemu-aarch64-softmmu.dylib" | shasum -a 256 -c -
+          test -d "$DEST/Frameworks"
+          cp "$SRC/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/"
+          cp "$SRC/Frameworks/libANGLE-shared.dylib" "$DEST/Frameworks/"
+          rm -rf "$DEST/Frameworks/MoltenVK.framework"
+          cp -R "$SRC/Frameworks/MoltenVK.framework" "$DEST/Frameworks/"
+          mkdir -p "$DEST/pc-bios"
+          cp "$SRC"/pc-bios/* "$DEST/pc-bios/"
+          for f in vmlinuz-virt initramfs-virt edk2-aarch64-code.fd lineage-efi-vars-seed.fd lineage-vdb-seed.qcow2; do
+            cp "$SRC/$f" "$DEST/$f"
+          done
+          codesign --force --sign - "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib"
+          codesign --force --sign - "$DEST/Frameworks/libANGLE-shared.dylib"
+          codesign --force --sign - "$DEST/Frameworks/MoltenVK.framework/MoltenVK"
+          ls -lh "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/vmlinuz-virt" "$DEST/initramfs-virt" "$DEST/edk2-aarch64-code.fd"
+
       - name: Package Unsigned IPA
         run: |
           rm -rf Payload Notes.ipa Notes-2.ipa Notes-3.ipa Notes-LiveContainer.ipa
@@ -174,6 +202,27 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("Marqueur aide JIT absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard aide JIT OK — JITHelper.appex (" + str(helper_binary.__len__()) + " octets) + marqueurs hôte")
+          engine_members = [
+              "Payload/LiveContainer.app/Frameworks/libqemu-aarch64-softmmu.dylib",
+              "Payload/LiveContainer.app/Frameworks/libANGLE-shared.dylib",
+              "Payload/LiveContainer.app/Frameworks/MoltenVK.framework/MoltenVK",
+              "Payload/LiveContainer.app/vmlinuz-virt",
+              "Payload/LiveContainer.app/initramfs-virt",
+              "Payload/LiveContainer.app/edk2-aarch64-code.fd",
+              "Payload/LiveContainer.app/lineage-efi-vars-seed.fd",
+              "Payload/LiveContainer.app/lineage-vdb-seed.qcow2",
+              "Payload/LiveContainer.app/pc-bios/efi-virtio.rom",
+          ]
+          for member in engine_members:
+              if member not in names or len(z.read(member)) == 0:
+                  raise SystemExit("MOTEUR ANDROID ABSENT DE L'IPA : " + member)
+          import hashlib
+          if hashlib.sha256(z.read(engine_members[0])).hexdigest() != "0977aea8539c383e0782e4dd51e8d91692c23b68513582f03e1f5650d601e594":
+              raise SystemExit("libqemu-aarch64-softmmu.dylib : empreinte SHA-256 inattendue")
+          for marker in ("Moteur QEMU".encode(), b"notes.android.engine", b"husk_display_lock_frame", b"husk_ios_jit_prewarm"):
+              if marker not in fw_binary:
+                  raise SystemExit("Marqueur moteur Android absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard moteur Android OK — QEMU + noyau + pc-bios embarqués")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

@@ -5,10 +5,10 @@
 //  Fiche d'un titre Android (méthode de lancement, infos, suppression, lancement)
 //  et vue de lancement direct. Le choix « Moteur APK / Translation layer » vit
 //  dans Note's (ruling R4c) ; aucun téléchargement séparé, aucune UI Husk.
-//  L'exécution réelle par le moteur intégré (T20) n'est pas encore prête :
-//  `AndroidEngineFeature.isExecutionEnabled` est false et la vue de lancement
-//  l'indique clairement. Quand le moteur démarrera : activer le JIT si un
-//  fichier d'appairage existe, puis démarrer avec la méthode choisie.
+//  Depuis 2.6.0 : JIT QEMU (préparation 256 Mio via l'aide JIT) puis démarrage
+//  du moteur QEMU embarqué (Android/LineageOS si le disque invité est présent,
+//  sinon test moteur du noyau Linux invité Alpine). Le translation layer (M6)
+//  reste à intégrer.
 //
 //  Vit dans StikKit pour que Réglages › Android et la grille d'accueil
 //  partagent les mêmes vues (et pour le type-check isolé de StikKit).
@@ -179,15 +179,17 @@ final class AndroidLaunchCoordinator: ObservableObject {
     @Published var jitState: StepState = .pending
     @Published var engineState: StepState = .pending
     @Published var launchState: StepState = .pending
+    @Published var showEngine = false
     @Published var entry: AndroidLibraryEntry
 
     init(entry: AndroidLibraryEntry) {
         self.entry = entry
     }
 
-    /// Drapeau T11 désactivé : pas de démarrage réel et pas de JIT inutile.
-    /// Quand le moteur sera relié : 1) JIT si fichier d'appairage,
-    /// 2) moteur de la méthode choisie, 3) démarrage de l'app.
+    /// Déroulé réel (2.6.0) : 1) JIT QEMU si fichier d'appairage (région de
+    /// traduction 256 Mio via husk_ios_jit_prewarm), 2) moteur QEMU embarqué
+    /// (Android/LineageOS si disque invité présent, sinon test moteur Alpine),
+    /// 3) écran de l'invité affiché. Le translation layer (M6) reste à venir.
     func run() async {
         guard launchState != .running else { return }
         guard AndroidEngineFeature.isExecutionEnabled else {
@@ -195,14 +197,52 @@ final class AndroidLaunchCoordinator: ObservableObject {
             return
         }
         launchState = .running
-        await enableJITIfNeeded()
         engineState = .pending
-        // T11 : lancer ici le moteur de la méthode choisie, puis l'app.
-        launchState = .warning(Self.notWiredMessage)
+        guard entry.runtime == .emulation else {
+            engineState = .failed("Translation layer : couches natives Android pas encore intégrées (2.7.0).")
+            launchState = .warning("Choisis « Moteur APK » pour lancer l'app avec le moteur QEMU embarqué. Le translation layer arrive à l'étape suivante.")
+            return
+        }
+        await enableJITIfNeeded()
+        guard case .ok = jitState else {
+            engineState = .failed("JIT requis pour le moteur QEMU (TXM).")
+            launchState = .failed("Moteur non démarré : active le JIT (appairage + aide JIT) puis réessaie.")
+            return
+        }
+        engineState = .running
+        let entryToLaunch = entry
+        let result: AndroidQEMUEngine.StartOutcome = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let outcome = AndroidQEMUEngine.shared.startEngine(for: entryToLaunch)
+                continuation.resume(returning: outcome)
+            }
+        }
+        switch result {
+        case .started(let mode, let message, let warning):
+            engineState = .ok(message)
+            showEngine = true
+            if let warning {
+                launchState = .warning(warning)
+            } else {
+                launchState = .ok(mode == .android
+                    ? "Android démarre : l'écran de l'invité est affiché."
+                    : "Moteur QEMU embarqué démarré : l'écran invité est affiché.")
+            }
+        case .alreadyRunning:
+            engineState = .ok("Moteur QEMU déjà lancé dans cette session (un seul moteur par processus).")
+            showEngine = true
+            launchState = .warning("Le moteur tourne déjà : redémarre Note's pour le relancer depuis zéro.")
+        case .failed(let message):
+            engineState = .failed(message)
+            launchState = .failed("Moteur non démarré.")
+        }
     }
 
-    /// Active le JIT pour Note's si un fichier d'appairage existe (le JIT n'est
-    /// pas requis pour l'import, seulement pour exécuter le moteur).
+    /// Active le JIT du moteur QEMU si un fichier d'appairage existe : l'aide
+    /// JIT (processus séparé) attache le débogueur, sert universal.js,
+    /// husk_ios_jit_prewarm() prépare la région de traduction 256 Mio, puis
+    /// husk_ios_jit_detach() détache. La région self-JIT de Note's n'est pas
+    /// utilisée par QEMU (régions distinctes).
     private func enableJITIfNeeded() async {
         jitState = .running
         let hasPairing = FileManager.default.fileExists(atPath: PairingFileStore.url.path)
@@ -210,25 +250,16 @@ final class AndroidLaunchCoordinator: ObservableObject {
             jitState = .warning("Aucun fichier d'appairage : JIT non activé. Importe un fichier d'appairage dans Outils › Appairage.")
             return
         }
-        let pid = Int(getpid())
-        let bundleID = Bundle.main.bundleIdentifier
-        let outcome: JITExecution.Outcome = await withCheckedContinuation { continuation in
+        let outcome: JITExecution.QEMUPrewarmOutcome = await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
-                let result = JITExecution.run(
-                    bundleID: bundleID,
-                    pid: pid,
-                    scriptData: nil,
-                    scriptName: nil,
-                    usesBackgroundRuntime: true,
-                    onScriptReady: { _ in }
-                )
+                let result = AndroidQEMUEngine.shared.activateJIT()
                 continuation.resume(returning: result)
             }
         }
-        if let error = outcome.error {
-            jitState = .failed("JIT non activé : \(error.localizedDescription) · \(JITDiagnostics.summary(outcome))")
+        if outcome.ok {
+            jitState = .ok("JIT QEMU activé · \(outcome.message)")
         } else {
-            jitState = .ok("JIT activé pour Note's · \(JITDiagnostics.summary(outcome))")
+            jitState = .failed("JIT QEMU non activé : \(outcome.message)")
         }
     }
 
@@ -294,6 +325,9 @@ struct AndroidLaunchView: View {
             if coordinator.launchState == .pending {
                 await coordinator.run()
             }
+        }
+        .fullScreenCover(isPresented: $coordinator.showEngine) {
+            AndroidEngineScreen(engine: AndroidQEMUEngine.shared)
         }
     }
 

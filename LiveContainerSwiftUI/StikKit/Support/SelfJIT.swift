@@ -182,6 +182,14 @@ extension SelfJIT {
                                 attachedFlag: attachedFlag)
     }
 
+    /// Attend que le débogueur ait attaché Note's (CS_DEBUGGED posé), sans
+    /// réclamer la région self-JIT : utilisé par le moteur QEMU embarqué, qui
+    /// prépare sa propre région via husk_ios_jit_prewarm() (brk #0xf00d).
+    static func waitForDebuggerAttachment(timeout: TimeInterval = attachConfirmationTimeout,
+                                          shouldContinue: (() -> Bool)? = nil) -> Bool {
+        waitForDebugger(timeout: timeout, shouldContinue: shouldContinue).flag == true
+    }
+
     /// Mode diagnostic « Forcer legacy.js » : attend le débogueur puis sert un
     /// brk #0x69 neutre (x0=0, x1=0) — legacy.js fait P20 puis D et se termine.
     static func legacyRoundtrip(waitingForDebugger timeout: TimeInterval = attachConfirmationTimeout,

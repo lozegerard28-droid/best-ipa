@@ -481,6 +481,64 @@ enum JITExecution {
         return outcome
     }
 
+    struct QEMUPrewarmOutcome {
+        let ok: Bool
+        let message: String
+    }
+
+    /// Prépare la région JIT du moteur QEMU embarqué (256 Mio = tb-size)
+    /// pendant une session de l'aide JIT : installe le garde-trap de la
+    /// bibliothèque QEMU, attend CS_DEBUGGED, appelle husk_ios_jit_prewarm()
+    /// (brk #0xf00d x16=1 servi par universal.js), puis husk_ios_jit_detach()
+    /// (D). Ne réclame pas la région self-JIT de Note's (région distincte).
+    static func runQEMUPrewarm(installTrapGuard: () -> Void,
+                               prewarm: (Int) -> Bool,
+                               detach: () -> Void,
+                               bytes: Int) -> QEMUPrewarmOutcome {
+        do {
+            let configuration = try waitForDevice()
+            guard let script = ScriptStore.script(named: "universal.js") else {
+                return QEMUPrewarmOutcome(ok: false, message: "script universal.js introuvable dans l'application")
+            }
+            guard let scriptText = String(data: script.data, encoding: .utf8), !scriptText.isEmpty else {
+                return QEMUPrewarmOutcome(ok: false, message: "script universal.js illisible")
+            }
+            guard let pairingData = try? Data(contentsOf: configuration.pairingFileURL), !pairingData.isEmpty else {
+                return QEMUPrewarmOutcome(ok: false, message: "fichier d'appairage illisible (\(configuration.pairingFileURL.lastPathComponent))")
+            }
+            installTrapGuard()
+            let deviceHost = configuration.targetIPAddress
+            let port = RemotePairingPortResolver.resolve(targetIPAddress: deviceHost,
+                                                         portOverride: configuration.portOverride)
+            let launch = try SelfJITHelper.launch(pid: Int32(getpid()), script: scriptText,
+                                                  pairingData: pairingData, host: deviceHost,
+                                                  port: port, hostname: "StikDebug")
+            if let startError = launch.waitForStart(timeout: 15.0) {
+                return QEMUPrewarmOutcome(ok: false, message: startError)
+            }
+            LogManager.shared.addInfoLog("Moteur QEMU : aide JIT démarrée (pid \(launch.helperProcessID)) — attache du débogueur à Note's en cours.")
+            let attached = SelfJIT.waitForDebuggerAttachment(timeout: SelfJIT.attachConfirmationTimeout,
+                                                             shouldContinue: { !launch.failedEarly })
+            guard attached else {
+                let detail = launch.errorText ?? "CS_DEBUGGED non posé (attache non confirmée)"
+                _ = launch.waitForResponse(timeout: 5.0)
+                return QEMUPrewarmOutcome(ok: false, message: "attache du débogueur impossible : \(detail)")
+            }
+            let ok = prewarm(bytes)
+            detach()
+            let response = launch.waitForResponse(timeout: 180.0)
+            let helperDetail = response?.message ?? launch.errorText ?? "pas de réponse de l'aide JIT"
+            if ok {
+                let message = "région JIT QEMU prête (\(bytes >> 20) Mio) — \(helperDetail)"
+                LogManager.shared.addInfoLog("Moteur QEMU : \(message)")
+                return QEMUPrewarmOutcome(ok: true, message: message)
+            }
+            return QEMUPrewarmOutcome(ok: false, message: "husk_ios_jit_prewarm a échoué — \(helperDetail)")
+        } catch {
+            return QEMUPrewarmOutcome(ok: false, message: error.localizedDescription)
+        }
+    }
+
     /// Choisit le script selon le mode : explicite (`scriptData`), forcé
     /// (universal.js / legacy.js), ou Auto (Note's TXM → universal.js pour le
     /// substrat self-JIT ; autre app → script assigné / auto de l'app).

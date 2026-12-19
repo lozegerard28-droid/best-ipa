@@ -16,10 +16,10 @@ import UIKit
 /// Le choix « Moteur APK / Translation layer » est TOUJOURS visible dans Note's
 /// (à l'import et dans la fiche de l'app) : toutes les fonctions de Husk vivent
 /// dans Note's, sans interface Husk séparée et sans téléchargement d'IPA Husk.
-/// Tant que le moteur intégré à Note's ne démarre pas encore, `isExecutionEnabled`
-/// reste false : la vue de lancement et la fiche le disent clairement.
+/// Depuis 2.6.0, le moteur APK (QEMU embarqué, M3/M4) démarre réellement dans
+/// Note's ; le translation layer (M6) reste à intégrer (2.7.0).
 enum AndroidEngineFeature {
-    static let isExecutionEnabled = false
+    static let isExecutionEnabled = true
 }
 
 // MARK: - Méthode de lancement (les deux solutions de Husk)
