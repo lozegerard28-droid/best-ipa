@@ -147,13 +147,22 @@
       "name": "Note's",
       "bundleIdentifier": "com.anonymousdev-1.note-s",
       "developerName": "anonymousdev-1",
-      "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
-      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — beta StikKit (phase A de l'intégration) :\n• Onglet Outils : appairage sur l'appareil, activation du JIT, console, processus, infos appareil, simulation GPS, scripts, profils et expirations — nativement, sans autre app.\n• Onglet Husk : bibliothèque Android avec import .apk / .xapk / .apkm / .apks (les moteurs d'exécution arrivent avec la phase suivante).\n• Réglages › Débogage & Android.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Le code secret, les notes et les apps invitées existants sont conservés à la mise à jour.",
+      "subtitle": "Lanceur d'apps caché — JIT, Android natif (translation layer), pas Apple Santé, VPN intégré, GPS hors ligne.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — 2.8.4 :\n• Pas dans Apple Santé via HealthKit (source Note's) : ajout automatique proportionnel à la distance pendant une simulation de marche, et Outils › Ajouter des pas pour ajouter un nombre exact de pas (blocs progressifs aléatoires, durée proportionnelle).\n• Translation layer natif pour les apps Android (le moteur APK/émulation est retiré).\n• Onglet Outils : appairage sur l'appareil, JIT, console, processus, infos appareil, GPS hors ligne, scripts, profils.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Les données existantes sont conservées à la mise à jour.",
       "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
       "tintColor": "#FF9500",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
+        {
+          "version": "2.8.4",
+          "buildVersion": "270",
+          "date": "2026-12-19T20:14:13Z",
+          "localizedDescription": "**Note's 2.8.4** (270) — Pas dans Apple Santé (auto marche + ajout manuel) et suppression du moteur\n\n• APPLE SANTÉ (HealthKit, Note's comme source, sans Raccourcis ni saisie manuelle) : pendant une simulation d'itinéraire à pied, les pas sont ajoutés progressivement au prorata de la distance (~1 330 pas/km), par petits blocs aléatoires.\n• Outils › Ajouter des pas : saisis le nombre exact de pas voulu ; Note's calcule une durée proportionnelle (~110 pas/min) et répartit les pas en petits blocs de taille aléatoire à intervalles légèrement variables, jusqu'au total exact. L'opération est indépendante du simulateur GPS.\n• Autorisation demandée au premier usage (Réglages › Santé › Note's › Pas en écriture). Le profil d'installation doit conserver le droit HealthKit (Impactor/iloader ; SideStore peut le retirer).\n• MOTEUR APK RETIRÉ : plus d'émulation ni de disque de 2,06 Go à télécharger, plus de choix de méthode à l'import ; le translation layer natif reste le seul mode. Le disque déjà présent (Documents/NotesAndroid) est supprimé au lancement.\n• IPA plus léger (~104 Mo au lieu de ~126 Mo). Inclut la 2.8.3 : tracé d'itinéraire visible au-dessus des tuiles et panneau du bas compact.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.4.ipa",
+          "size": "103783567",
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.8.3",
           "buildVersion": "269",
