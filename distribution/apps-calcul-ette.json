@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.7.1",
+          "buildVersion": "265",
+          "date": "2026-12-19T16:45:41Z",
+          "localizedDescription": "**Note's 2.7.1** (265) — Moteur APK : Android complet automatique\n\n• Le disque Android (LineageOS 23.2 arm64, 2,06 Go) est téléchargé automatiquement au premier lancement (manifeste par défaut https://anonymousdev-1.pages.dev/guest/manifest.json, vérification taille + SHA-256) → Android démarre sur « Moteur APK ».\n• Progression du téléchargement (%, Mo) dans la vue de lancement.\n• Test moteur Alpine (hors ligne) : s'arrête dès « Mounting boot media: failed » avec le verdict « Moteur QEMU prouvé » — plus d'attente infinie.\n• Détection de blocage (3 min sans sortie série, plafond 18 min) + arrêt propre du moteur + bouton « Arrêter ».\n• Inchangé : translation layer (M6) 2.7.0, JIT 256 Mio via l'aide JIT.\n• Build 44ae73f — SHA-256 6239b369457d3b2a… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.1.ipa",
+          "size": "125678104",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.7.0",
           "buildVersion": "264",
           "date": "2026-12-19T15:36:27Z",

@@ -545,3 +545,12 @@ Agent: A
 - R2/Dropbox/GitHub-dependency: all retired for D7; hosting is OWNER-OWNED (Tigris org loze.gerard28) behind OUR domain.
 
 Agent: A
+
+## [2026-12-19 16:46 UTC] Agent B (Freebuff) — 2.7.1/265 (release `v2.7.1`) : Moteur APK — disque Android téléchargé par défaut, progression, détection de blocage, test Alpine arrêté net, bouton Arrêter
+- `guestManifestURL()` : URL par défaut `https://anonymousdev-1.pages.dev/guest/manifest.json` (surcharge notes.guestManifestURL / NotesGuestManifestURL conservée). Le lancement « Moteur APK » télécharge le disque Android (2,06 Go, vérif taille + SHA-256 + qcow2) et démarre Android/LineageOS au lieu de retomber sur le test Alpine. URL inchangée : le worker v2 de A (Tigris, proxy signé) la sert déjà en E2E vert.
+- Progression du téléchargement (%, Mo) dans la vue de lancement (DownloadProgressBox, URLSessionDownloadDelegate) ; messages d'erreur français clairs (manifeste injoignable, téléchargement interrompu).
+- Journal du test moteur (appareil, 2.7.0) : noyau + init OK, virtio-gpu/tablette/clavier détectés, « Mounting boot media: failed. » — c'était le test Alpine sans disque. Correctif : le tailer s'arrête sur cette ligne (ou 40 s sans sortie) et affiche « Moteur QEMU prouvé » ; en mode Android, blocage après 3 min sans sortie série, plafond 18 min ; arrêt propre via `qemu_system_shutdown_request` (dlsym) ; bouton « Arrêter » dans l'écran moteur.
+- CI run 50512422398 @ `44ae73f` : job principal vert (type-check, archive, garde). IPA vérifiée : 2.7.1/265, 125 678 104 o, sha256 `6239b369…fcd551`, marqueurs URL manifeste / qemu_system_shutdown_request / « Moteur QEMU prouvé » / TL présents. Release `v2.7.1` publiée (notes_app, non-draft, non-prerelease, latest), téléchargement public re-haché identique ; out/Notes.ipa mis à jour ; distribution main (apps.json 2.7.1, apps-calcul-ette.json, _worker.js `/notes-2.7.1.ipa`, sur la base du worker v2 Tigris de A).
+- Branche `feat/d7-tigris` (`78211cc`) : patch worker SigV4 équivalent, superseded par le worker v2 déjà déployé par A (conservée comme référence, non fusionnée). Limites : pas de manette ; test appareil 2.7.1 attendu.
+
+Agent: B
