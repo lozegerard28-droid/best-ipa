@@ -1206,7 +1206,7 @@ struct LocationSimulationView: View {
             VStack(spacing: 0) {
                 Spacer()
 
-                VStack(spacing: 12) {
+                VStack(spacing: 8) {
                     if isImportingCoordinates {
                         ProgressView("Import des coordonnées…")
                             .font(.footnote)
@@ -1218,10 +1218,10 @@ struct LocationSimulationView: View {
                         pinControls
                     }
                 }
-                .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+                .padding(10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
             }
         }
         .safeAreaInset(edge: .top) {
@@ -2121,41 +2121,38 @@ struct LocationSimulationView: View {
 
     private var liveSpeedControls: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Button {
                     changePlaybackSpeed(increase: false)
                 } label: {
-                    Label("Moins vite", systemImage: "minus.circle")
+                    Image(systemName: "minus.circle")
                 }
                 .disabled(playbackSpeed.multiplier <= RoutePlaybackSpeedControl.minimumMultiplier + 0.001)
                 .accessibilityLabel("Ralentir la simulation")
 
-                Text("Vitesse ×\(RouteSpeedParser.formatMultiplier(playbackSpeed.multiplier))")
-                    .font(.footnote.monospaced().weight(.semibold))
-                    .frame(minWidth: 92)
+                Text("×\(RouteSpeedParser.formatMultiplier(playbackSpeed.multiplier))")
+                    .font(.caption.monospaced().weight(.semibold))
+                    .frame(minWidth: 52)
 
                 Button {
                     changePlaybackSpeed(increase: true)
                 } label: {
-                    Label("Plus vite", systemImage: "plus.circle")
+                    Image(systemName: "plus.circle")
                 }
                 .disabled(playbackSpeed.multiplier >= RoutePlaybackSpeedControl.maximumMultiplier - 0.001)
                 .accessibilityLabel("Accélérer la simulation")
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
-            Text("La vitesse peut être augmentée ou réduite pendant tout le trajet.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            .controlSize(.mini)
         }
     }
 
     private var routeControls: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 6) {
             Text(routeStatusText)
-                .font(.footnote)
+                .font(.caption2)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
 
             if isPrefetchingRouteSpeeds, let percent = routeSpeedPrefetchPercent {
                 ProgressView(value: Double(percent), total: 100)
@@ -2166,10 +2163,10 @@ struct LocationSimulationView: View {
             }
             if !isLoadingRoute, let routeSummaryText {
                 Text(routeSummaryText)
-                    .font(.footnote.monospaced())
+                    .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
 
             if let routeExtensionNotice {
@@ -2179,7 +2176,7 @@ struct LocationSimulationView: View {
                     .multilineTextAlignment(.center)
             }
 
-            if travelMode == .driving, routePlan != nil {
+            if travelMode == .driving, routePlan != nil, !isRouteRunning {
                 routeAttributionLink
             }
 
@@ -2187,36 +2184,38 @@ struct LocationSimulationView: View {
                 liveSpeedControls
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     presentRoutePreview()
                 } label: {
-                    Label("Aperçu de l'itinéraire", systemImage: "map")
-                        .font(.footnote.weight(.medium))
+                    Label("Aperçu", systemImage: "map")
+                        .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .disabled(routePlan == nil || isBusy || isRouteRunning)
 
                 Button {
                     showRouteSettings = true
                 } label: {
-                    Label("Réglages du trajet", systemImage: "slider.horizontal.3")
-                        .font(.footnote.weight(.medium))
+                    Label("Réglages", systemImage: "slider.horizontal.3")
+                        .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.mini)
                 .disabled(isBusy || isRouteRunning || isLoadingRoute || isPrefetchingRouteSpeeds)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button("Arrêter", action: clear)
                     .buttonStyle(.bordered)
+                    .controlSize(.small)
                     .tint(.red)
                     .disabled(!pairingExists || isBusy || !hasActiveSimulation)
 
                 Button("Démarrer l'itinéraire", action: simulateRoute)
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                     .disabled(!canStartRouteSimulation)
 
                 resetSelectionButton
