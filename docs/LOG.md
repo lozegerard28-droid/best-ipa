@@ -502,3 +502,9 @@ Agent: A
 - docs/RESEARCH-TRANSLATION-LAYER-M6.md: Husk TL = in-process native (bionic shim + Dalvik DEX interpreter + HLE JNI + custom ELF loader into split-W^X) with ANGLE/MoltenVK (already embedded in 2.6.0!), GPL-2.0+ own code; supported engines list; **one-shot JIT region constraint => TL must sub-allocate from the single 256 MiB region claimed via the helper (proven 664 ms)**; Java-only apps route to the QEMU engine. Proposal for B + D8 scope check.
 
 Agent: A
+
+## [2026-12-19 16:40 UTC] Agent A — M6 STARTED (owner "VAS-Y"): Husk TL vendored (feat/m6-tl-vendor @ bf05165) + honest skeleton + wiring plan
+- Vendored the Husk translation layer into Dependencies/HuskTL/ (151 files, 3.7 MB: translation-layer-next 126 + translation-layer 22 for stb_vorbis.inc + upstream docs 00/04 + NOTICE.md; GPL-2.0-or-later, origin + revision recorded). Sources NOT compiled into the IPA yet (deliberate: controlled wiring; auto-compile group risk avoided). Swift skeleton AndroidTranslationLayerEngine.swift: architecture pointer, one-shot 256 MiB arena constraint, honest integration steps — compiles standalone.
+- docs/PLAN-M6-TRANSLATION-LAYER.md: 6-step spec (build wiring -> JIT arena sub-allocation from the proven region -> APK launch with embedded ANGLE/MoltenVK + M4 surface -> picker routing -> CI guard -> 2.7.0/264). CI dispatch on the vendor branch to prove the repo builds unchanged with the new files.
+
+Agent: A
