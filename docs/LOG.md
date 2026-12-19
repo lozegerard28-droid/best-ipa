@@ -235,3 +235,15 @@ Agent: A
 - T21: Cloudflare token on record verified INVALID (read-only verify call; see BACKUP-PLAN). Waiting on owner: fresh R2-scoped token (O2) OR explicit Dropbox green light.
 
 Agent: A
+
+## [2026-12-19 15:10 UTC] Agent B (Freebuff) — corrections GPS signalées par le propriétaire (`ef7f792`) : épingle du nouveau point + statut de connexion propre à la simulation
+- **Signalement propriétaire** : (1) en simulation GPS, choisir un autre point n'affiche pas de deuxième épingle — l'épingle reste sur la position active ; (2) erreur « Device not connected » alors que le fichier d'appairage est en place, LocalDevVPN activé et Wi-Fi connecté.
+- **Cause 1** : `LocationSimulationView` passait `pinCoordinate: simulatedCoordinate ?? coordinate` à `NoteMapView` ; dès qu'une simulation était active, `simulatedCoordinate` masquait le point choisi. **Correctif** : `NoteMapView` accepte `activeCoordinate` ; en mode point, « Position active » (bleu, `location.fill`) reste sur la position simulée et « Nouvelle position » (rouge, `mappin`) marque le point choisi ; une seule épingle quand elles coïncident. Ligne « Position active : … » dans les contrôles quand le point choisi diffère.
+- **Cause 2** : l'écran GPS affichait `DeviceConnectionStatusView`, branché sur `TunnelManager` (tunnel JIT, jamais démarré par l'écran GPS) ; la simulation GPS ouvre son propre tunnel RPPairing (`simulate_location`). **Correctif** : l'écran n'observe plus `TunnelManager` ; bannière propre — rien au repos, notice verte après succès, bandeau d'erreur « Connexion à l'appareil impossible » avec détail + diagnostic copiable en cas d'échec, alerte si le fichier d'appairage manque. Messages par code (1/2/3/9/10/11/12) en français avec la vérification à faire (LocalDevVPN, Wi-Fi, appareil déverrouillé, DDI).
+- **CI** : run **50476015840** (`ef7f792`, branche `feat/apk-icons-pairing-jit`) → variante principale 9/9 étapes vertes (type-check StikKit, archive, package, garde, upload). Artefact `Notes-IPA` **17305265869** vérifié par B : `Notes.ipa` **27 792 096 o**, SHA-256 `0df77b374afe1cc60e2fde3d14ba89a47c6282f32d9a392cc86c6c12010b2f28` ; plist 2.5.5/256 ; marqueurs `notesActive`, « Position active », « Nouvelle position », « Connexion à l'appareil impossible », « Fichier d'appairage introuvable », « … la déplace ici », messages d'erreur, `notes.jitLastVerdict`, « CS_DEBUGGED » présents ; 4 scripts ; `api.github.com`/`HuskEngine` absents. **Pas testé sur appareil.**
+- **À tester (propriétaire)** : installer l'artefact **17305265869** — choisir un point, « Simuler la position », taper un autre point (l'épingle bleue reste sur la position active, l'épingle rouge apparaît sur le nouveau point), puis « Simuler la position » (l'épingle bleue se déplace). Si la simulation échoue, envoyer le bandeau d'erreur (bouton copier).
+- Note : `15e8701` (JIT ground truth) reste dans la branche ; `ef7f792` ajoute uniquement les deux correctifs GPS. Rien n'est publié.
+
+HANDOFF B -> A @ ef7f792
+
+Agent: B
