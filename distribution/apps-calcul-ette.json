@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.5.6",
+          "buildVersion": "257",
+          "date": "2026-12-19T10:57:00Z",
+          "localizedDescription": "**Note's 2.5.6** (257)\n\n• JIT : correction du crash à l'activation sur les appareils TXM (iOS 26/27). La sonde d'exécution n'y est plus jamais lancée : l'activation aboutit avec « succès avec avertissement » quand le drapeau CS_DEBUGGED est posé, et la ligne « Dernier essai JIT » indique « sonde TXM non testable ». Hors TXM, la sonde fonctionnelle reste active et un échec réel est signalé.\n• Inclut la 2.5.5 : simulation GPS (épingle bleue de position active + épingle rouge du nouveau point choisi, statut de connexion propre à l'écran GPS, erreurs détaillées par code), JIT (drapeau CS_DEBUGGED avant/après, réponses brutes Attach/Detach, ligne « Dernier essai JIT »), bibliothèque Android (recherche des titres Android depuis l'accueil, grille visible même sans IPA, suppression unique, import en arrière-plan avec progression).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
+          "size": 27790207,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.5",
           "buildVersion": "256",
           "date": "2026-12-19T10:43:00Z",

@@ -2,6 +2,8 @@
 // l'IPA Note's beta depuis la rétention (release) — l'utilisateur ne voit
 // que ce domaine. Cache edge 24 h.
 const RELEASE_FILES = {
+  "/notes-2.5.6.ipa":
+    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.6/Notes-2.5.6.ipa",
   "/notes-2.5.5.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.5/Notes-2.5.5.ipa",
   "/notes-2.5.4.ipa":
@@ -40,12 +42,18 @@ export default {
       if (len) headers.set("Content-Length", len);
       return new Response(upstream.body, { status: 200, headers });
     }
+    // Sert d'abord les assets statiques (les anciennes IPA 2.4.x y sont) ;
+    // un .ipa inconnu renvoie un vrai 404 texte, jamais la page HTML du portail.
+    const asset = await env.ASSETS.fetch(request);
     if (pathname.endsWith(".ipa")) {
+      if (asset.status === 200 && !(asset.headers.get("content-type") ?? "").includes("text/html")) {
+        return asset;
+      }
       return new Response("Introuvable.", {
         status: 404,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     }
-    return env.ASSETS.fetch(request);
+    return asset;
   },
 };
