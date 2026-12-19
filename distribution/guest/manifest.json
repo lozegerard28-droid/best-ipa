@@ -1,0 +1,19 @@
+{
+  "generation": "v12",
+  "image": {
+    "file": "vda-v12.qcow2",
+    "sha256": "a8dbaecc8fdcd682991b078d6bbb7df6972e459208634fa8dcbad24f17208d6a",
+    "size": 2057568256
+  },
+  "snapshot": {
+    "parts": [
+      "vdb-snapshot-v10.qcow2.gz.00",
+      "vdb-snapshot-v10.qcow2.gz.01"
+    ],
+    "sha256": "9d7cb0bbf259af2a45be3d381b8507a98b40cdfab547450d41b4383d01814cff",
+    "size": 2184072356,
+    "guestMiB": 4096,
+    "xres": 360,
+    "yres": 800
+  }
+}

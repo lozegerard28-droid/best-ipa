@@ -1,0 +1,327 @@
+{
+  "name": "anonymousdev-1",
+  "identifier": "com.calcul-ette.source",
+  "sourceURL": "https://anonymousdev-1.pages.dev/apps.json",
+  "subtitle": "Source officielle des apps iOS d'anonymousdev-1 — mises à jour automatiques.",
+  "description": "Official source of anonymousdev-1's iOS apps: Note's, La Calculatrice, calcul'ette, SnapFill. Automatic updates in SideStore and AltStore. Source officielle des apps iOS d'anonymousdev-1 : Note's, La Calculatrice, calcul'ette, SnapFill. Mises à jour automatiques dans SideStore et AltStore.",
+  "website": "https://anonymousdev-1.pages.dev",
+  "tintColor": "#0A6CFF",
+  "iconURL": "https://anonymousdev-1.pages.dev/logo.png",
+  "apps": [
+    {
+      "name": "calcul'ette",
+      "bundleIdentifier": "com.anonymousdev-1.calcul-ette",
+      "developerName": "anonymousdev-1",
+      "subtitle": "18+ · Native video player hidden behind a calculator. Lecteur vidéo natif caché derrière une calculatrice.",
+      "localizedDescription": "🔞 18+ ONLY. A 100 % native iOS video player for Pornhub, hidden behind a working calculator. Unofficial client, not affiliated with Pornhub / Aylo.\n\n• Real calculator — operations, percent, sign flip. Only a calculator when opened: nothing suspicious.\n• Your code + “=” opens the player instantly, full screen. Code length: 4, 6, 8 digits or custom.\n• Home, Suggestions with infinite scroll, Shorties, search, account, history, playlists.\n• Encrypted offline downloads (AES-256) with auto-resume, speed and time remaining.\n• Optional recording during playback (camera only when you tap Record).\n• External VPN check, 34 languages, iPhone SE to iPad Pro 13\".\n\n—\n\n🔞 RÉSERVÉ AUX 18 ANS ET PLUS. Un lecteur vidéo iOS 100 % natif pour Pornhub, caché derrière une calculatrice qui fonctionne. Client non officiel, sans lien avec Pornhub / Aylo.\n\n• Calculatrice réelle — opérations, pourcentage, opposé. Rien qu'une calculatrice à l'ouverture : rien de suspect.\n• Votre code + « = » ouvre instantanément le lecteur, en plein écran. Code de 4, 6 ou 8 chiffres, ou longueur libre.\n• Accueil, Suggestions en défilement infini, Shorties, recherche, compte, historique, playlists.\n• Téléchargements hors ligne chiffrés (AES-256) avec reprise automatique, vitesse et temps restant.\n• Enregistrement optionnel pendant la lecture (caméra seulement quand vous touchez Filmer).\n• Vérification du VPN externe, 34 langues, de l'iPhone SE à l'iPad Pro 13\".",
+      "iconURL": "https://anonymousdev-1.pages.dev/icon.png",
+      "tintColor": "#F7931E",
+      "category": "entertainment",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "4.6.16",
+          "buildVersion": "78",
+          "date": "2026-12-17T17:31:11Z",
+          "localizedDescription": "**calcul'ette 4.6.16**\n\n• **Anti-voile côté page** : le site floutait lui-même la page de connexion (même avec les cookies d'âge). La WebView plante maintenant les cookies d'âge AVANT le JS du site, accepte automatiquement l'avertissement d'âge (flux officiel) et force l'affichage net tant que le voile réapparaît — la page reste entière, nette et cliquable.\n\n**calcul'ette 4.6.16**\n\n• **Page-side anti-veil**: the site blurred the login page itself (even with age cookies). The WebView now plants age cookies BEFORE the site's JS, auto-accepts the age notice (official flow) and forces a clear display whenever the veil reappears — the page stays whole, sharp and clickable.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.16.ipa",
+          "size": 3031807,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.15",
+          "buildVersion": "77",
+          "date": "2026-12-17T17:13:58Z",
+          "localizedDescription": "**calcul'ette 4.6.15**\n\n• **Plus de voile sur le site à la connexion** : les cookies d'âge et de consentement (mécanisme des anciennes versions) sont créés avant d'ouvrir la page — le site n'affiche plus son écran d'avertissement qui floutait toute la page.\n\n**calcul'ette 4.6.15**\n\n• **No more site veil at web login**: age and consent cookies (the original mechanism) are now created before opening the page — the site no longer shows its age warning that blurred the whole page.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.15.ipa",
+          "size": 3032000,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.14",
+          "buildVersion": "76",
+          "date": "2026-12-17T16:58:49Z",
+          "localizedDescription": "**calcul'ette 4.6.14**\n\n• **La connexion sur le site s'ouvre dans sa propre fenêtre**, au niveau le plus haut — aucun voile ou flou ne peut plus la recouvrir.\n• Le flou de confidentialité est interdit pendant qu'un écran est présenté.\n\n**calcul'ette 4.6.14**\n\n• **Web login opens in its own top-level window** — no veil or blur can ever cover it again.\n• Privacy blur is forbidden while a screen is presented.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.14.ipa",
+          "size": 3031716,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.13",
+          "buildVersion": "75",
+          "date": "2026-12-17T16:49:53Z",
+          "localizedDescription": "**calcul'ette 4.6.13**\n\n• **Correctif** : l'app plantait à l'ouverture de l'écran « Connexion ». Il s'ouvre désormais normalement, avec l'explication de la connexion web sous « Se connecter via le site ».\n\n**calcul'ette 4.6.13**\n\n• **Fix**: the app crashed when opening the Login screen. It now opens normally, with the web-login explanation under \"Sign in via the website\".",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.13.ipa",
+          "size": 3029803,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.12",
+          "buildVersion": "74",
+          "date": "2026-12-17T16:16:25Z",
+          "localizedDescription": "**calcul'ette 4.6.12**\n\n• **Écran de connexion sur le site : plus aucun texte** — la page s'affiche entièrement, claire et cliquable.\n• L'explication vit désormais sur l'écran de connexion natif, avant d'ouvrir le site.\n\n**calcul'ette 4.6.12**\n\n• **Web login screen: no more overlay text** — the page shows fully, clear and tappable.\n• The explanation moved to the native login screen, before opening the site.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.12.ipa",
+          "size": 3029715,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.11",
+          "buildVersion": "73",
+          "date": "2026-12-17T16:03:23Z",
+          "localizedDescription": "**calcul'ette 4.6.11**\n\n• **Connexion sur le site réparée** : les boutons « Annuler » et « Terminé » s'affichent désormais (l'écran était sans barre de navigation, donc sans issue).\n• **Plus de flou persistant** sur la connexion web.\n\n**calcul'ette 4.6.11**\n\n• **Web login fixed**: Cancel and Done buttons now show (the screen had no navigation bar and was inescapable).\n• No more stuck privacy blur over the web login.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.11.ipa",
+          "size": 3029993,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.9",
+          "buildVersion": "71",
+          "date": "2026-12-17T15:26:19Z",
+          "localizedDescription": "**calcul'ette 4.6.9**\n\n• **Nouvelle source de mise à jour par défaut** : anonymousdev-1.pages.dev/apps.json (le portail général).\n• Code identique à la 4.6.3.\n\n**calcul'ette 4.6.9**\n\n• **New default update source**: anonymousdev-1.pages.dev/apps.json (the general portal).\n• Same code as 4.6.3.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.9.ipa",
+          "size": 3029446,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.3",
+          "buildVersion": "65",
+          "date": "2026-12-16T18:16:04Z",
+          "localizedDescription": "**calcul'ette 4.6.3**\n\n• La source de mise à jour par défaut est désormais **calcul-ette.pages.dev/apps.json** — la vérification au démarrage fonctionne dès l'installation, sans réglage.\n• L'adresse reste modifiable : Réglages › Mise à jour de l'app › « Adresse de la source ».",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.3.ipa",
+          "size": 3029449,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "4.6.2",
+          "buildVersion": "64",
+          "date": "2026-12-16T14:19:59Z",
+          "localizedDescription": "**calcul'ette 4.6.2**\n\n• Nouveau : l'adresse de la source de mise à jour se règle dans Réglages › Mise à jour de l'app (« Adresse de la source ») — validation https, bouton Réinitialiser, vérification immédiate après enregistrement.\n• Connexion web pour les iPhone sous iOS 15 (introduit en 4.6.1).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.2.ipa",
+          "size": 3029423,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "4.6.16",
+      "versionDate": "2026-12-17T17:31:11Z",
+      "versionDescription": "calcul'ette 4.6.16 — anti-voile côté page : le site ne floute plus la connexion web.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.16.ipa",
+      "size": 3031807
+    },
+    {
+      "name": "SnapFill",
+      "bundleIdentifier": "com.anonymousdev-1.snapfill",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Restauration de Snapflamme pré-remplie de bout en bout — zéro re-saisie.",
+      "localizedDescription": "SnapFill pré-remplit TOUT le formulaire de restauration de Snapflamme de Snapchat depuis un profil : e-mail de contact, pseudo Snapchat, e-mail du compte, numéro mobile, description. Multi-profils (créer, éditer, supprimer, profil actif) et liste de pseudos enregistrés pour pré-remplir le nom de l'ami·e.\n\nSeuls deux champs restent libres au moment de l'envoi : le type de conversation (ami·e ou groupe) et le nom de l'ami·e / du groupe.\n\nLa soumission est RÉELLE : Snapchat ne traite le ticket qu'avec un jeton de sécurité (reCAPTCHA) VALIDE, que seule une vraie page peut produire — SnapFill l'affiche dans une WebView visible chargée de help.snapchat.com, récupère le jeton, puis envoie le ticket via l'API officielle avec toutes les valeurs pré-remplies. Zéro saisie manuelle, zéro service payant.",
+      "iconURL": "https://anonymousdev-1.pages.dev/snapfill-icon.png",
+      "tintColor": "#FCC308",
+      "category": "utilities",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "2.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-17T18:13:57Z",
+          "localizedDescription": "**SnapFill 2.0.0 — RECODAGE COMPLET**\n\n• Pré-remplissage total depuis vos profils (multi-profils, pseudos enregistrés) — seuls le type de conversation et le nom de l'ami·e / du groupe restent à choisir.\n• Jeton de sécurité reCAPTCHA généré sur la VRAIE page de l'assistance Snapchat (WebView visible) — les tickets sans jeton valide sont ignorés par Snapchat.\n• Soumission via l'API officielle avec toutes les valeurs pré-remplies + jeton valide.\n• Compatibilité iOS 15 et plus. Vos profils 1.x sont conservés.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/snapfill-2.0.0.ipa",
+          "size": 1726133,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "1.9.10",
+          "buildVersion": "1",
+          "date": "2026-12-17T18:04:35Z",
+          "localizedDescription": "**SnapFill 1.9.10** — premier build du code recodé (2.0.0 suit immédiatement, même code).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/snapfill-1.9.10.ipa",
+          "size": 1726135,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "2.0.0",
+      "versionDate": "2026-12-17T18:13:57Z",
+      "versionDescription": "SnapFill 2.0.0 — recodage complet : pré-remplissage total + jeton valide sur vraie page + soumission API.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/snapfill-2.0.0.ipa",
+      "size": 1726133
+    },
+    {
+      "name": "Note's",
+      "bundleIdentifier": "com.anonymousdev-1.note-s",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Lanceur d'apps caché — débogage, JIT et Android natifs, VPN intégré, GPS hors ligne.",
+      "localizedDescription": "Note's : lanceur d'applications caché derrière une vraie app Notes. Écran d'accueil façon iOS 26 (Liquid Glass), apps invitées lancées sans installation, code secret + Face ID, onglet Sources, tweaks.\n\nNOUVEAU — beta StikKit (phase A de l'intégration) :\n• Onglet Outils : appairage sur l'appareil, activation du JIT, console, processus, infos appareil, simulation GPS, scripts, profils et expirations — nativement, sans autre app.\n• Onglet Husk : bibliothèque Android avec import .apk / .xapk / .apkm / .apks (les moteurs d'exécution arrivent avec la phase suivante).\n• Réglages › Débogage & Android.\n\nIPA non signée (iOS 15 et plus) — à re-signer avec SideStore, AltStore ou TrollStore. Le code secret, les notes et les apps invitées existants sont conservés à la mise à jour.",
+      "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
+      "tintColor": "#FF9500",
+      "category": "utilities",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "2.7.1",
+          "buildVersion": "265",
+          "date": "2026-12-19T16:45:41Z",
+          "localizedDescription": "**Note's 2.7.1** (265) — Moteur APK : Android complet automatique\n\n• Le disque Android (LineageOS 23.2 arm64, 2,06 Go) est téléchargé automatiquement au premier lancement (manifeste par défaut https://anonymousdev-1.pages.dev/guest/manifest.json, vérification taille + SHA-256) → Android démarre sur « Moteur APK ».\n• Progression du téléchargement (%, Mo) dans la vue de lancement.\n• Test moteur Alpine (hors ligne) : s'arrête dès « Mounting boot media: failed » avec le verdict « Moteur QEMU prouvé » — plus d'attente infinie.\n• Détection de blocage (3 min sans sortie série, plafond 18 min) + arrêt propre du moteur + bouton « Arrêter ».\n• Inchangé : translation layer (M6) 2.7.0, JIT 256 Mio via l'aide JIT.\n• Build 44ae73f — SHA-256 6239b369457d3b2a… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.1.ipa",
+          "size": "125678104",
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.7.0",
+          "buildVersion": "264",
+          "date": "2026-12-19T15:36:27Z",
+          "localizedDescription": "**Note's 2.7.0** (264) — Translation layer (M6) : runtime natif Husk 3.4 dans Note's\n\n• Le choix « Translation layer » lance réellement l'app : le code ARM64 tourne nativement dans Note's, sans invité QEMU (runtime natif Husk 3.4 compilé dans LiveContainerSwiftUI).\n• Moteurs choisis depuis l'APK : Unity, cocos2d-x, GameActivity (Minecraft), SDL3, Unreal Engine 4, Rockstar (GTA), Godot, NativeActivity, GameMaker, Flutter, et applications Java (Dalvik de Husk).\n• Écran Metal (ANGLE), tactile, clavier/texte, journal intégré, barre Note's (retour par touche à trois doigts).\n• Ressources embarquées : android-system/, java-runtime/, cacert.pem. Bundles .xapk/.apkm/.apks et OBB gérés. Même région JIT de 256 Mio que le moteur APK.\n• Refus honnête si l'APK n'est pas exécutable nativement (x86 seul, app web, sans code).\n• Build 0502a6d — SHA-256 144a2331715c675f… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.7.0.ipa",
+          "size": "125664764",
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.6.0",
+          "buildVersion": "263",
+          "date": "2026-12-19T14:10:47Z",
+          "localizedDescription": "**Note's 2.6.0** (263)\n\n• Moteur Android embarqué (M1/M3/M4) : la bibliothèque QEMU de Husk 3.4 est dans Note's (libqemu-aarch64-softmmu.dylib, ANGLE, MoltenVK, noyau Linux invité Alpine, firmware edk2, graines, pc-bios).\n• Lancement réel d'un APK : JIT (région de 256 Mio préparée via l'aide JIT), puis moteur QEMU, puis écran invité Metal (tactile + clavier matériel).\n• Android complet (LineageOS) quand le disque invité est présent ; sinon test moteur avec le noyau Linux invité Alpine embarqué.\n• Limites : disque invité Android (2,06 Go) pas encore hébergé ; translation layer natif (M6) prévu en 2.7.0. À tester sur appareil.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
+          "size": 67340944,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.11",
+          "buildVersion": "262",
+          "date": "2026-12-19T13:25:25Z",
+          "localizedDescription": "**Note's 2.5.11** (262)\n\n• Aide JIT séparée (JITHelper.appex) : un autre processus attache le débogueur à Note's, sert le protocole JIT, accorde la région de 256 Mio, puis se détache. Note's se fige quelques secondes (normal) puis reprend avec la région prête : l'auto-test brk #0xf00d tourne sans débogueur et le verdict devient « succès (JIT prouvé : 256 Mio prêts) ».\n• Région déjà prête : succès immédiat « JIT déjà prouvé », sans débogueur.\n• Échec de l'aide : l'erreur réelle s'affiche (« Aide JIT : … ») et la ligne « Dernier essai JIT » contient les réponses vAttach / D et la fin du journal du script.\n• Build aba3827 — SHA-256 e67b187794c2bd6a… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.11.ipa",
+          "size": 34978487,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.10",
+          "buildVersion": "261",
+          "date": "2026-12-19T12:10:06Z",
+          "localizedDescription": "**Note's 2.5.10** (261)\n\n• JIT TXM : le substrat self-JIT (brk #0xf00d) attend la confirmation d'attache jusqu'à 45 s après la connexion du tunnel (au lieu de 12 s depuis le début de l'activation) : plus de faux « attache non confirmée ».\n• Verdict honnête : CS_DEBUGGED posé + auto-test du substrat non exécuté = « succès avec avertissement » (plus le bloc d'erreur « could not confirm that it detached ») ; région déjà prête = succès ; vrai échec du substrat = échec explicite.\n• Trace script : « vAttach confirmé=oui/non ».\n• Inclut 2.5.9 (zoom GPS auto sur la position actuelle) et 2.5.8 → 2.5.5.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.10.ipa",
+          "size": 27819362,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.9",
+          "buildVersion": "260",
+          "date": "2026-12-19T11:51:17Z",
+          "localizedDescription": "**Note's 2.5.9** (260)\n\n• Simulation GPS : à l'ouverture du menu, la carte zoome automatiquement sur ta position actuelle (~1 km). La première fois, iOS demande l'autorisation « Localisation » ; un itinéraire ou une simulation en cours garde son cadrage.\n• Description de l'autorisation Localisation en français.\n• Inclut la 2.5.8 (JIT TXM : substrat brk #0xf00d + auto-test, verdict d'abord, champs substrat= et script=), la 2.5.7, la 2.5.6 et la 2.5.5.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
+          "size": 27814102,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.8",
+          "buildVersion": "259",
+          "date": "2026-12-19T11:43:57Z",
+          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT sur TXM (iOS 26/27) : la demande de région exécutable de 256 Mio via brk #0xf00d, l'alias inscriptible et l'auto-test ne sont plus bloqués par CS_DEBUGGED — l'auto-test est la preuve. Verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; …) ».\n• Un échec affiche d'abord le verdict (« Échec — … (substrat JIT : …) ») au lieu de l'erreur brute de debugserver qui masquait la cause.\n• « Dernier essai JIT » ajoute le champ script= (fin des journaux du script) pour diagnostiquer sur appareil.\n• Inclut 2.5.7 (substrat self-JIT), 2.5.6 (crash TXM corrigé) et 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.8.ipa",
+          "size": 27812331,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.7",
+          "buildVersion": "258",
+          "date": "2026-12-19T11:20:58Z",
+          "localizedDescription": "**Note's 2.5.7** (258)\n\n• JIT réel sur TXM (iOS 26/27) : région exécutable de 256 Mio préparée via le protocole brk #0xf00d (script universal.js), alias inscriptible (vm_remap) et auto-test qui exécute du code généré. Le verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; …) » n'est affiché que si l'auto-test réussit.\n• Détachement en « Socket(ConnectionReset) » : plus un échec bloquant quand l'auto-test a prouvé l'exécution (succès avec avertissement). CS_DEBUGGED réellement mesuré avant/après (il restait « ? » en 2.5.6).\n• « Dernier essai JIT » : champ substrat= (taille, rx/rw, durée ms, ou cause précise de l'échec).\n• Inclut la 2.5.6 (crash TXM corrigé) et la 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
+          "size": 27806218,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.6",
+          "buildVersion": "257",
+          "date": "2026-12-19T10:57:00Z",
+          "localizedDescription": "**Note's 2.5.6** (257)\n\n• JIT : correction du crash à l'activation sur les appareils TXM (iOS 26/27). La sonde d'exécution n'y est plus jamais lancée : l'activation aboutit avec « succès avec avertissement » quand le drapeau CS_DEBUGGED est posé, et la ligne « Dernier essai JIT » indique « sonde TXM non testable ». Hors TXM, la sonde fonctionnelle reste active et un échec réel est signalé.\n• Inclut la 2.5.5 : simulation GPS (épingle bleue de position active + épingle rouge du nouveau point choisi, statut de connexion propre à l'écran GPS, erreurs détaillées par code), JIT (drapeau CS_DEBUGGED avant/après, réponses brutes Attach/Detach, ligne « Dernier essai JIT »), bibliothèque Android (recherche des titres Android depuis l'accueil, grille visible même sans IPA, suppression unique, import en arrière-plan avec progression).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.6.ipa",
+          "size": 27790207,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.5",
+          "buildVersion": "256",
+          "date": "2026-12-19T10:43:00Z",
+          "localizedDescription": "**Note's 2.5.5** (256)\n\n• Simulation GPS : l'épingle bleue reste sur la position active et une épingle rouge marque le nouveau point choisi ; « Simuler la position » déplace ensuite la position active vers ce point. L'écran GPS affiche son propre état de connexion (plus de faux « Device not connected » quand LocalDevVPN et le Wi-Fi sont actifs) et des erreurs détaillées par code (LocalDevVPN, Wi-Fi, appareil déverrouillé, image du développeur).\n• JIT : le verdict repose sur le drapeau CS_DEBUGGED lu avant et après la session et sur une sonde d'exécution réelle ; si le détachement n'est pas confirmé mais que le JIT est prouvé actif, l'activation réussit avec un avertissement. La ligne « Dernier essai JIT » (Outils › JIT) montre le chemin, les réponses brutes Attach/Detach, le drapeau avant/après, la sonde et le verdict.\n• Bibliothèque Android : recherche des titres Android depuis l'accueil, grille visible même sans IPA importée, suppression unique (fiche, icône, fichier importé, OBB orphelins) et import en arrière-plan avec progression.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.5.ipa",
+          "size": 27792096,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.4",
+          "buildVersion": "255",
+          "date": "2026-12-19T08:26:00Z",
+          "localizedDescription": "**Note's 2.5.4** (255)\n\n• Lancement Android : choix de la méthode au premier appui — Moteur APK (émulation) ou Couche de traduction (natif) — puis lancement direct avec JIT si nécessaire.\n• Icônes réelles des titres Android extraites de l'APK (badge APK conservé).\n• JIT : en cas d'échec, les dernières réponses du débogueur s'affichent dans le message (diagnostic immédiat).\n• Appairage : import SideStore / « Ouvrir dans » avec validation, code d'appairage affiché, maintien actif.\n• Documents partagé : dépose d'un fichier d'appairage via Finder.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.4.ipa",
+          "size": 27682026,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.3",
+          "buildVersion": "254",
+          "date": "2026-12-18T22:20:00Z",
+          "localizedDescription": "**Note's 2.5.3**\n\n• Titres Android affichés DANS la bibliothèque (mêmes cases que les apps), badge APK visible sur chaque icône.\n• JIT corrigé : le script JIT (universel ou legacy selon le matériel) est désormais toujours appliqué — le détachement du débogueur est confirmé (fini « The debugger could not confirm that it detached from the app »).\n• Appairage : section Diagnostic avec test réel de la boucle locale (lockdownd 10.7.0.1) + état du fichier d'appairage + version iOS.\n• Documents partagé : dépose un fichier d'appairage depuis Finder/PC directement dans Note's (Fichiers › Note's).\n• Fiche Android : badge APK dans l'icône.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.3.ipa",
+          "size": 27506770,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.2",
+          "buildVersion": "253",
+          "date": "2026-12-18T21:45:00Z",
+          "localizedDescription": "**Note's 2.5.2**\n\n• Menu + : « Importer un APK (.apk/.xapk/.apkm/.apks) » sous l'option IPA.\n• Titres Android dans la bibliothèque (onglet Apps) avec badge APK, fiche de détail et partage.\n• Gestion Android dans Réglages — l'onglet dédié est retiré, Réglages est restauré.\n• Moteur Android téléchargeable depuis l'app (statut + progression).\n• Import manuel d'un fichier d'appairage (créé sur PC : iloader, idevicepair…) dans Outils et Appairage.\n• Appairage sur l'appareil : exigences iOS 26/27 documentées dans l'app.\n• GPS : prérequis explicites (fichier d'appairage + boucle locale LocalDevVPN).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.2.ipa",
+          "size": 27494416,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.1",
+          "buildVersion": "252",
+          "date": "2026-12-18T12:20:00Z",
+          "localizedDescription": "**Note's 2.5.1**\n\nMême contenu que la 2.5.0-beta.2, renumérotée pour que SideStore détecte la mise à jour (les suffixes pré-release semver n'étaient pas reconnus).\n\n• Boucle locale via LocalDevVPN : bouton « Activer et revenir dans Note's » (retour automatique).\n• Appairage : l'autre iPhone affiche « Pair with Note's ».\n• Cartes hors ligne : estimation en direct + téléchargement fonctionnels.\n• JIT interne, GPS carte + itinéraires, bibliothèque Android, console, processus, scripts.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.1.ipa",
+          "size": 27483485,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.0-beta.2",
+          "buildVersion": "251",
+          "date": "2026-12-18T08:45:00Z",
+          "localizedDescription": "**Note's 2.5.0-beta.2 — corrections après beta.1**\n\n• Boucle locale via LocalDevVPN (app gratuite, déjà installée chez toi) : la VPN embarquée est retirée car iOS ne l'autorise pas au sideload. Bouton « Activer et revenir dans Note's » : LocalDevVPN démarre le VPN et te ramène automatiquement (Wi-Fi requis pour l'activation).\n• Appairage : l'autre iPhone affiche maintenant « Pair with Note's » dans les réglages développeur.\n• Cartes hors ligne : l'estimation suit la carte en direct (déplacement/zoom) et le téléchargement fonctionne (vraie formule de tuiles, défaut zoom 10-15).\n• Toute la beta.1 : JIT interne, GPS carte + itinéraires, bibliothèque Android, console, processus.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.0-beta.2.ipa",
+          "size": 27410065,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.5.0-beta.1",
+          "buildVersion": "250",
+          "date": "2026-12-17T23:40:00Z",
+          "localizedDescription": "**Note's 2.5.0-beta.1 — débogage 100 % intégré (phases A+B+C)**\n\n• VPN Note's intégré : appairage, JIT et GPS fonctionnent SANS aucune autre app (l'extension VPN de boucle locale est embarquée dans l'app, inspirée de StosVPN/SideStore).\n• Appairage sur l'appareil : guide pas à pas avec prérequis VPN, génération sans ordinateur.\n• JIT interne : activation directe pour Note's et ses processus, script JS universel si besoin.\n• Simulation GPS avec carte : touche un point → « Simuler la position », itinéraires conduite/marche/course/vélo, favoris, import de coordonnées.\n• Cartes hors ligne : télécharge des zones à l'avance — la simulation GPS marche en mode avion.\n• Onglet Android : bibliothèque .apk/.xapk/.apkm/.apks + OBB, moteur téléchargé à la 1re exécution.\n• Console, processus, infos appareil, profils & expirations, scripts — tout est dans Outils.\n• Version 2.5.0 (build 250) — les 2.4.9 restent en historique.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.0-beta.1.ipa",
+          "size": 27442772,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.4.9-beta.1",
+          "buildVersion": "249",
+          "date": "2026-12-17T21:36:00Z",
+          "localizedDescription": "**Note's 2.4.9-beta.1 — phase A de l'intégration (StikKit)**\n\n• Onglet Outils : appairage sur l'appareil, JIT (méthode StikDebug), console, processus, infos appareil, simulation GPS, scripts, profils et expirations.\n• Onglet Husk : bibliothèque Android (.apk/.xapk/.apkm/.apks), import réel et persistant.\n• Réglages › Débogage & Android : accès rapide aux mêmes fonctions.\n• Toutes les fonctions 2.4.9 conservées (leurre Notes, code secret, sources, tweaks). C'est une beta : teste et signale tout souci.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.4.9-beta.1.ipa",
+          "size": 25381382,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.4.9",
+          "buildVersion": "249",
+          "date": "2026-12-13T19:26:44Z",
+          "localizedDescription": "**Note's 2.4.9 (stable — version d'origine)**\n\n• Bouton d'installation toujours présent (INSTALLER en gris si déjà installée, plus de « Ouvrir »).\n• Un tap sur un dépôt connecté ouvre sa page (comme SideStore).\n• MAJ dédiée aux mises à jour.\n\nVersion SANS l'intégration StikKit — conserve-la comme retour arrière si la beta te pose souci.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.4.9.ipa",
+          "size": 17412407,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "2.5.4",
+      "versionDate": "2026-12-19T08:26:00Z",
+      "versionDescription": "**Note's 2.5.4** (255)\n\n• Lancement Android : choix de la méthode au premier appui — Moteur APK (émulation) ou Couche de traduction (natif) — puis lancement direct avec JIT si nécessaire.\n• Icônes réelles des titres Android extraites de l'APK (badge APK conservé).\n• JIT : en cas d'échec, les dernières réponses du débogueur s'affichent dans le message (diagnostic immédiat).\n• Appairage : import SideStore / « Ouvrir dans » avec validation, code d'appairage affiché, maintien actif.\n• Documents partagé : dépose d'un fichier d'appairage via Finder.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.4.ipa",
+      "size": 27682026
+    }
+  ]
+}
