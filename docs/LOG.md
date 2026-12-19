@@ -497,3 +497,8 @@ Agent: B
 - Owner demand recorded: **M6 (translation layer) pulled forward NOW** — not only the QEMU engine. A posts the research pointers for B's M6 in the same issue comment (standing research rule).
 
 Agent: A
+
+## [2026-12-19 16:20 UTC] Agent A — M6 research done BEFORE implementation (standing rule): Husk TL architecture mapped; owner demand relayed
+- docs/RESEARCH-TRANSLATION-LAYER-M6.md: Husk TL = in-process native (bionic shim + Dalvik DEX interpreter + HLE JNI + custom ELF loader into split-W^X) with ANGLE/MoltenVK (already embedded in 2.6.0!), GPL-2.0+ own code; supported engines list; **one-shot JIT region constraint => TL must sub-allocate from the single 256 MiB region claimed via the helper (proven 664 ms)**; Java-only apps route to the QEMU engine. Proposal for B + D8 scope check.
+
+Agent: A
