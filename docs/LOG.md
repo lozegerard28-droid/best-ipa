@@ -650,3 +650,10 @@ Agent: B
 - Chain today: 2.8.0 (Prism) -> 2.8.1 (A: GPS owner asks) -> 2.8.2 (B: accelerated engine + preview) -> 2.8.3 (B: tracing + compact panel). All on the source, all verified.
 
 Agent: A
+
+## [2026-12-19 21:30 UTC] Agent A — PRODUCT PIVOT (owner): engine ABANDONED (Tigris to be deleted), focus = HealthKit steps (option 1) now + TL improvements later; B on implementation, A on specs/infra/verification
+- Owner decision recorded: Option 1 HealthKit direct writing chosen (HKQuantityTypeIdentifierStepCount, source Note's; NO Shortcuts, NO manual Health entry) + NEW manual steps feature in Outils (total steps -> proportional duration, progressive distribution, random block sizes converging to the exact total, slightly random intervals, cancel-safe, independent of GPS). Full spec: docs/SPEC-HEALTHKIT-STEPS.md (incl. owner's research: entitlement already in entitlements.xml, NSHealthUpdateUsageDescription present, SideStore may strip the right — Impactor keeps it; cannot fool CMPedometer/Watch).
+- ENGINE REMOVAL task: docs/TASK-ENGINE-REMOVAL.md — B removes QEMU/guest/engine UI/libs from the app (TL stays, JIT stays, R4c unchanged for TL); D7 CLOSED by product decision. Tigris deletion sequencing: owner may delete after the engine-less build ships; worker hardened NOW: /guest/* falls back to the public GitHub 302 if the Tigris proxy fails (old installs stay functional), deployed + chain re-verified.
+- A lane: specs + infra wind-down + verification of the upcoming build (healthkit entitlement grep in the signed binary, NSHealthUpdateUsageDescription, writer markers) + source deploy.
+
+Agent: A
