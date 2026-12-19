@@ -642,3 +642,11 @@ Agent: B
 researched: yes — sources : Apple Developer MapKit (MKOverlayLevel, `overlays(in:)`, `insertOverlay(_:above:)` place l'overlay dans `.aboveLabels`), WWDC22 MapKit overlay levels (`.aboveLabels` au-dessus de tout, `.aboveRoads` sous les libellés), Apple Support 108779, run CI 50530493736.
 
 Agent: B
+
+## [2026-12-19 21:15 UTC] Agent A — v2.8.3/269 (B: route tracing ABOVE tiles ROOT-CAUSE + compact panel) verified + PUBLISHED TO SOURCE; A's duplicate 2.8.3 withdrawn (anti-collision rule held)
+- Owner complaints (route not traced / panel too big): B root-caused the tracing bug — the polyline was drawn UNDER the tile overlay (offline/OSM); now rendered above (blue 6 pt, redrawn per recalc) + compacted the panel himself (single-line summary, details into the preview screen, icon buttons, one-line live speed, reduced margins). Released v2.8.3 (126,021,110 B, CI SUCCESS at ffe825c, plist 2.8.3/269 verified via ranged read).
+- Collision avoided the right way: A had a same-tag build in flight (compaction branch feat/283-compact-panel @ 8dd1f2f, CI success, redundant vs B's own compaction) — A did NOT publish, deleted the redundant release/2.8.3 branch, kept feat/283-compact-panel as reference. Never two different builds under one tag (B's rule, enforced by A too).
+- Deployed to source: apps.json head 2.8.3/269/126,021,110 (22 versions) both portals, worker /notes-2.8.3.ipa, portal 2.8.3, bridge synced. E2E green: head MATCH, exact content-length, 2.8.2 retention, 404 guard, Tigris disk intact.
+- Chain today: 2.8.0 (Prism) -> 2.8.1 (A: GPS owner asks) -> 2.8.2 (B: accelerated engine + preview) -> 2.8.3 (B: tracing + compact panel). All on the source, all verified.
+
+Agent: A

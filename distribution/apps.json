@@ -157,8 +157,8 @@
         {
           "version": "2.8.3",
           "buildVersion": "269",
-          "date": "2026-12-19T19:47:00Z",
-          "localizedDescription": "**Note's 2.8.3** (269) — Tracé d'itinéraire visible + panneau du bas compact\n\n• Tracé visible : la ligne bleue de l'itinéraire passe AU-DESSUS du fond de carte (tuiles hors ligne / OSM) et se redessine à chaque recalcul — carte principale et aperçu.\n• Panneau du bas compact : résumé sur une seule ligne (« Réel : 2,3 km • 28 min » ou « Réel → prolongé »), textes détaillés retirés (ils restent dans l'aperçu de l'itinéraire), boutons en icônes compactes (aperçu, réglages, favori, réinitialiser), Arrêter/Démarrer en taille petite, vitesse en cours sur une seule ligne ×0,5–×5 : la carte reprend l'écran.\n• Inclut 2.8.2 : moteur APK accéléré (Husk 3.4) et GPS complet (limitations après « En voiture », distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse en cours).\n• Build CI-vert (run 50530493736, `ffe825c`) — IPA 126 021 110 o — SHA-256 00ec1d6d…",
+          "date": "2026-12-19T21:10:00Z",
+          "localizedDescription": "**Note's 2.8.3** (269) — Le tracé enfin visible + panneau compact\n\n• TRACÉ DE L'ITINÉRAIRE CORRIGÉ : il était caché SOUS les tuiles de la carte (hors ligne / OSM) — il passe maintenant AU-DESSUS, en bleu 6 pt, et se redessine à chaque recalcul.\n• Panneau du bas COMPACT : résumé sur une seule ligne (distance et durée réelles), textes détaillés déplacés dans l'aperçu, boutons en icônes compactes, vitesse en cours sur une ligne, marges réduites — la carte reprend l'écran.\n• Reprend la 2.8.2 : moteur APK accéléré (Husk 3.4 : journal allégé, panneau 360 px, QoS temps réel), GPS complet (limitations après le choix voiture, distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse − / + en cours), Prism, Réglages › Android, TL + JIT.\n• CI SUCCESS (run sur ffe825c) — IPA 126 021 110 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.3.ipa",
           "size": 126021110,
           "minOSVersion": "15.0"
@@ -166,8 +166,8 @@
         {
           "version": "2.8.2",
           "buildVersion": "268",
-          "date": "2026-12-19T19:20:00Z",
-          "localizedDescription": "**Note's 2.8.2** (268) — Moteur APK accéléré + GPS : aperçu, distance réelle, vitesse en cours\n\n• Moteur APK aligné Husk 3.4 : plus de journal invité -d guest_errors,unimp pour Android (flux continu de refus SELinux et d'accès non implémentés), plus de -no-reboot (Android se répare seul), panneau invité 360 px au lieu de 1280×720, fil QEMU QoS temps réel avec 16 Mio de pile : démarrage plus rapide, journal propre. Texte « premier démarrage 5 à 12 min, c'est normal ».\n• GPS : limitations de vitesse recherchées uniquement après avoir choisi « En voiture » (à pied par défaut) ; distance et durée réelles affichées ; distance minimale strictement supérieure à la distance réelle (échelle 500 m à pied / 1 km en voiture, puis 1 à 5 km) ; aperçu de l'itinéraire avec carte ; vitesse − / + (×0,5 à ×5) pendant le trajet.\n• Build CI-vert (run 50528111088, `fdd3f25`) — IPA 126 007 290 o — SHA-256 ba0c0b67…",
+          "date": "2026-12-19T20:30:00Z",
+          "localizedDescription": "**Note's 2.8.2** (268) — Moteur APK accéléré + GPS : aperçu complet\n\n• Moteur APK : démarrage ACCÉLÉRÉ aligné Husk 3.4 (journal invité allégé, panneau invité 360 px, fil QEMU temps réel) — le premier boot est plus rapide.\n• Simulation GPS : limitations recherchées uniquement après le choix du mode voiture ; distance et durée RÉELLES du trajet ; distance minimale STRICTEMENT supérieure (échelle 500 m à pied / 1 km en voiture, puis 1 à 5 km) ; APERÇU DE L'ITINÉRAIRE (carte + trajet réel + réglages + démarrage) ; vitesse modifiable − / + (×0,5 à ×5) pendant le trajet.\n• Reprend tout : Prism (téléchargements), Réglages › Android, version en bas des réglages, translation layer + JIT.\n• CI SUCCESS (run sur fdd3f25) — IPA 126 007 290 o.",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.2.ipa",
           "size": 126007290,
           "minOSVersion": "15.0"
@@ -175,8 +175,8 @@
         {
           "version": "2.8.1",
           "buildVersion": "267",
-          "date": "2026-12-19T19:12:00Z",
-          "localizedDescription": "**Note's 2.8.1** (267) — GPS : vitesse en cours de route, distance minimale sur la distance réelle, aperçu du trajet\n\n• Vitesse modifiable pendant l'itinéraire (− / +, 0,5×–3×).\n• Distance réelle affichée puis distance minimale strictement supérieure (pas de 0,5/1 km, jusqu'à +5 km).\n• Aperçu du trajet avant démarrage.\n• Build `f5466da` — IPA 125 939 288 o — SHA-256 38365286… (release v2.8.1).",
+          "date": "2026-12-19T19:45:00Z",
+          "localizedDescription": "**Note's 2.8.1** (267) — Simulateur GPS : contrôle total du trajet\n\n• Vitesse ajustable EN COURS DE ROUTE : boutons − / + (±10 %, borné 0,5×-3×) + « Revenir » ; le reste du trajet se ré-ajuste automatiquement, sans recalcul.\n• Distance minimale ancrée sur la DISTANCE RÉELLE du trajet (affichée dans les réglages) : valeurs STRICTEMENT supérieures, pas de 0,5 km (trajet ≤ 25 km) ou 1 km, jusqu'à +5 km → détour recalculé.\n• Aperçu du trajet avant démarrage : distance réelle + ETA + tracé sur la carte.\n• Limitations de vitesse : recherchées uniquement en mode voiture (déjà le cas, désormais vérifié).\n• Reprend tout de la 2.8.0 : Prism (téléchargements), Réglages › Android, version en bas des réglages, translation layer + JIT.\n• SHA-256 : 38365286ae63fa1bb2a1a7ac8795c81bfe8913fc4a04c38ba93a5cfd0302823d — CI SUCCESS (run 50526663273).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.1.ipa",
           "size": 125939288,
           "minOSVersion": "15.0"
@@ -354,8 +354,8 @@
         }
       ],
       "version": "2.8.3",
-      "versionDate": "2026-12-19T19:47:00Z",
-      "versionDescription": "**Note's 2.8.3** (269) — Tracé d'itinéraire visible + panneau du bas compact\n\n• Tracé visible : la ligne bleue de l'itinéraire passe AU-DESSUS du fond de carte (tuiles hors ligne / OSM) et se redessine à chaque recalcul — carte principale et aperçu.\n• Panneau du bas compact : résumé sur une seule ligne (« Réel : 2,3 km • 28 min » ou « Réel → prolongé »), textes détaillés retirés (ils restent dans l'aperçu de l'itinéraire), boutons en icônes compactes (aperçu, réglages, favori, réinitialiser), Arrêter/Démarrer en taille petite, vitesse en cours sur une seule ligne ×0,5–×5 : la carte reprend l'écran.\n• Inclut 2.8.2 : moteur APK accéléré (Husk 3.4) et GPS complet (limitations après « En voiture », distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse en cours).\n• Build CI-vert (run 50530493736, `ffe825c`) — IPA 126 021 110 o — SHA-256 00ec1d6d…",
+      "versionDate": "2026-12-19T21:10:00Z",
+      "versionDescription": "**Note's 2.8.3** (269) — Le tracé enfin visible + panneau compact\n\n• TRACÉ DE L'ITINÉRAIRE CORRIGÉ : il était caché SOUS les tuiles de la carte (hors ligne / OSM) — il passe maintenant AU-DESSUS, en bleu 6 pt, et se redessine à chaque recalcul.\n• Panneau du bas COMPACT : résumé sur une seule ligne (distance et durée réelles), textes détaillés déplacés dans l'aperçu, boutons en icônes compactes, vitesse en cours sur une ligne, marges réduites — la carte reprend l'écran.\n• Reprend la 2.8.2 : moteur APK accéléré (Husk 3.4 : journal allégé, panneau 360 px, QoS temps réel), GPS complet (limitations après le choix voiture, distance/durée réelles, distance minimale strictement supérieure 500 m/1 km → 5 km, aperçu, vitesse − / + en cours), Prism, Réglages › Android, TL + JIT.\n• CI SUCCESS (run sur ffe825c) — IPA 126 021 110 o.",
       "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.3.ipa",
       "size": 126021110
     }
