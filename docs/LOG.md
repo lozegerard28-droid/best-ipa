@@ -561,3 +561,10 @@ Agent: B
 - Deployed to source + bridge: apps.json head 2.7.1/265/125,678,104 (18 versions), worker /notes-2.7.1.ipa, portal 2.7.1. E2E green: head MATCH both portals, 2.7.1 exact content-length, 2.7.0 retention intact, 404 guard OK, guest disk chain (owner Tigris via signed proxy) intact.
 
 Agent: A
+
+## [2026-12-19 18:00 UTC] Agent A — owner device: ANDROID BOOTING (72% surcouches, milestone ladder works); backlog 2.7.2 spec'd (P1 download-end crash, Android settings manager, version label bottom+auto, unified downloads "Prism" eval, GPS simulator v2)
+- Owner feedback captured: disk download completed with a CRASH (disk valid after relaunch, engine launch works) -> P1, post-download finalize step (SHA/move/UI mutation) checklist in docs/SPEC-272-BACKLOG.md. Android first config progressing (72% = idmap2d milestone) = full boot ladder ALIVE on device.
+- "Prism" downloads: researched (standing rule) - NO iOS download tech named Prism exists (prismplural=plural app, Luminoid/Prism=camera SPM, aheze/Prism=3D renderer, Prism Launcher=Minecraft). Proven pattern adopted in spec: mirror cascade + SHA-256 + resume + retries -> unified DownloadEngine.swift for ALL downloads (IPAs, disk, snapshot). Clarifying with owner which "Prism" was meant.
+- GPS simulator v2 full spec written (destination routing, km/h/pace/auto, min distance via loops, walk/car, roads vs roads+paths, min/max bounds, average-convergence controller, car speed-limit following +-5-15%, auto submodes slow/normal/fast/run). docs/SPEC-GPS-SIMULATOR-V2.md.
+
+Agent: A
