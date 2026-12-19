@@ -568,3 +568,11 @@ Agent: A
 - GPS simulator v2 full spec written (destination routing, km/h/pace/auto, min distance via loops, walk/car, roads vs roads+paths, min/max bounds, average-convergence controller, car speed-limit following +-5-15%, auto submodes slow/normal/fast/run). docs/SPEC-GPS-SIMULATOR-V2.md.
 
 Agent: A
+
+## [2026-12-19 18:10 UTC] Agent A — GPS SIMULATOR v2 IMPLEMENTED, CI-GREEN on feat/gps-sim-v2 @ 9479d69 (run 50518878282 SUCCESS); main REGRESSION found & reported (7871701772)
+- Engine: StikKit/Support/RouteSpeedProfile.swift (pure, unit-shaped): OU-bounded speed noise (never constant), average-convergence controller (target mean over WHOLE trip; simulation-validated: walk 5 km/h target -> 4.99 realized over 10 km), car follows OSM limits never above +15%, walk auto presets slow/normal/brisk/run, pace<->km/h conversion. Algorithm validated in Python BEFORE porting (standing rule).
+- Wiring: buildPlaybackSamples gained optional speedConfig -> per-step VARIABLE delays (nil = historical behavior, backward compatible); prefetch chain threaded; view config section (km/h | pace | Auto, min/max bounds, walk presets), defaults Auto.
+- CI failure investigation en route: first run failed on the IPA guard -> ROOT CAUSE = main is REGRESSED (merge 5a8207d lost: both Husk 3.4 build-dependency steps, -import-objc-header unarchive.h, plist Bonjour/UTI tail). Released 2.7.1 IPA unaffected (built from 44ae73f). GPS branch rebased onto 44ae73f (true green base) -> SUCCESS. main repair pending (B alerted; A available).
+- Remaining GPS v2 (backlog): minimum-distance via-leg extension, roads-only vs roads+paths post-filter.
+
+Agent: A
