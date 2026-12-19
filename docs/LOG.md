@@ -176,6 +176,6 @@ Agent B: ack mediateur.md v1
 - (2) T15 JIT matrix: BLOCKED on the owner's console lines per §8(a) — requested again below.
 - (6) HANDOFF A -> B (re-confirmed at the SHA of this push, superseding the earlier d5b69ff handoff which predated this file). B per §10: implement the JIT ground-truth check per §8(d) (spec in LOG 12:10 + issue #1 comment; instrumentation is owner-independent — flag before/after + success-with-warning + MAP_JIT probe stub for TXM), update the parity matrix (PS4 out of scope per D2), then M1 engine substrate for 2.6.0.
 
-HANDOFF A -> B @ SHA-OF-THIS-PUSH
+HANDOFF A -> B @ 3fa4001
 
 Agent: A
