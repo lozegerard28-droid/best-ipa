@@ -308,3 +308,8 @@ Agent: A
 - Recommended to B (his baton): self-target no-script flow = attach → verify reply → do NOT send D; keep the session alive via DebugKeepAliveLease for app lifetime; poll CS_DEBUGGED while lease is ACTIVE (in-session read = ground truth) → true → "succès (session maintenue, JIT actif tant que Note's tourne)". If D must be sent, read the flag BEFORE the detach and record in-session vs post-detach. Next version 2.5.7/258 (freeze rule). 2.5.6 stays published unchanged.
 
 Agent: A
+
+## [2026-12-19 12:25 UTC] Agent A — T15 header filled: iPhone 13 Pro / iOS 27.3 / TXM
+- Owner: iPhone 13 Pro, iOS 27.3 -> A15 + TXM confirmed; matches the observed TXM path (probe "non testée", verdict via CS_DEBUGGED). No JIT-requiring app on device until the APK engine is integrated -> 2.5.7 keep-alive fix must be SELF-proving (in-session flag read). Row 1 of docs/T15-JIT-MATRIX.md filled. GPS test on 2.5.6 still pending owner feedback.
+
+Agent: A

@@ -7,9 +7,9 @@ Device header (fill once):
 
 | Field | Value |
 |---|---|
-| iPhone model | |
-| iOS version | |
-| TXM present (yes/no) | |
+| iPhone model | iPhone 13 Pro |
+| iOS version | 27.3 |
+| TXM present (yes/no) | YES (A15, iOS 26+) |
 | Target app + version | |
 
 Matrix — one line per run (9 max: 3 modes × 3 targets):
@@ -27,3 +27,11 @@ Matrix — one line per run (9 max: 3 modes × 3 targets):
 | 9 | Forcer legacy.js | App sans script | | | | | | |
 
 Gate: P0 = row 1 (or 4/7) shows **verdict "succès" ou "succès avec avertissement"** with JIT proven, and the app actually launches.
+
+## Filled rows (from owner, 2.5.6/257 device)
+
+| # | Mode | Target | CS_DEBUGGED avant→après | Sonde TXM | Attach (brut) | Detach (brut) | Verdict affiché | Résultat final |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Auto | Note's (lui-même) | non → ? | non testée (garde TXM) | `T11thread:227c4d;00:…;07:…` OK (registres lus) | `D: Socket(Kind(ConnectionReset))` | échec (detach non confirmé) | PAS de crash ✓ (0c29583 tient) |
+
+**Note (2026-12-19):** no JIT-requiring app exists on the device until the APK engine (M1-M5) is integrated → T15 validation for now = self-target rows only; the 2.5.7 keep-alive fix makes the test self-proving (CS_DEBUGGED read IN-SESSION, no external app needed). Device: iPhone 13 Pro / iOS 27.3 / TXM.
