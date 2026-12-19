@@ -170,9 +170,9 @@ final class AndroidLauncher: ObservableObject {
         let newModel = LCAppModel(appInfo: installedInfo)
         model.apps.removeAll { $0.appInfo.relativeBundlePath == relativePath }
         model.apps.append(newModel)
-        if let schemes = installedInfo.urlSchemes(), (schemes as? [String])?.isEmpty == false {
+        if let schemes = installedInfo.urlSchemes(), (schemes as NSArray).count > 0 {
             UserDefaults.lcShared().mutableArrayValue(forKey: "LCGuestURLSchemes")
-                .addObjects(from: schemes)
+                .addObjects(from: schemes as! [Any])
         }
         UserDefaults.standard.set(relativePath, forKey: Self.engineGuestPathKey)
         LogManager.shared.addInfoLog("Moteur Android installé (\(relativePath)).")
