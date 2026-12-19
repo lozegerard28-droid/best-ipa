@@ -157,8 +157,8 @@
         {
           "version": "2.5.10",
           "buildVersion": "261",
-          "date": "2026-12-19T12:10:06Z",
-          "localizedDescription": "**Note's 2.5.10** (261)\n\n• JIT TXM : le substrat self-JIT (brk #0xf00d) attend la confirmation d'attache jusqu'à 45 s après la connexion du tunnel (au lieu de 12 s depuis le début de l'activation) : plus de faux « attache non confirmée ».\n• Verdict honnête : CS_DEBUGGED posé + auto-test du substrat non exécuté = « succès avec avertissement » (plus le bloc d'erreur « could not confirm that it detached ») ; région déjà prête = succès ; vrai échec du substrat = échec explicite.\n• Trace script : « vAttach confirmé=oui/non ».\n• Inclut 2.5.9 (zoom GPS auto sur la position actuelle) et 2.5.8 → 2.5.5.",
+          "date": "2026-12-19T12:20:00Z",
+          "localizedDescription": "**Note's 2.5.10** (261)\n\n• JIT (TXM) : le substrat ne rate plus la fenêtre d'attache — sa demande de région part désormais après la connexion du tunnel (fenêtre de 45 s dédiée à l'attach et au script).\n• Verdict honnête : « succès avec avertissement » quand le drapeau kernel est posé (même si l'auto-test n'a pas tourné) ; échec explicite seulement pour les vraies erreurs fonctionnelles (région refusée, auto-test raté).\n• Trace enrichie dans « Dernier essai JIT » (vAttach confirmé=oui/non + journaux du script).\n• Build bebfd7e — SHA-256 ee4fede3f6f47629… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.10.ipa",
           "size": 27819362,
           "minOSVersion": "15.0"
@@ -281,11 +281,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.5.9",
-      "versionDate": "2026-12-19T11:47:00Z",
-      "versionDescription": "**Note's 2.5.9** (260)\n\n• JIT : mêmes améliorations que 2.5.8 (substrat non bloqué, auto-test = preuve, trace du script).\n• GPS : zoom automatique sur votre position actuelle à l'ouverture de la simulation (une fois par visite).\n• Build b6a86d4 — SHA-256 97d1e8263bb6… (voir release).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
-      "size": 27814102
+      "version": "2.5.10",
+      "versionDate": "2026-12-19T12:20:00Z",
+      "versionDescription": "**Note's 2.5.10** (261)\n\n• JIT (TXM) : le substrat ne rate plus la fenêtre d'attache — sa demande de région part désormais après la connexion du tunnel (fenêtre de 45 s dédiée à l'attach et au script).\n• Verdict honnête : « succès avec avertissement » quand le drapeau kernel est posé (même si l'auto-test n'a pas tourné) ; échec explicite seulement pour les vraies erreurs fonctionnelles (région refusée, auto-test raté).\n• Trace enrichie dans « Dernier essai JIT » (vAttach confirmé=oui/non + journaux du script).\n• Build bebfd7e — SHA-256 ee4fede3f6f47629… (voir release).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.10.ipa",
+      "size": 27819362
     }
   ]
 }
