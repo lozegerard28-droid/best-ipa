@@ -157,8 +157,8 @@
         {
           "version": "2.5.9",
           "buildVersion": "260",
-          "date": "2026-12-19T11:51:17Z",
-          "localizedDescription": "**Note's 2.5.9** (260)\n\n• Simulation GPS : à l'ouverture du menu, la carte zoome automatiquement sur ta position actuelle (~1 km). La première fois, iOS demande l'autorisation « Localisation » ; un itinéraire ou une simulation en cours garde son cadrage.\n• Description de l'autorisation Localisation en français.\n• Inclut la 2.5.8 (JIT TXM : substrat brk #0xf00d + auto-test, verdict d'abord, champs substrat= et script=), la 2.5.7, la 2.5.6 et la 2.5.5.",
+          "date": "2026-12-19T11:47:00Z",
+          "localizedDescription": "**Note's 2.5.9** (260)\n\n• JIT : mêmes améliorations que 2.5.8 (substrat non bloqué, auto-test = preuve, trace du script).\n• GPS : zoom automatique sur votre position actuelle à l'ouverture de la simulation (une fois par visite).\n• Build b6a86d4 — SHA-256 97d1e8263bb6… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
           "size": 27814102,
           "minOSVersion": "15.0"
@@ -166,8 +166,8 @@
         {
           "version": "2.5.8",
           "buildVersion": "259",
-          "date": "2026-12-19T11:43:57Z",
-          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT sur TXM (iOS 26/27) : la demande de région exécutable de 256 Mio via brk #0xf00d, l'alias inscriptible et l'auto-test ne sont plus bloqués par CS_DEBUGGED — l'auto-test est la preuve. Verdict « succès (JIT prouvé : auto-test brk #0xf00d OK ; …) ».\n• Un échec affiche d'abord le verdict (« Échec — … (substrat JIT : …) ») au lieu de l'erreur brute de debugserver qui masquait la cause.\n• « Dernier essai JIT » ajoute le champ script= (fin des journaux du script) pour diagnostiquer sur appareil.\n• Inclut 2.5.7 (substrat self-JIT), 2.5.6 (crash TXM corrigé) et 2.5.5 (GPS, diagnostics JIT, bibliothèque Android).",
+          "date": "2026-12-19T11:40:00Z",
+          "localizedDescription": "**Note's 2.5.8** (259)\n\n• JIT (TXM) : le substrat ne se bloque plus sur le drapeau CS_DEBUGGED — la demande de région brk #0xf00d, l'alias RW et l'auto-test s'exécutent toujours ; l'auto-test est la seule preuve sur TXM.\n• Fin des journaux du script visible dans « Dernier essai JIT » (diagnostic précis de l'arrêt du script).\n• Build 9816295 — SHA-256 39a6245f4fc1… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.8.ipa",
           "size": 27812331,
           "minOSVersion": "15.0"
@@ -272,11 +272,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.5.7",
-      "versionDate": "2026-12-19T12:50:00Z",
-      "versionDescription": "**Note's 2.5.7** (258)\n\n• JIT (iOS 27 / TXM) : vrai substrat self-JIT intégré — région exécutable de 256 Mio demandée au débogueur (protocole brk #0xf00d, script universal.js), alias inscriptible, auto-test d'exécution : le verdict « JIT prouvé » n'apparaît que si l'auto-test réussit réellement (code généré → 42).\n• La région de 256 Mio reste prête pour le moteur APK (QEMU).\n• Diagnostics complets dans « Dernier essai JIT » (substrat=, drapeau CS_DEBUGGED en session ET après, détachement).\n• Build adf9af9 — SHA-256 eb21202d69c1aa7a (voir release).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.7.ipa",
-      "size": 27806218
+      "version": "2.5.9",
+      "versionDate": "2026-12-19T11:47:00Z",
+      "versionDescription": "**Note's 2.5.9** (260)\n\n• JIT : mêmes améliorations que 2.5.8 (substrat non bloqué, auto-test = preuve, trace du script).\n• GPS : zoom automatique sur votre position actuelle à l'ouverture de la simulation (une fois par visite).\n• Build b6a86d4 — SHA-256 97d1e8263bb6… (voir release).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
+      "size": 27814102
     }
   ]
 }

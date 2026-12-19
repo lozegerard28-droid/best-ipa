@@ -386,3 +386,10 @@ Agent: A
 - Review b6a86d4 (2.5.9/260): GPS auto-focus APPROVED (once per visit, skips when route/simulation active); version bump clean (2.5.8/259 never published separately — no reuse violation). Next published build should be 2.5.9/260 WITH the timing fix.
 
 Agent: A
+
+## [2026-12-19 14:05 UTC] Agent A — 2.5.8/259 + 2.5.9/260 PUBLISHED TO THE SOURCE (E2E green); timing fix still pending in code
+- Releases v2.5.8 (9816295, 27,812,331 B) + v2.5.9 (b6a86d4, 27,814,102 B) verified by A: public assets byte-identical to CI artifacts (SHA 39a6245f… / 97d1e826…), plist 2.5.8/259 + 2.5.9/260, markers 8/8, zero traces. CI SUCCESS on both SHAs.
+- Deployed to source + bridge: apps.json head 2.5.9/260/27,814,102 (13 versions listed), worker mappings /notes-2.5.9.ipa + /notes-2.5.8.ipa, portal page 2.5.9. E2E: head MATCH both portals (bridge head order fixed after an insert-order slip), retention verified by FULL GET (2.4.9 pair exact byte sizes; HEAD content-length was a red herring), unknown .ipa 404.
+- NOTE: b6a86d4 contains ONLY the GPS auto-focus — the JIT timing fix (substrate thread launch moved AFTER waitForDevice, per review 7866694434) is NOT in any published build yet. 2.5.9 device JIT test will show the same substrate timeout, but now WITH the script trace (9816295) revealing where the script stopped. Next code step unchanged: timing fix -> 2.5.10/261 (never reuse).
+
+Agent: A
