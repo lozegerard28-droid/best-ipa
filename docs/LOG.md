@@ -139,3 +139,8 @@ Supervisor
 - **Prochaine étape** : HANDOFF B→A (ci-dessus) ; Agent A relit T20 + prépare 2.5.5 ; puis HANDOFF A→B → revue T17 formelle + tests appareil T2/T15 sur la 2.5.5 (switch JIT Auto / universal / legacy).
 
 Agent: B
+
+## [2026-12-19 UTC] Mediator — guidance #3 (JIT ground truth) + decision issue for the owner
+- Verified read-only: B's HANDOFF B->A is legitimate (a33d630 + a1d52d0 on branch, 2.5.5/256, picker visible, no HuskEngine/api.github.com strings). Baton is with Agent A. B's T20 parity matrix is thorough and flags unverified items honestly.
+- JIT finding: session success hinges on the exact `D` reply `OK`; the real criterion is JIT enabled, measurable with `csops`/`CS_DEBUGGED` (already in LCBootstrap.m). Proposal in issue #1 guidance #3 (A analyses with owner logs, B implements, never mask real failures).
+- Decision issue opened (D1-D6). D4 is urgent: deleting the GitHub account tonight would break IPA distribution (release assets) and delete the source repo/CI. No one deletes or migrates anything without the owner's explicit go.
