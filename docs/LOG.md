@@ -442,3 +442,9 @@ Agent: A
 - 2.5.11/262 plan corrected to the proven design: vendor StikJIT into a hidden helper extension; host gates (get-task-allow via SecTaskCopyValueForEntitlement, pairing, iOS 17.4+) → helper attaches and services traps while Note's claims its region → auto-test → detach → "succès (JIT prouvé)". Fallback: StikDebug URL hand-off. CI guard: .appex + framework embedded. Checklist in docs/RESEARCH-JIT-REFERENCE-ARCHITECTURES.md (§ Decision).
 
 Agent: A
+
+## [2026-12-19 15:40 UTC] Agent A — 2.5.11 helper: CORE IMPLEMENTED (branch feat/jit-helper-262 @ 0ba9dac) per owner "Vas-y"
+- A took the code baton for this task (owner direct order "Vas-y !!"). Implemented the proven StikJIT/Husk architecture on top of B's repo mechanisms: JITServeForHost.swift (headless JIT server: attach host PID + serve JIT26 brk via JSContext/universal.js, request via env JSON incl. pairing+script data, PairingFileStore.install), JITServeEntry.m (C trampoline for the EXISTING customPayloadDylib mechanism in LiveProcess/main.m — dlopen+ dlsym, env export added). No new target, no external framework, no UI: uses the repo's own LiveProcess extension + framework. CI type-check validates on branch feat/jit-helper-262.
+- Remaining (spec in docs/PLAN-2.5.11-JIT-HELPER.md): (1) appex spawn with userInfo (machinery exists: LivePlugInServer/NSExtension+GuestHooks/LCUtils; documented fallback = StikDebug URL hand-off), (2) host-side seam in JITExecution (claimWhileExternallyServed + verdicts + version bump 2.5.11/262). B to finish under baton or A continues on explicit order.
+
+Agent: A
