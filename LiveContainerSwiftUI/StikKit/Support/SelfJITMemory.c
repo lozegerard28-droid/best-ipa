@@ -44,6 +44,7 @@
 extern void    *stik_brk_get_jit_mapping(void *addr, size_t len);
 extern void     stik_brk_jit_detach(void);
 extern uint64_t stik_brk_probe(void);
+extern uint64_t stik_brk_legacy_probe(void);
 #else
 #define STIK_HAVE_BRK 0
 #endif
@@ -235,9 +236,11 @@ int stik_jit_claim_and_detach(size_t bytes, uint64_t *out_rx, uint64_t *out_rw, 
     struct timeval tv0, tv1;
     gettimeofday(&tv0, NULL);
 
-    /* 1. Sonde brk #0x69 : répond si universal.js est en place. */
+    /* 1. Sonde brk #0x69 : répond si universal.js est en place. 50 essais ×
+     *    100 ms : le débogueur est dans l'aide JIT (autre processus) et peut
+     *    attacher quelques secondes après le démarrage de l'aide. */
     uint64_t probe = 0;
-    for (int i = 0; i < 25 && probe == 0; i++) {
+    for (int i = 0; i < 50 && probe == 0; i++) {
         g_expecting_jit_trap = true;
         probe = stik_brk_probe();
         g_expecting_jit_trap = false;
@@ -339,5 +342,20 @@ int stik_jit_claim_and_detach(size_t bytes, uint64_t *out_rx, uint64_t *out_rw, 
     stik_detach_locked();
     STIK_LOG("débogueur détaché ; région self-JIT conservée");
     return 0;
+#endif
+}
+
+/* Mode diagnostic « Forcer legacy.js » : un brk #0x69 neutre (x0=0, x1=0).
+ * legacy.js répond prepare_memory_region(0,0) = OK, avance pc (P20), puis D.
+ * Retour : 1 si la sonde a été servie, 0 sinon (débogueur absent). */
+int stik_jit_legacy_roundtrip(void)
+{
+#if !STIK_HAVE_BRK
+    return 0;
+#else
+    g_expecting_jit_trap = true;
+    uint64_t result = stik_brk_legacy_probe();
+    g_expecting_jit_trap = false;
+    return result != 0 ? 1 : 0;
 #endif
 }

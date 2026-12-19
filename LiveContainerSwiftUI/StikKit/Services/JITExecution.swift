@@ -114,9 +114,30 @@ enum JITExecution {
         // si la région est déjà prête, un simple vAttach + D suffit.
         let substrateAlreadyReady = isSelfTarget && hasTXM && SelfJIT.substrateReady
         let wantsSubstrate = isSelfTarget && hasTXM && !substrateAlreadyReady && mode != .forceLegacy
+        if substrateAlreadyReady {
+            // La région self-JIT est déjà allouée et prouvée par un auto-test
+            // précédent : aucune session débogueur n'est nécessaire (et sur TXM
+            // un processus ne peut pas s'attacher lui-même).
+            let flagAfterEarly = SelfJIT.readDebuggedFlag()
+            let size = SelfJIT.substrateSize >> 20
+            let path = "attacher/détacher (JIT déjà prouvé, région self-JIT prête)"
+            let substrateText = "déjà prêt (\(size) Mio, prouvé à l'essai précédent)"
+            let verdict = "succès (JIT déjà prouvé : \(size) Mio prêts, région self-JIT prête)"
+            JITDiagnostics.record(path: path, attachResponse: nil, detachResponse: nil,
+                                  flagBefore: flagBefore, flagAfter: flagAfterEarly, probe: nil,
+                                  substrate: substrateText, scriptTrace: nil,
+                                  verdict: verdict, error: nil)
+            let (work, activityEnd) = keepAlive.complete(error: nil)
+            let outcome = Outcome(work: work, error: nil, activityEnd: activityEnd,
+                                  scriptPath: path, attachResponse: nil, detachResponse: nil,
+                                  flagBefore: flagBefore, flagAfter: flagAfterEarly, probeResult: nil,
+                                  substrate: substrateText, scriptTrace: nil, verdict: verdict)
+            LogManager.shared.addInfoLog("JIT : \(JITDiagnostics.summary(outcome))")
+            return outcome
+        }
         let substrateBox = SubstrateResultBox()
         let scriptLogBox = ScriptLogBox()
-        let attachSemaphore = DispatchSemaphore(value: 0)
+        var helperLaunch: SelfJITHelper.Launch?
         var substrateStarted = false
 
         do {
@@ -124,27 +145,70 @@ enum JITExecution {
             let script = resolveScript(bundleID: bundleID, scriptData: scriptData,
                                        scriptName: scriptName, mode: mode,
                                        isSelfTarget: isSelfTarget, hasTXM: hasTXM)
-            // Le thread du substrat n'attend la confirmation d'attache qu'à partir
-            // d'ici (tunnel déjà prêt) : l'attente de 45 s ne consomme plus le
-            // temps de connexion du tunnel / RSD, sinon le sémaphore expirait
-            // avant même le vAttach (faux « attache non confirmée » constaté
-            // sur appareil en 2.5.7).
-            if wantsSubstrate, script != nil {
-                substrateStarted = true
-                let box = substrateBox
-                let sem = attachSemaphore
-                DispatchQueue(label: "notes.selfjit.substrate", qos: .userInitiated).async {
-                    box.set(SelfJIT.claimSubstrate(afterAttach: sem))
-                }
-            }
-            // Un script n'est utilisé que sur TXM/SPTM (iOS 26+). En mode Auto
-            // (défaut), le script n'est choisi que pour Note's sur TXM (substrat
-            // self-JIT, universal.js) et pour les apps qui implémentent
-            // brk #0xf00d (scriptData explicite ou script assigné/auto). Les
-            // modes « Forcer … » envoient quand même un script sur TXM pour
-            // trancher sur appareil (réglage avancé R2).
+            // Note's sur TXM : l'aide JIT (processus séparé) fait tout le travail
+            // de débogueur — un processus ne peut pas s'attacher à lui-même
+            // (deadlock). Elle attache, sert le script, accorde la région 256 Mio
+            // puis se détache ; Note's ne lance aucune session sur lui-même.
+            // Hors TXM et pour les autres apps : session StikKit inchangée.
+            let usesHelper = isSelfTarget && hasTXM
             let callback: DebugAppCallback?
-            if let script, hasTXM {
+            if usesHelper {
+                guard let script else {
+                    throw NSError(domain: "Notes", code: -5, userInfo: [
+                        NSLocalizedDescriptionKey: "Aide JIT : script JIT introuvable dans l'application (universal.js)."
+                    ])
+                }
+                guard let scriptText = String(data: script.data, encoding: .utf8), !scriptText.isEmpty else {
+                    throw NSError(domain: "Notes", code: -5, userInfo: [
+                        NSLocalizedDescriptionKey: "Aide JIT : script JIT illisible (\(script.name))."
+                    ])
+                }
+                guard let pairingData = try? Data(contentsOf: configuration.pairingFileURL), !pairingData.isEmpty else {
+                    throw NSError(domain: "Notes", code: -5, userInfo: [
+                        NSLocalizedDescriptionKey: "Aide JIT : fichier d'appairage illisible (\(configuration.pairingFileURL.lastPathComponent))."
+                    ])
+                }
+                // Tunnel et disque développeur déjà prêts (waitForDevice) : même
+                // adresse et même résolution de port RemotePairing que StikKit.
+                let deviceHost = configuration.targetIPAddress
+                let port = RemotePairingPortResolver.resolve(targetIPAddress: deviceHost,
+                                                             portOverride: configuration.portOverride)
+                scriptPath = "aide JIT (JITHelper) + \(script.origin)"
+                let launch = try SelfJITHelper.launch(pid: Int32(getpid()), script: scriptText,
+                                                      pairingData: pairingData, host: deviceHost,
+                                                      port: port, hostname: "StikDebug")
+                if let startError = launch.waitForStart(timeout: 15.0) {
+                    throw NSError(domain: "Notes", code: -6, userInfo: [
+                        NSLocalizedDescriptionKey: startError
+                    ])
+                }
+                helperLaunch = launch
+                LogManager.shared.addInfoLog("Aide JIT : processus séparé démarré (pid \(launch.helperProcessID)) — attache du débogueur à Note's en cours.")
+                if wantsSubstrate {
+                    substrateStarted = true
+                    let box = substrateBox
+                    let helper = launch
+                    DispatchQueue(label: "notes.selfjit.substrate", qos: .userInitiated).async {
+                        // L'attente de CS_DEBUGGED ne commence qu'ici (aide déjà
+                        // lancée) et s'arrête si l'aide échoue avant l'attache.
+                        box.set(SelfJIT.claimSubstrate(waitingForDebugger: SelfJIT.attachConfirmationTimeout,
+                                                       shouldContinue: { !helper.failedEarly }))
+                    }
+                } else if mode == .forceLegacy {
+                    // legacy.js (diagnostic) : un brk #0x69 neutre puis D.
+                    let helper = launch
+                    DispatchQueue(label: "notes.selfjit.legacy", qos: .userInitiated).async {
+                        _ = SelfJIT.legacyRoundtrip(waitingForDebugger: SelfJIT.attachConfirmationTimeout,
+                                                    shouldContinue: { !helper.failedEarly })
+                    }
+                }
+                callback = nil
+            } else if let script, hasTXM {
+                // Un script n'est utilisé que sur TXM/SPTM (iOS 26+). En mode Auto
+                // (défaut), le script n'est choisi que pour les apps qui implémentent
+                // brk #0xf00d (scriptData explicite ou script assigné/auto). Les
+                // modes « Forcer … » envoient quand même un script sur TXM pour
+                // trancher sur appareil (réglage avancé R2).
                 let box = DetachConfirmationBox()
                 confirmationBox = box
                 scriptPath = script.origin
@@ -157,22 +221,20 @@ enum JITExecution {
                                           resumeBundleID: resumeBundleID,
                                           keepAlive: keepAlive, confirmBox: box,
                                           logBox: scriptLogBox,
-                                          onAttachConfirmed: wantsSubstrate ? { attachSemaphore.signal() } : nil,
                                           onScriptReady: onScriptReady)
             } else {
                 if let script, !hasTXM {
                     scriptPath = "attacher/détacher (script \(script.name) ignoré : TXM absent)"
-                } else if substrateAlreadyReady, !wantsSubstrate {
-                    scriptPath = "attacher/détacher (JIT déjà prouvé, région self-JIT prête)"
-                } else if isSelfTarget, hasTXM, mode == .forceLegacy {
-                    scriptPath = "attacher/détacher (legacy.js : substrat non testé)"
                 }
                 callback = nil
             }
             let logger: LogFunc = { message in
                 if let message { LogManager.shared.addInfoLog(message) }
             }
-            if let pid {
+            if usesHelper {
+                // Rien d'autre à faire : l'aide JIT agit dans son processus.
+                thrown = nil
+            } else if let pid {
                 guard let targetPID = Int32(exactly: pid), targetPID > 0 else {
                     throw NSError(domain: "Notes", code: -1, userInfo: [
                         NSLocalizedDescriptionKey: "Saisis un PID valide."
@@ -209,8 +271,15 @@ enum JITExecution {
         let isDetachFailure = (finalError as? DebugSessionFailure)?.isDetachFailure ?? false
 
         if substrateStarted, finalError == nil || isDetachFailure {
-            substrateOutcome = substrateBox.wait(timeout: 15.0)
+            // L'aide JIT attache puis sert les brk : jusqu'à 45 s d'attente de
+            // CS_DEBUGGED + allocation 256 Mio (pages préparées par le débogueur).
+            substrateOutcome = substrateBox.wait(timeout: helperLaunch != nil ? 75.0 : 15.0)
         }
+        // Réponse finale de l'aide JIT (après le détachement D) : réponses
+        // brutes vAttach / D et fin des journaux du script, pour le diagnostic.
+        let helperResponse = helperLaunch?.waitForResponse(timeout: 15.0)
+        let attachText = helperResponse?.attachResponse ?? trace.attach
+        let detachText = helperResponse?.detachResponse ?? trace.detach
         // Hors TXM, la sonde fonctionnelle n'est lancée que si CS_DEBUGGED est posé.
         if isSelfTarget, !hasTXM, flagAfter == true {
             probeResult = SelfJIT.probeExecutableMemory()
@@ -228,16 +297,17 @@ enum JITExecution {
                     // exécutable.
                     let flagAfterText: String = flagAfter == true ? "oui" : (flagAfter == false ? "non" : "?")
                     let attachedText: String = sub.attachedFlag == true ? "oui" : (sub.attachedFlag == false ? "non" : "?")
+                    let sizeMio = SelfJIT.substrateSize >> 20
                     if isDetachFailure {
                         finalError = nil
-                        verdict = "succès avec avertissement (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED en session \(attachedText), après \(flagAfterText) ; D ≠ OK)"
-                        LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais auto-test OK → JIT prouvé.")
+                        verdict = "succès avec avertissement (JIT prouvé : \(sizeMio) Mio prêts ; auto-test brk #0xf00d OK ; CS_DEBUGGED en session \(attachedText), après \(flagAfterText) ; D ≠ OK)"
+                        LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(detachText))) mais auto-test OK → JIT prouvé.")
                     } else if let error = finalError {
                         verdict = "échec (\(error.localizedDescription))"
                     } else if flagAfter == true {
-                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; \(sub.status))"
+                        verdict = "succès (JIT prouvé : \(sizeMio) Mio prêts ; auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; \(sub.status))"
                     } else {
-                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) — non requis sur TXM ; \(sub.status))"
+                        verdict = "succès (JIT prouvé : \(sizeMio) Mio prêts ; auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) — non requis sur TXM ; \(sub.status))"
                     }
                 } else {
                     // Le substrat n'a pas donné de preuve d'exécution. On distingue :
@@ -249,8 +319,17 @@ enum JITExecution {
                     //   servie) avec CS_DEBUGGED posé en session ou après → spec
                     //   mediateur.md §8(d)(3) : « succès avec avertissement »,
                     //   jamais le bloc d'erreur « could not confirm detach ».
-                    let subStatus = substrateOutcome?.status
-                        ?? (substrateStarted ? "non confirmé" : "non lancé (script absent)")
+                    let helperDetail: String? = helperResponse.flatMap { $0.ok ? nil : $0.message }
+                        ?? helperLaunch?.errorText
+                    let subStatus: String
+                    if let outcomeStatus = substrateOutcome?.status,
+                       !(outcomeStatus.contains("interrompue") && helperDetail != nil) {
+                        subStatus = outcomeStatus
+                    } else if let helperDetail {
+                        subStatus = "aide JIT : \(helperDetail)"
+                    } else {
+                        subStatus = substrateStarted ? "non confirmé" : "non lancé (script absent)"
+                    }
                     let sessionFailed = finalError != nil && !isDetachFailure
                     let autoTestFailed = subStatus.contains("auto-test")
                         || subStatus.contains("région RX refusée")
@@ -301,6 +380,22 @@ enum JITExecution {
                 // legacy.js forcé (diagnostic) : sert brk #0x69, pas le substrat.
                 if let error = finalError {
                     verdict = "échec (\(error.localizedDescription))"
+                } else if let response = helperResponse, response.ok {
+                    if response.detachResponse == "OK" {
+                        verdict = "succès avec avertissement (script legacy.js, détachement confirmé : oui ; substrat JIT non testé : legacy.js ne sert pas brk #0xf00d)"
+                    } else {
+                        let error = NSError(domain: "Notes", code: -4, userInfo: [
+                            NSLocalizedDescriptionKey: "Aide JIT : détachement non confirmé (D = \(JITDiagnostics.responseText(response.detachResponse)))."
+                        ])
+                        finalError = error
+                        verdict = "échec (\(error.localizedDescription))"
+                    }
+                } else if let helperError = helperLaunch?.errorText {
+                    let error = NSError(domain: "Notes", code: -4, userInfo: [
+                        NSLocalizedDescriptionKey: helperError
+                    ])
+                    finalError = error
+                    verdict = "échec (\(helperError))"
                 } else if flagAfter == false {
                     finalError = NSError(domain: "Notes", code: -3, userInfo: [
                         NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
@@ -360,19 +455,23 @@ enum JITExecution {
                 return "déjà prêt (\(SelfJIT.substrateSize >> 20) Mio, prouvé à l'essai précédent)"
             }
             if wantsSubstrate {
-                return substrateOutcome?.status ?? "non confirmé"
+                return substrateOutcome?.status
+                    ?? helperLaunch?.errorText.map { "aide JIT : \($0)" }
+                    ?? "non confirmé"
             }
             return "non testé (legacy.js)"
         }()
 
-        let scriptTrace: String? = isSelfTarget ? scriptLogBox.summary() : nil
-        JITDiagnostics.record(path: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
+        let scriptTrace: String? = isSelfTarget
+            ? (helperResponse?.scriptTrace ?? scriptLogBox.summary())
+            : nil
+        JITDiagnostics.record(path: scriptPath, attachResponse: attachText, detachResponse: detachText,
                               flagBefore: flagBefore, flagAfter: flagAfter, probe: probeResult,
                               substrate: substrateText, scriptTrace: scriptTrace,
                               verdict: verdict, error: finalError)
         let (work, activityEnd) = keepAlive.complete(error: finalError)
         let outcome = Outcome(work: work, error: finalError, activityEnd: activityEnd,
-                              scriptPath: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
+                              scriptPath: scriptPath, attachResponse: attachText, detachResponse: detachText,
                               flagBefore: flagBefore, flagAfter: flagAfter, probeResult: probeResult,
                               substrate: substrateText, scriptTrace: scriptTrace, verdict: verdict)
         LogManager.shared.addInfoLog("JIT : \(JITDiagnostics.summary(outcome))")

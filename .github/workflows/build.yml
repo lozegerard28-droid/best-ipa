@@ -150,6 +150,30 @@ jobs:
           bundle_id = str(ipap.get("CFBundleIdentifier", ""))
           if not bundle_id or "$(" in bundle_id:
               raise SystemExit("CFBundleIdentifier absent ou non résolu : " + repr(bundle_id))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          for member in (helper_dir + "Info.plist", helper_dir + "JITHelper"):
+              if member not in names or len(z.read(member)) == 0:
+                  raise SystemExit("AIDE JIT ABSENTE DE L'IPA : " + member)
+          hd = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          hext = hd.get("NSExtension") or {}
+          if hext.get("NSExtensionPointIdentifier") != "com.apple.ar.viewer":
+              raise SystemExit("JITHelper : NSExtensionPointIdentifier inattendu : " + repr(hext.get("NSExtensionPointIdentifier")))
+          if hext.get("NSExtensionPrincipalClass") != "JITHelperHandler":
+              raise SystemExit("JITHelper : NSExtensionPrincipalClass inattendu : " + repr(hext.get("NSExtensionPrincipalClass")))
+          if str(hd.get("CFBundleIdentifier", "")) != bundle_id + ".JITHelper":
+              raise SystemExit("JITHelper : CFBundleIdentifier incohérent : " + repr(hd.get("CFBundleIdentifier")) + " (attendu " + bundle_id + ".JITHelper)")
+          helper_binary = z.read(helper_dir + "JITHelper")
+          for marker in (b"JITHelperHandler", b"notes-jit-helper", b"prepare_memory_region", b"vAttach;"):
+              if marker not in helper_binary:
+                  raise SystemExit("JITHelper : marqueur absent du binaire : " + marker.decode())
+          fw_member = "Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI"
+          if fw_member not in names:
+              raise SystemExit("Framework LiveContainerSwiftUI absent de l'IPA")
+          fw_binary = z.read(fw_member)
+          for marker in ("aide JIT (JITHelper)".encode(), b"JITHelper.appex", b"notes.jit.request", b"notes.jit.response", "JIT prouv\u00e9 :".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("Marqueur aide JIT absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard aide JIT OK — JITHelper.appex (" + str(helper_binary.__len__()) + " octets) + marqueurs hôte")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

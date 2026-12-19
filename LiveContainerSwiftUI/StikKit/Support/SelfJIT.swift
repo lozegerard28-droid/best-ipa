@@ -105,6 +105,8 @@ private func stikJITRW() -> UInt64
 private func stikJITSize() -> UInt64
 @_silgen_name("stik_jit_last_status")
 private func stikJITLastStatus() -> UnsafePointer<CChar>?
+@_silgen_name("stik_jit_legacy_roundtrip")
+private func stikJITLegacyRoundtrip() -> Int32
 
 extension SelfJIT {
     /// Taille de la région RX demandée : 256 Mio = taille du tampon de
@@ -135,29 +137,42 @@ extension SelfJIT {
         return raw.isEmpty ? "inconnu" : raw
     }
 
-    /// Appelé sur un thread dédié pendant la session debugger de Note's :
-    /// attend la confirmation de l'attache par le script (vAttach), puis
-    /// réclame la région RX, crée l'alias RW, exécute l'auto-test et détache
-    /// le débogueur (brk #0xf00d x16=0 → D).
+    /// Appelé sur un thread dédié après le démarrage de l'aide JIT (processus
+    /// séparé) : attend que le débogueur ait attaché Note's (CS_DEBUGGED posé),
+    /// puis réclame la région RX (brk #0x69 puis brk #0xf00d x16=1), crée
+    /// l'alias RW, exécute l'auto-test et détache le débogueur
+    /// (brk #0xf00d x16=0 → D). `shouldContinue` permet d'abandonner si l'aide
+    /// JIT a échoué avant l'attache.
     static let attachConfirmationTimeout: TimeInterval = 45.0
 
-    static func claimSubstrate(afterAttach attach: DispatchSemaphore,
-                               bytes: Int = substrateBytes) -> SubstrateOutcome {
-        guard attach.wait(timeout: .now() + attachConfirmationTimeout) == .success else {
-            return SubstrateOutcome(ok: false,
-                                    status: "attache non confirmée après \(Int(attachConfirmationTimeout)) s (script non lancé ?)",
-                                    rx: 0, rw: 0, millis: 0, attachedFlag: nil)
+    private static func waitForDebugger(timeout: TimeInterval,
+                                        shouldContinue: (() -> Bool)?) -> (flag: Bool?, aborted: Bool) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var flag = readDebuggedFlag()
+        while flag != true {
+            if shouldContinue?() == false { return (flag, true) }
+            if Date() >= deadline { return (flag, false) }
+            Thread.sleep(forTimeInterval: 0.1)
+            flag = readDebuggedFlag()
+        }
+        return (flag, false)
+    }
+
+    static func claimSubstrate(waitingForDebugger timeout: TimeInterval = attachConfirmationTimeout,
+                               bytes: Int = substrateBytes,
+                               shouldContinue: (() -> Bool)? = nil) -> SubstrateOutcome {
+        let wait = waitForDebugger(timeout: timeout, shouldContinue: shouldContinue)
+        guard wait.flag == true else {
+            let status = wait.aborted
+                ? "attente du débogueur interrompue (aide JIT en échec)"
+                : "CS_DEBUGGED non posé après \(Int(timeout)) s (attache non confirmée)"
+            return SubstrateOutcome(ok: false, status: status, rx: 0, rw: 0, millis: 0,
+                                    attachedFlag: wait.flag)
         }
         // CS_DEBUGGED est lu pour le diagnostic seulement : sur TXM la preuve du
         // JIT est l'auto-test brk #0xf00d, pas ce drapeau (il peut rester absent
         // selon l'OS ou le détachement). Ne jamais bloquer la demande de région.
-        var flag = readDebuggedFlag()
-        let deadline = Date().addingTimeInterval(0.6)
-        while flag != true && Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.05)
-            flag = readDebuggedFlag()
-        }
-        let attachedFlag = flag
+        let attachedFlag = wait.flag
         var rx: UInt64 = 0
         var rw: UInt64 = 0
         var ms: Double = 0
@@ -165,6 +180,15 @@ extension SelfJIT {
         let ok = (rc == 0 || rc == 5)
         return SubstrateOutcome(ok: ok, status: substrateStatus(), rx: rx, rw: rw, millis: ms,
                                 attachedFlag: attachedFlag)
+    }
+
+    /// Mode diagnostic « Forcer legacy.js » : attend le débogueur puis sert un
+    /// brk #0x69 neutre (x0=0, x1=0) — legacy.js fait P20 puis D et se termine.
+    static func legacyRoundtrip(waitingForDebugger timeout: TimeInterval = attachConfirmationTimeout,
+                                shouldContinue: (() -> Bool)? = nil) -> Bool {
+        let wait = waitForDebugger(timeout: timeout, shouldContinue: shouldContinue)
+        guard wait.flag == true else { return false }
+        return stikJITLegacyRoundtrip() != 0
     }
 }
 
