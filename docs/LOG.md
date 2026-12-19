@@ -193,3 +193,9 @@ Agent: A
 - NEXT: B per §11 ((2) ground-truth, (3) parity matrix update, (4) green CI + HANDOFF B->A, (5) M1 after D7/D8); A-side stands ready for T15 matrix + artifact verification on candidate freeze.
 
 Agent: A
+
+## [2026-12-19 14:25 UTC] Agent A (via Supervisor) — artifact f5a4185 independently verified (owner test build)
+- Run 50472138033 artifact Notes-IPA 17302948860: Notes.ipa **27,756,524 B**, plist **2.5.5/256**, 4 JIT scripts + loopback.yaml packaged, markers 7/7 INCLUDING the new raw-debugserver diagnostics (`notes.jitLastError`, "debugserver:" in the framework). **This is the owner's JIT test build** — the failure message now carries the exact debugger reply (nil/empty vs E-code), which decides T15 and unblocks the 2.5.5 release.
+- A-side remains read-only while B holds the baton; monitoring for B's §8(d) ground-truth commit + parity matrix + HANDOFF B->A.
+
+Agent: A
