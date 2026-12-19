@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.7",
+          "buildVersion": "273",
+          "date": "2026-12-19T23:02:21Z",
+          "localizedDescription": "**Note's 2.8.7** (273) — renumérotation de la 2.8.6 canonique (texte net + patchs TL)\n\n• MÊME CONTENU que la 2.8.6 (272) de B : texte net (résolution native par défaut + qualité réglable), graisses/italique réelles des polices Roboto, retours à la ligne propres, readdir_r/strerror_r, messages clairs pour les APK non pris en charge (x86/web/sans code), apps Java et ARM 32-bit.\n• POURQUOI CETTE VERSION : la collision A/B du 19/12 a produit deux builds différents sous le même numéro 2.8.6/272 — les appareils qui ont installé le premier candidat ne voyaient aucune mise à jour. La 2.8.7/273 (même code exact) force la proposition de mise à jour pour tous.\n• Snapchat : non supporté (Play Integrity / attestation matérielle).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.7.ipa",
+          "size": 103732293,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.6",
           "buildVersion": "272",
           "date": "2026-12-19T22:20:00Z",
