@@ -313,3 +313,8 @@ Agent: A
 - Owner: iPhone 13 Pro, iOS 27.3 -> A15 + TXM confirmed; matches the observed TXM path (probe "non testée", verdict via CS_DEBUGGED). No JIT-requiring app on device until the APK engine is integrated -> 2.5.7 keep-alive fix must be SELF-proving (in-session flag read). Row 1 of docs/T15-JIT-MATRIX.md filled. GPS test on 2.5.6 still pending owner feedback.
 
 Agent: A
+
+## [2026-12-19 12:35 UTC] Agent A — GPS VALIDATED by owner on 2.5.6 device
+- Owner verbatim: "Le GPS, c'est bon !!" -> the ef7f792 GPS fixes (blue active pin / red new-point pin, honest connection banner) are DEVICE-VALIDATED. GPS gate = closed. Only JIT (2.5.7) and final GO remain on the 2.5.5-family gates.
+
+Agent: A
