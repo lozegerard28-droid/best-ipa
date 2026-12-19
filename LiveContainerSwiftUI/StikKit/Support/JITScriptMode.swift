@@ -89,6 +89,7 @@ enum JITDiagnostics {
     private static let probeKey = "notes.jitLastProbe"
     private static let verdictKey = "notes.jitLastVerdict"
     private static let substrateKey = "notes.jitLastSubstrate"
+    private static let scriptTraceKey = "notes.jitLastScriptTrace"
     private static let errorKey = "notes.jitLastError"
     private static let dateKey = "notes.jitLastDate"
     /// Ancienne clé (versions précédentes : Bool « détachement confirmé »).
@@ -121,17 +122,21 @@ enum JITDiagnostics {
 
     private static func formatLine(path: String, attach: String?, detach: String?,
                                    flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
-                                   substrate: String? = nil, verdict: String) -> String {
+                                   substrate: String? = nil, scriptTrace: String? = nil,
+                                   verdict: String) -> String {
         var line = "\(path) · attach=\(responseText(attach)) · detach=\(responseText(detach)) · CS_DEBUGGED \(flagText(flagBefore))→\(flagText(flagAfter)) · sonde=\(probeText(probe))"
         if let substrate, !substrate.isEmpty {
             line += " · substrat=\(substrate)"
+        }
+        if let scriptTrace, !scriptTrace.isEmpty {
+            line += " · script=\(scriptTrace)"
         }
         return line + " · \(verdict)"
     }
 
     static func record(path: String, attachResponse: String?, detachResponse: String?,
                        flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
-                       substrate: String? = nil,
+                       substrate: String? = nil, scriptTrace: String? = nil,
                        verdict: String, error: Error? = nil) {
         let defaults = UserDefaults.standard
         defaults.set(path, forKey: pathKey)
@@ -157,6 +162,7 @@ enum JITDiagnostics {
         storeBool(flagAfter, flagAfterKey)
         storeBool(probe, probeKey)
         storeString(substrate, substrateKey)
+        storeString(scriptTrace, scriptTraceKey)
         defaults.set(verdict, forKey: verdictKey)
         if let error {
             let text = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -186,6 +192,7 @@ enum JITDiagnostics {
                               detach: defaults.string(forKey: detachKey),
                               flagBefore: flagBefore, flagAfter: flagAfter, probe: probe,
                               substrate: defaults.string(forKey: substrateKey),
+                              scriptTrace: defaults.string(forKey: scriptTraceKey),
                               verdict: verdict)
         return "Dernier essai JIT : \(line) · \(when)"
     }
@@ -203,6 +210,7 @@ enum JITDiagnostics {
                               attach: outcome.attachResponse, detach: outcome.detachResponse,
                               flagBefore: outcome.flagBefore, flagAfter: outcome.flagAfter,
                               probe: outcome.probeResult, substrate: outcome.substrate,
+                              scriptTrace: outcome.scriptTrace,
                               verdict: outcome.verdict)
         if let error = outcome.error {
             line += " — \(error.localizedDescription)"

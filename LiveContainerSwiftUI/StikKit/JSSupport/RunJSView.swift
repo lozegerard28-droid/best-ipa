@@ -33,6 +33,23 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
     var onAttachConfirmed: (() -> Void)?
     private var attachNotified = false
 
+    /// Journal thread-safe des lignes du script (lu après l'exécution pour le
+    /// diagnostic « Dernier essai JIT » ; `logs` n'est mis à jour que sur main).
+    private let traceLock = NSLock()
+    private var traceStorage: [String] = []
+
+    func traceSnapshot() -> [String] {
+        traceLock.lock()
+        defer { traceLock.unlock() }
+        return traceStorage
+    }
+
+    private func appendTrace(_ line: String) {
+        traceLock.lock()
+        traceStorage.append(line)
+        traceLock.unlock()
+    }
+
     private let resumeLock = NSLock()
     private var hasResumedApp = false
 
@@ -111,6 +128,7 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
         var lastActivityUpdate: Date?
         let logFunction: @convention(block) (String) -> Void = { logStr in
             guard !self.checkForInterruption() else { return }
+            self.appendTrace(logStr)
             if let onOutput, let preview = Self.activityPreview(logStr) {
                 self.activityOutput = preview
                 let now = Date()
@@ -154,6 +172,9 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
         
         let result = checkForInterruption() ? nil : context?.evaluateScript(scriptContent)
         let exception = context?.exception?.debugDescription
+        if let exception {
+            appendTrace("exception: \(exception)")
+        }
         let succeeded = context != nil && exception == nil
         if onOutput != nil, succeeded, let result,
            result.isString || result.isNumber || result.isBoolean,

@@ -18,6 +18,8 @@ enum JITExecution {
         let probeResult: Bool?
         /// Substrat self-JIT TXM (brk #0xf00d) : statut lisible, nil = sans objet.
         let substrate: String?
+        /// Fin des journaux du script JS (diagnostic TXM), nil = sans objet.
+        let scriptTrace: String?
         /// Verdict lisible : succès, succès avec avertissement, ou échec + raison.
         let verdict: String
     }
@@ -62,6 +64,29 @@ enum JITExecution {
         }
     }
 
+    /// Conserve la fin des journaux du script (thread du script) pour le diagnostic.
+    private final class ScriptLogBox {
+        private let lock = NSLock()
+        private var lines: [String] = []
+
+        func set(_ newLines: [String]) {
+            lock.lock()
+            lines = newLines
+            lock.unlock()
+        }
+
+        func summary() -> String? {
+            lock.lock()
+            defer { lock.unlock() }
+            let cleaned = lines.map { line -> String in
+                let collapsed = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                return String(collapsed.prefix(110))
+            }.filter { !$0.isEmpty }
+            guard !cleaned.isEmpty else { return nil }
+            return String(cleaned.suffix(5).joined(separator: " | ").prefix(420))
+        }
+    }
+
     static func run(
         bundleID: String?,
         pid: Int? = nil,
@@ -90,6 +115,7 @@ enum JITExecution {
         let substrateAlreadyReady = isSelfTarget && hasTXM && SelfJIT.substrateReady
         let wantsSubstrate = isSelfTarget && hasTXM && !substrateAlreadyReady && mode != .forceLegacy
         let substrateBox = SubstrateResultBox()
+        let scriptLogBox = ScriptLogBox()
         let attachSemaphore = DispatchSemaphore(value: 0)
         if wantsSubstrate {
             let box = substrateBox
@@ -123,6 +149,7 @@ enum JITExecution {
                 callback = scriptCallback(data: script.data, name: script.name,
                                           resumeBundleID: resumeBundleID,
                                           keepAlive: keepAlive, confirmBox: box,
+                                          logBox: scriptLogBox,
                                           onAttachConfirmed: wantsSubstrate ? { attachSemaphore.signal() } : nil,
                                           onScriptReady: onScriptReady)
             } else {
@@ -201,9 +228,9 @@ enum JITExecution {
                     } else if let error = finalError {
                         verdict = "échec (\(error.localizedDescription))"
                     } else if flagAfter == true {
-                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) ; \(sub.status))"
+                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED oui ; \(sub.status))"
                     } else {
-                        verdict = "succès avec avertissement (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED en session \(attachedText), après \(flagAfterText) ; \(sub.status))"
+                        verdict = "succès (JIT prouvé : auto-test brk #0xf00d OK ; CS_DEBUGGED \(flagAfterText) — non requis sur TXM ; \(sub.status))"
                     }
                 } else {
                     let subStatus = substrateOutcome?.status ?? "non confirmé"
@@ -305,14 +332,16 @@ enum JITExecution {
             return "non testé (legacy.js)"
         }()
 
+        let scriptTrace: String? = isSelfTarget ? scriptLogBox.summary() : nil
         JITDiagnostics.record(path: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
                               flagBefore: flagBefore, flagAfter: flagAfter, probe: probeResult,
-                              substrate: substrateText, verdict: verdict, error: finalError)
+                              substrate: substrateText, scriptTrace: scriptTrace,
+                              verdict: verdict, error: finalError)
         let (work, activityEnd) = keepAlive.complete(error: finalError)
         let outcome = Outcome(work: work, error: finalError, activityEnd: activityEnd,
                               scriptPath: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
                               flagBefore: flagBefore, flagAfter: flagAfter, probeResult: probeResult,
-                              substrate: substrateText, verdict: verdict)
+                              substrate: substrateText, scriptTrace: scriptTrace, verdict: verdict)
         LogManager.shared.addInfoLog("JIT : \(JITDiagnostics.summary(outcome))")
         return outcome
     }
@@ -363,6 +392,7 @@ enum JITExecution {
     private static func scriptCallback(data: Data, name: String, resumeBundleID: String?,
                                        keepAlive: DebugKeepAliveLease,
                                        confirmBox: DetachConfirmationBox,
+                                       logBox: ScriptLogBox? = nil,
                                        onAttachConfirmed: (() -> Void)? = nil,
                                        onScriptReady: @escaping (RunJSViewModel) -> Void) -> DebugAppCallback {
         { pid, debugProxy, remoteServer, semaphore in
@@ -374,6 +404,7 @@ enum JITExecution {
             keepAlive.scriptDidStart(model, name: name)
             defer {
                 confirmBox.set(confirmed)
+                logBox?.set(model.traceSnapshot())
                 keepAlive.scriptDidFinish(succeeded: succeeded, output: model.activityOutput,
                                            attachUnconfirmed: model.attachUnconfirmed)
             }

@@ -253,8 +253,11 @@ struct ModernStikToolsView: View {
             DispatchQueue.main.async {
                 jitRunning = false
                 let summary = JITDiagnostics.summary(outcome)
-                if let error = outcome.error {
-                    jitMessage = "Échec : \(error.localizedDescription)\n\(summary)"
+                if outcome.error != nil {
+                    // Le verdict d'abord : l'erreur brute de debugserver (ex.
+                    // « could not confirm that it detached ») masquait la cause
+                    // réelle (substrat JIT, script…).
+                    jitMessage = "Échec — \(outcome.verdict)\n\(summary)"
                 } else {
                     jitMessage = "JIT activé pour le pid \(targetPID).\n\(summary)"
                     LogManager.shared.addInfoLog("JIT activé (pid \(targetPID)) : \(summary).")

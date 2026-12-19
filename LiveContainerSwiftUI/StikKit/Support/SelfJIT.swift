@@ -141,21 +141,20 @@ extension SelfJIT {
     /// le débogueur (brk #0xf00d x16=0 → D).
     static func claimSubstrate(afterAttach attach: DispatchSemaphore,
                                bytes: Int = substrateBytes) -> SubstrateOutcome {
-        guard attach.wait(timeout: .now() + 12.0) == .success else {
+        guard attach.wait(timeout: .now() + 15.0) == .success else {
             return SubstrateOutcome(ok: false, status: "attache non confirmée (script arrêté ?)",
                                     rx: 0, rw: 0, millis: 0, attachedFlag: nil)
         }
+        // CS_DEBUGGED est lu pour le diagnostic seulement : sur TXM la preuve du
+        // JIT est l'auto-test brk #0xf00d, pas ce drapeau (il peut rester absent
+        // selon l'OS ou le détachement). Ne jamais bloquer la demande de région.
         var flag = readDebuggedFlag()
-        let deadline = Date().addingTimeInterval(2.0)
+        let deadline = Date().addingTimeInterval(0.6)
         while flag != true && Date() < deadline {
             Thread.sleep(forTimeInterval: 0.05)
             flag = readDebuggedFlag()
         }
         let attachedFlag = flag
-        guard flag == true else {
-            return SubstrateOutcome(ok: false, status: "CS_DEBUGGED non posé après l'attache",
-                                    rx: 0, rw: 0, millis: 0, attachedFlag: attachedFlag)
-        }
         var rx: UInt64 = 0
         var rw: UInt64 = 0
         var ms: Double = 0
