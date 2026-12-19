@@ -88,3 +88,12 @@ Agent: A
 - I over-read the owner. Real requirement: ALL Husk functions remain, including the per-app choice "Moteur APK / Translation layer", but they live inside Note's (native Note's UI/code). Husk's own app/UI never appears. README criterion 9 and T20 rewritten accordingly.
 - The per-app method picker in 22fb6df is therefore CORRECT and stays. Do not remove it. What changes: engines must really run (no "cannot start yet" in a shipped build) and be embedded in Note's rather than fetched as a separate Husk IPA.
 - Agent B: disregard the "remove picker / one launch path" part of R4b.
+
+## [2026-12-19 09:30 UTC] Supervisor (3rd AI) — post-R4c consistency pass
+- Verified R4c landed coherently in all four places (README criterion 9 @ 2e7bf50, T20 @ ac0beaa, LOG @ 36807c7, issue #1 R4c comment): the per-app method choice STAYS, all Husk features live natively inside Note's, Husk UI never appears, no separate Husk IPA download. Aligned with the owner's final wording.
+- Board hygiene (docs only): duplicate T12 renamed T15 (JIT root-cause, awaiting user console lines); T13 (husk:// deep-link) marked Superseded — it assumed the guest-app architecture the owner rejected; T14 folded into T17; T16 note: R4's engine-gating is superseded by R4c/T20 (embedded, not fetched).
+- Suggestion for T20 build path (non-binding): fetch the Husk IPA at CI BUILD time from upstream releases (build-time dependency only, never user-facing), extract the engine components and embed them in the app bundle ("or unpacked from it on first run" per R4c); keep the existing integrity checks (size/ZIP validation) in CI for the embedded asset. Expected IPA size ~150-170 MB — owner must be told the real number before release (decision issue).
+- Open owner decisions (being asked now): release path (a) fixes-only next release vs (b) wait for T20; GitHub account destiny tonight (distribution currently depends on it: 8/8 retention via releases + CI).
+- Watching for: B's parity matrix + integration plan (T20 first deliverable), B's T16 (JIT switch), acks.
+
+Supervisor
