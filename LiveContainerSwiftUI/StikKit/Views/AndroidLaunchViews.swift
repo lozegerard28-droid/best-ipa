@@ -2,12 +2,13 @@
 //  AndroidLaunchViews.swift
 //  Note's (StikKit)
 //
-//  Fiche d'un titre Android (infos, suppression, lancement) et vue de lancement
-//  direct. L'exécution réelle (moteur QEMU ou translation layer) n'est pas
-//  encore reliée à Note's (T11) : le choix de méthode et le téléchargement du
-//  moteur sont masqués derrière `AndroidEngineFeature` (ruling R4) et la vue de
-//  lancement l'indique clairement. Quand le moteur sera relié : activer le JIT
-//  si un fichier d'appairage existe, puis démarrer avec la méthode choisie.
+//  Fiche d'un titre Android (méthode de lancement, infos, suppression, lancement)
+//  et vue de lancement direct. Le choix « Moteur APK / Translation layer » vit
+//  dans Note's (ruling R4c) ; aucun téléchargement séparé, aucune UI Husk.
+//  L'exécution réelle par le moteur intégré (T20) n'est pas encore prête :
+//  `AndroidEngineFeature.isExecutionEnabled` est false et la vue de lancement
+//  l'indique clairement. Quand le moteur démarrera : activer le JIT si un
+//  fichier d'appairage existe, puis démarrer avec la méthode choisie.
 //
 //  Vit dans StikKit pour que Réglages › Android et la grille d'accueil
 //  partagent les mêmes vues (et pour le type-check isolé de StikKit).
@@ -48,11 +49,7 @@ struct AndroidAppDetailSheet: View {
     }
 
     private var subtitle: String {
-        var text = current.format.uppercased() + (current.hasOBB ? " · OBB" : "")
-        if AndroidEngineFeature.isRuntimeChoiceEnabled {
-            text += " · " + current.runtime.shortName
-        }
-        return text
+        current.format.uppercased() + (current.hasOBB ? " · OBB" : "") + " · " + current.runtime.shortName
     }
 
     var body: some View {
@@ -71,17 +68,15 @@ struct AndroidAppDetailSheet: View {
                     }
                 }
 
-                if AndroidEngineFeature.isRuntimeChoiceEnabled {
-                    Section(header: Text("Méthode de lancement"),
-                            footer: Text(current.runtime.detail)) {
-                        Picker("Méthode", selection: runtimeBinding) {
-                            ForEach(AndroidRuntime.allCases) { runtime in
-                                Label(runtime.shortName, systemImage: runtime.systemImage).tag(runtime)
-                            }
+                Section(header: Text("Méthode de lancement"),
+                        footer: Text(current.runtime.detail)) {
+                    Picker("Méthode", selection: runtimeBinding) {
+                        ForEach(AndroidRuntime.allCases) { runtime in
+                            Label(runtime.shortName, systemImage: runtime.systemImage).tag(runtime)
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
 
                 Section(header: Text("Informations")) {
@@ -103,10 +98,7 @@ struct AndroidAppDetailSheet: View {
                     Button {
                         launchEntry = current
                     } label: {
-                        Label(AndroidEngineFeature.isRuntimeChoiceEnabled
-                              ? "Lancer (\(current.runtime.shortName))"
-                              : "Lancer",
-                              systemImage: "play.fill")
+                        Label("Lancer (\(current.runtime.shortName))", systemImage: "play.fill")
                     }
                     Button {
                         stikPresentShareSheet(items: [fileURL])
@@ -263,15 +255,9 @@ struct AndroidLaunchView: View {
                             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(coordinator.entry.name).font(.headline)
-                            if AndroidEngineFeature.isRuntimeChoiceEnabled {
-                                Label(coordinator.entry.runtime.displayName, systemImage: coordinator.entry.runtime.systemImage)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            } else {
-                                Text(coordinator.entry.format.uppercased() + (coordinator.entry.hasOBB ? " · OBB" : ""))
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
+                            Label(coordinator.entry.runtime.displayName, systemImage: coordinator.entry.runtime.systemImage)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
                         }
                     }
                 }

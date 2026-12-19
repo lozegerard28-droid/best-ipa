@@ -11,16 +11,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-// MARK: - Drapeaux de la partie exécution Android (ruling médiateur R4)
+// MARK: - Drapeau de l'exécution Android (T20, ruling médiateur R4c)
 
-/// Tant que le moteur (QEMU / translation layer) n'est pas relié (T11), le choix
-/// de méthode à l'import et le téléchargement du moteur restent masqués.
-/// Le critère produit n°2 (titres dans la grille principale, badge APK dans
-/// l'icône en haut à gauche, vraie icône) reste actif en permanence.
+/// Le choix « Moteur APK / Translation layer » est TOUJOURS visible dans Note's
+/// (à l'import et dans la fiche de l'app) : toutes les fonctions de Husk vivent
+/// dans Note's, sans interface Husk séparée et sans téléchargement d'IPA Husk.
+/// Tant que le moteur intégré à Note's ne démarre pas encore, `isExecutionEnabled`
+/// reste false : la vue de lancement et la fiche le disent clairement.
 enum AndroidEngineFeature {
-    /// Choix « Moteur APK / Translation layer » à l'import et dans la fiche.
-    static let isRuntimeChoiceEnabled = false
-    /// Téléchargement / lancement réel par le moteur (T11).
     static let isExecutionEnabled = false
 }
 
@@ -441,9 +439,7 @@ struct ModernAndroidView: View {
     var body: some View {
         NavigationView {
             List {
-                Section(header: Text("Bibliothèque Android"), footer: Text(AndroidEngineFeature.isRuntimeChoiceEnabled
-                            ? "Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Tu choisis à l'import entre le moteur APK et le translation layer, puis un appui sur l'icône lance l'app avec la méthode choisie."
-                            : "Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). La vraie icône de chaque app est extraite de l'APK, avec le badge APK dans l'icône.")) {
+                Section(header: Text("Bibliothèque Android"), footer: Text("Formats pris en charge à l'import : .apk, .xapk, .apkm, .apks (+ OBB pour les jeux). Tu choisis à l'import entre le moteur APK et le translation layer, puis un appui sur l'icône lance l'app avec la méthode choisie.")) {
                     if library.entries.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Aucun titre importé", systemImage: "square.stack.3d.up.slash")
@@ -463,7 +459,7 @@ struct ModernAndroidView: View {
                                         Text(entry.name)
                                             .font(.headline)
                                             .foregroundColor(.primary)
-                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "")\(AndroidEngineFeature.isRuntimeChoiceEnabled ? " · " + entry.runtime.shortName : "")")
+                                        Text("\(entry.package) · \(entry.format.uppercased())\(entry.hasOBB ? " · OBB" : "") · \(entry.runtime.shortName)")
                                             .font(.caption)
                                             .foregroundColor(.secondary)
                                     }
@@ -535,14 +531,8 @@ struct ModernAndroidView: View {
                 status = "Copie impossible : \(prepared.errors.joined(separator: " ; "))"
             }
             if !prepared.packages.isEmpty {
-                if AndroidEngineFeature.isRuntimeChoiceEnabled {
-                    preparedImport = prepared
-                    showRuntimeChoice = true
-                } else {
-                    // Choix de méthode masqué (T11) : import direct avec la méthode par défaut.
-                    AndroidImporter.commit(prepared, runtimes: [:], into: library)
-                    showStatus(prepared, runtimes: [:])
-                }
+                preparedImport = prepared
+                showRuntimeChoice = true
             } else if !prepared.obbs.isEmpty {
                 var attached = 0
                 for obb in prepared.obbs where library.attachOBB(named: obb) { attached += 1 }
