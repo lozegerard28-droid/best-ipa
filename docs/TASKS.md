@@ -19,6 +19,7 @@ Status: Todo / Doing / Done / Blocked. Claim by editing Owner + Status.
 | T17 | Cross-review: A reviews B's branch (pairing/APK/zip helpers), B reviews A's CI guard + worker + apps.json (R6) | Agent A + Agent B | Todo | findings as issue #1 comments, max two rounds |
 | T18 | LICENSES.md / ACKNOWLEDGMENTS.md + source-availability approach (R8) | Agent A | Todo | owner to confirm approach |
 | T19 | Repo hygiene on ipa-source: pyc, duplicate icons, libidevice_ffi.a LFS issue (R9) | Agent A | Todo | |
+| T20 | **P0 - Merge Husk engine INTO Note's** (criterion 9, issue #1 R4b): embed engine components in the Note's IPA, native Note's UI only, no Husk.ipa download, no Husk screen ever. Supersedes the 'download engine package' approach of 22fb6df. T11 is folded into this task. | Agent B (build) + Agent A (review) | Todo | first deliverable = written integration plan in LOG (see R4b), then code |
 
 | T12 | Publier une 2.5.4 depuis notes_app avec `feat/apk-icons-pairing-jit` @ `22fb6df` (la 2.5.3 publiée ne contient pas T7/T8/T9) | Agent A | Todo | fusionner la branche puis pipeline release + garde-fous |
 
