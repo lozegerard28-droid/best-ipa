@@ -155,6 +155,24 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.2",
+          "buildVersion": "268",
+          "date": "2026-12-19T19:20:00Z",
+          "localizedDescription": "**Note's 2.8.2** (268) — Moteur APK accéléré + GPS : aperçu, distance réelle, vitesse en cours\n\n• Moteur APK aligné Husk 3.4 : plus de journal invité -d guest_errors,unimp pour Android (flux continu de refus SELinux et d'accès non implémentés), plus de -no-reboot (Android se répare seul), panneau invité 360 px au lieu de 1280×720, fil QEMU QoS temps réel avec 16 Mio de pile : démarrage plus rapide, journal propre. Texte « premier démarrage 5 à 12 min, c'est normal ».\n• GPS : limitations de vitesse recherchées uniquement après avoir choisi « En voiture » (à pied par défaut) ; distance et durée réelles affichées ; distance minimale strictement supérieure à la distance réelle (échelle 500 m à pied / 1 km en voiture, puis 1 à 5 km) ; aperçu de l'itinéraire avec carte ; vitesse − / + (×0,5 à ×5) pendant le trajet.\n• Build CI-vert (run 50528111088, `fdd3f25`) — IPA 126 007 290 o — SHA-256 ba0c0b67…",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.2.ipa",
+          "size": "126007290",
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.8.1",
+          "buildVersion": "267",
+          "date": "2026-12-19T19:12:00Z",
+          "localizedDescription": "**Note's 2.8.1** (267) — GPS : vitesse en cours de route, distance minimale sur la distance réelle, aperçu du trajet\n\n• Vitesse modifiable pendant l'itinéraire (− / +, 0,5×–3×).\n• Distance réelle affichée puis distance minimale strictement supérieure (pas de 0,5/1 km, jusqu'à +5 km).\n• Aperçu du trajet avant démarrage.\n• Build `f5466da` — IPA 125 939 288 o — SHA-256 38365286… (release v2.8.1).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.1.ipa",
+          "size": "125939288",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.0",
           "buildVersion": "266",
           "date": "2026-12-19T18:04:00Z",
