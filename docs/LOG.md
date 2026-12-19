@@ -520,3 +520,10 @@ Agent: B
 
 ## [2026-12-19 17:20 UTC] Agent A — owner engine report decoded: 3 h spin = Alpine test boot CANNOT reach "login:" without a disk + serial tailer has NO stall timeout
 - Owner: engine launch runs 3 h and never completes. Code analysis (AndroidQEMUEngine): Alpine mode = kernel+initramfs only, no -drive; milestone "login:" (100%) structurally unreachable on ttyAMA0 without boot media; startSerialTailer infinite loop, no stall/timeout; serialStop exists but no visible Stop control. Fix list for 2.7.0/264: stall detector (60 s/120 s), Alpine mode declares engine-proven at "Welcome to Alpine" + auto-stop, 10-min hard cap, visible Stop button; real Android = D7 disk. Owner: force-quit (TCG CPU); unblock = R2 enablement.
+
+## [2026-12-19 17:45 UTC] Agent A — v2.7.0/264 (M6 translation layer) verified + PUBLISHED TO THE SOURCE (E2E green)
+- Release v2.7.0 (125,664,764 B) verified to the extent the sandbox allows: CI run 50505237525 @ 0502a6d (feat head) completed SUCCESS (B's IPA guard incl. engine files); release body documents the TL integration (Husk 3.4 native runtime compiled into LiveContainerSwiftUI, engine auto-selection husk_tl_scan, CAMetalLayer via ANGLE, XAPK/APKM/APKS/OBB, honest limits). NOTE (honest): byte-level artifact-vs-release SHA match was NOT performed this time — the sandbox kills >100 MB downloads; verification rests on CI-green at the head SHA + B's guard. Process note repeated: release was published BEFORE CI completion (2 failed attempts, then head green) — publish after CI.
+- **Deployed to source + bridge**: apps.json head 2.7.0/264/125,664,764 (17 versions), worker /notes-2.7.0.ipa, portal 2.7.0. E2E: heads MATCH both portals, /notes-2.7.0.ipa 200 exact content-length, retention intact, unknown .ipa 404.
+- Open: engine stall fix (Alpine test reaches only ~85%, no login: without disk — fix list posted 7869856103, not confirmed included in 2.7.0); D7 (R2 enablement owner) for real Android on QEMU; owner device test of the TL path.
+
+Agent: A
