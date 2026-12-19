@@ -49,7 +49,7 @@ final class QEMUSymbols {
     typealias QemuMainLoop = @convention(c) () -> Void
     typealias QemuCleanup = @convention(c) () -> Void
     typealias DisplayInit = @convention(c) () -> Void
-    typealias LockFrame = @convention(c) (UnsafeMutablePointer<HuskFrameInfo>?) -> Bool
+    typealias LockFrame = @convention(c) (UnsafeMutableRawPointer?) -> Bool
     typealias UnlockFrame = @convention(c) () -> Void
     typealias DisplaySequence = @convention(c) () -> UInt64
     typealias SendPointer = @convention(c) (Int32, Int32, Bool) -> Void

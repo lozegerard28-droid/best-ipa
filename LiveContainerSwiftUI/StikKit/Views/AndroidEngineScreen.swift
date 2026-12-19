@@ -90,7 +90,10 @@ final class QEMUDisplayView: MTKView, MTKViewDelegate {
               let drawable = currentDrawable else { return }
         let sequence = symbols.displaySequence()
         var info = HuskFrameInfo()
-        guard symbols.lockFrame(&info) else { return }
+        let locked = withUnsafeMutablePointer(to: &info) { pointer in
+            symbols.lockFrame(UnsafeMutableRawPointer(pointer))
+        }
+        guard locked else { return }
         if info.width > 0, info.height > 0 {
             if info.generation != textureGeneration || texture == nil {
                 let descriptor = MTLTextureDescriptor.texture2DDescriptor(
