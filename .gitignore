@@ -8,3 +8,6 @@ xcuserdata
 Resources/Frameworks/OpenSSL.framework
 apps_nightly.json
 Dependencies/OpenSSL.xcframework
+# Python caches (sim helpers)
+__pycache__/
+*.pyc
