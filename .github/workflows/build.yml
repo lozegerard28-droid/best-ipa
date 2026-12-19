@@ -2,6 +2,12 @@ name: Build Note's IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Après une build verte : créer la release v<version> et y téléverser l'IPA principale"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -333,3 +339,23 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.ipa }}
           if-no-files-found: error
+
+      - name: Release (option) — crée v<version> et téléverse l'IPA principale
+        if: ${{ inputs.create_release == true && matrix.artifact == 'Notes-IPA' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleShortVersionString'])")
+          BUILD=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleVersion'])")
+          TAG="v${VERSION}"
+          ASSET="Notes-${VERSION}.ipa"
+          cp "${{ matrix.ipa }}" "${ASSET}"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSET}" --clobber --repo "${GITHUB_REPOSITORY}"
+            echo "asset remplacé sur la release existante ${TAG}"
+          else
+            gh release create "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
+              --title "Note's ${VERSION} (${BUILD})" \
+              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte)."
+          fi
