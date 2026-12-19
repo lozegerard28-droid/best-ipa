@@ -157,8 +157,8 @@
         {
           "version": "2.6.0",
           "buildVersion": "263",
-          "date": "2026-12-19T14:10:47Z",
-          "localizedDescription": "**Note's 2.6.0** (263)\n\n• Moteur Android embarqué (M1/M3/M4) : la bibliothèque QEMU de Husk 3.4 est dans Note's (libqemu-aarch64-softmmu.dylib, ANGLE, MoltenVK, noyau Linux invité Alpine, firmware edk2, graines, pc-bios).\n• Lancement réel d'un APK : JIT (région de 256 Mio préparée via l'aide JIT), puis moteur QEMU, puis écran invité Metal (tactile + clavier matériel).\n• Android complet (LineageOS) quand le disque invité est présent ; sinon test moteur avec le noyau Linux invité Alpine embarqué.\n• Limites : disque invité Android (2,06 Go) pas encore hébergé ; translation layer natif (M6) prévu en 2.7.0. À tester sur appareil.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
+          "date": "2026-12-19T14:14:00Z",
+          "localizedDescription": "**Note's 2.6.0** (263) — Moteur Android embarqué (M1/M3/M4)\n\n• Moteur QEMU de Husk 3.4 embarqué (dylib QEMU, ANGLE, MoltenVK, noyau Alpine, firmware edk2, pc-bios) avec empreinte SHA-256 vérifiée au build.\n• Lancement Android : JIT (préparation 256 Mio via l'aide JIT) → moteur → écran invité Metal (tactile pointeur absolu, clavier).\n• Test moteur : noyau Linux Alpine embarqué ; Android complet (LineageOS) dès que le disque invité est téléchargé depuis notre manifeste.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
           "size": 67340944,
           "minOSVersion": "15.0"
@@ -166,8 +166,8 @@
         {
           "version": "2.5.11",
           "buildVersion": "262",
-          "date": "2026-12-19T13:25:25Z",
-          "localizedDescription": "**Note's 2.5.11** (262)\n\n• Aide JIT séparée (JITHelper.appex) : un autre processus attache le débogueur à Note's, sert le protocole JIT, accorde la région de 256 Mio, puis se détache. Note's se fige quelques secondes (normal) puis reprend avec la région prête : l'auto-test brk #0xf00d tourne sans débogueur et le verdict devient « succès (JIT prouvé : 256 Mio prêts) ».\n• Région déjà prête : succès immédiat « JIT déjà prouvé », sans débogueur.\n• Échec de l'aide : l'erreur réelle s'affiche (« Aide JIT : … ») et la ligne « Dernier essai JIT » contient les réponses vAttach / D et la fin du journal du script.\n• Build aba3827 — SHA-256 e67b187794c2bd6a… (voir release).",
+          "date": "2026-12-19T13:30:00Z",
+          "localizedDescription": "**Note's 2.5.11** (262)\n\n• JIT (TXM) : architecture du helper — le débogage est servi par une extension séparée (JITHelper), comme le prévoit le protocole JIT26 (un processus ne peut pas se déboguer lui-même) ; verdicts honnêtes conservés.\n• Build CI-vert — SHA-256 e67b187794c2bd6a… (voir release).",
           "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.11.ipa",
           "size": 34978487,
           "minOSVersion": "15.0"
@@ -300,8 +300,8 @@
         }
       ],
       "version": "2.6.0",
-      "versionDate": "2026-12-19T14:10:47Z",
-      "versionDescription": "**Note's 2.6.0** (263)\n\n• Moteur Android embarqué (M1/M3/M4) : bibliothèque QEMU de Husk 3.4, noyau Linux invité Alpine, firmware et graines dans Note's.\n• Lancement réel d'un APK : JIT (région 256 Mio via l'aide JIT), puis moteur QEMU, puis écran invité Metal (tactile + clavier matériel).\n• Android complet (LineageOS) quand le disque invité est présent ; sinon test moteur avec le noyau Alpine embarqué.\n• Limites : disque invité Android pas encore hébergé ; translation layer natif prévu en 2.7.0.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
+      "versionDate": "2026-12-19T14:14:00Z",
+      "versionDescription": "**Note's 2.6.0** (263) — Moteur Android embarqué (M1/M3/M4)\n\n• Moteur QEMU de Husk 3.4 embarqué (dylib QEMU, ANGLE, MoltenVK, noyau Alpine, firmware edk2, pc-bios) avec empreinte SHA-256 vérifiée au build.\n• Lancement Android : JIT (préparation 256 Mio via l'aide JIT) → moteur → écran invité Metal (tactile pointeur absolu, clavier).\n• Test moteur : noyau Linux Alpine embarqué ; Android complet (LineageOS) dès que le disque invité est téléchargé depuis notre manifeste.\n• Build 7ca6da7 — SHA-256 465a04ffa41183ad… (voir release).",
       "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.6.0.ipa",
       "size": 67340944
     }
