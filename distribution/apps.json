@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.8",
+          "buildVersion": "274",
+          "date": "2026-12-19T23:28:57Z",
+          "localizedDescription": "**Note's 2.8.8** (274) — Correction : bande blanche au bord droit du translation layer\n\n• CORRIGÉ (app Java comme QHM, portrait, certains écrans) : le premier rendu pouvait démarrer avec la largeur de l'écran d'avant l'installation plein écran — la bande droite restait jamais peinte (blanche) jusqu'à un changement d'écran. Désormais le rendu ne démarre qu'avec une taille confirmée stable, et une resynchronisation automatique peu après le lancement garantit que tout l'écran est repeint (plus besoin de changer d'écran).\n• Le contenu de la 2.8.7 est conservé : texte net (résolution native + qualité réglable), graisses/italique réelles, retours à la ligne propres, messages clairs pour les APK non pris en charge, GPS, Prism, JIT, appairage.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.8.ipa",
+          "size": 103735145,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.7",
           "buildVersion": "273",
           "date": "2026-12-19T23:02:21Z",
