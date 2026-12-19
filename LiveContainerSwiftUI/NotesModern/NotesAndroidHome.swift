@@ -49,6 +49,7 @@ struct AndroidAppDetailSheet: View {
     @StateObject private var library = AndroidLibrary.shared
     @Environment(\.presentationMode) private var presentationMode
     @State private var showDeleteConfirm = false
+    @State private var showMethodPicker = false
 
     /// Live copy so the extracted icon/name appear without reopening the sheet.
     private var current: AndroidLibraryEntry {
@@ -90,8 +91,17 @@ struct AndroidAppDetailSheet: View {
                 }
 
                 Section {
-                    NavigationLink(destination: AndroidEngineView()) {
+                    Button {
+                        presentationMode.wrappedValue.dismiss()
+                        AndroidLauncher.shared.launch(entry: current)
+                    } label: {
                         Label("Lancer", systemImage: "play.fill")
+                    }
+                    Button {
+                        showMethodPicker = true
+                    } label: {
+                        Label("Méthode : \(AndroidLaunchPreferences.method(forFileName: current.fileName)?.label ?? "non choisie")",
+                              systemImage: "arrow.triangle.swap")
                     }
                     Button {
                         stikPresentShareSheet(items: [fileURL])
@@ -102,6 +112,12 @@ struct AndroidAppDetailSheet: View {
                         showDeleteConfirm = true
                     } label: {
                         Label("Supprimer de la bibliothèque", systemImage: "trash")
+                    }
+                }
+                .sheet(isPresented: $showMethodPicker) {
+                    AndroidLaunchMethodPicker(entry: current) { _ in
+                        presentationMode.wrappedValue.dismiss()
+                        AndroidLauncher.shared.launch(entry: current)
                     }
                 }
             }
@@ -168,7 +184,7 @@ final class AndroidEngineManager: ObservableObject {
         string: "https://api.github.com/repos/Leviidev/Husk/releases/assets/711925305"
     )!
 
-    private static var engineFileURL: URL {
+    static var engineFileURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let dir = docs.appendingPathComponent("Android", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

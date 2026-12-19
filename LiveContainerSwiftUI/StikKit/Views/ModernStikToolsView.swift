@@ -242,7 +242,12 @@ struct ModernStikToolsView: View {
             DispatchQueue.main.async {
                 jitRunning = false
                 if let error = outcome.error {
-                    jitMessage = "Échec : \(error.localizedDescription)"
+                    // Les 5 dernières lignes de la console JIT (réponses attach/detach
+                    // réelles) sont jointes pour diagnostiquer un échec sur l'appareil.
+                    let recent = LogManager.shared.logs.suffix(5).map { $0.message }
+                    let tail = recent.isEmpty ? "" : "\n\n" + recent.joined(separator: "\n")
+                    jitMessage = "Échec : \(error.localizedDescription)" + tail
+                    LogManager.shared.addErrorLog("JIT : \(error.localizedDescription)")
                 } else {
                     jitMessage = "JIT activé pour le pid \(targetPID)."
                     LogManager.shared.addInfoLog("JIT activé (pid \(targetPID)).")

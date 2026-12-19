@@ -48,6 +48,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     @State private var choosingAndroid = false
     @StateObject private var androidLibrary = AndroidLibrary.shared
     @State private var androidDetailEntry: AndroidLibraryEntry?
+    @State private var androidMethodEntry: AndroidLibraryEntry?
+    @State private var androidLaunchEntry: AndroidLibraryEntry?
+    @ObservedObject private var androidLauncher = AndroidLauncher.shared
     @State private var errorShow = false
     @State private var errorInfo = ""
 
@@ -335,6 +338,32 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 androidDetailEntry = nil
             }
         }
+        .sheet(item: $androidMethodEntry) { entry in
+            AndroidLaunchMethodPicker(entry: entry) { _ in
+                androidMethodEntry = nil
+                androidLaunchEntry = entry
+                androidLauncher.launch(entry: entry)
+            }
+        }
+        .overlay(alignment: .top) {
+            AndroidLauncherStatusView(launcher: androidLauncher, onRetry: {
+                if let entry = androidLaunchEntry {
+                    androidLauncher.launch(entry: entry)
+                }
+            })
+            .padding(.top, 8)
+        }
+    }
+
+    /// Appui sur une icône Android : choix de la méthode au premier lancement,
+    /// puis lancement direct (méthode choisie + JIT) aux appuis suivants.
+    private func handleAndroidTap(_ entry: AndroidLibraryEntry) {
+        if AndroidLaunchPreferences.method(forFileName: entry.fileName) == nil {
+            androidMethodEntry = entry
+        } else {
+            androidLaunchEntry = entry
+            androidLauncher.launch(entry: entry)
+        }
     }
 
     /// Import d'un APK/XAPK/APKM/APKS : copie dans Documents/Android + inscription bibliothèque.
@@ -425,7 +454,19 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                                 }
                                 ForEach(androidItems(onPage: pageIdx, perPage: perPage, ipaTotal: ipaTotal)) { entry in
                                     AndroidAppIconCell(entry: entry, metrics: metrics) {
-                                        androidDetailEntry = entry
+                                        handleAndroidTap(entry)
+                                    }
+                                    .contextMenu {
+                                        Button {
+                                            androidDetailEntry = entry
+                                        } label: {
+                                            Label("Fiche du titre", systemImage: "info.circle")
+                                        }
+                                        Button {
+                                            androidMethodEntry = entry
+                                        } label: {
+                                            Label("Méthode de lancement…", systemImage: "arrow.triangle.swap")
+                                        }
                                     }
                                 }
                             }
