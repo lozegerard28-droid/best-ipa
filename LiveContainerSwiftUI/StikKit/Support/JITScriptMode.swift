@@ -29,9 +29,9 @@ enum JITScriptMode: String, CaseIterable, Identifiable {
     var detail: String {
         switch self {
         case .auto:
-            return "Suit StikDebug : un script n'est utilisé que pour les apps qui implémentent brk #0xf00d. Note's et les apps ordinaires utilisent un simple attacher/détacher."
+            return "Suit StikDebug : un script n'est utilisé que pour les apps qui implémentent brk #0xf00d. Pour Note's sur TXM, universal.js sert le substrat self-JIT (région 256 Mio + auto-test d'exécution) ; les apps ordinaires utilisent un simple attacher/détacher."
         case .forceUniversal:
-            return "Force universal.js sur iOS 26 TXM, même pour Note's. Sert à tester le détachement sur appareil."
+            return "Force universal.js sur iOS 26 TXM, même pour Note's (substrat self-JIT : région 256 Mio + auto-test). Sert à tester le détachement sur appareil."
         case .forceLegacy:
             return "Force legacy.js sur iOS 26 TXM, même pour Note's. Sert à tester le détachement sur appareil."
         }
@@ -88,6 +88,7 @@ enum JITDiagnostics {
     private static let flagAfterKey = "notes.jitLastFlagAfter"
     private static let probeKey = "notes.jitLastProbe"
     private static let verdictKey = "notes.jitLastVerdict"
+    private static let substrateKey = "notes.jitLastSubstrate"
     private static let errorKey = "notes.jitLastError"
     private static let dateKey = "notes.jitLastDate"
     /// Ancienne clé (versions précédentes : Bool « détachement confirmé »).
@@ -120,12 +121,17 @@ enum JITDiagnostics {
 
     private static func formatLine(path: String, attach: String?, detach: String?,
                                    flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
-                                   verdict: String) -> String {
-        "\(path) · attach=\(responseText(attach)) · detach=\(responseText(detach)) · CS_DEBUGGED \(flagText(flagBefore))→\(flagText(flagAfter)) · sonde=\(probeText(probe)) · \(verdict)"
+                                   substrate: String? = nil, verdict: String) -> String {
+        var line = "\(path) · attach=\(responseText(attach)) · detach=\(responseText(detach)) · CS_DEBUGGED \(flagText(flagBefore))→\(flagText(flagAfter)) · sonde=\(probeText(probe))"
+        if let substrate, !substrate.isEmpty {
+            line += " · substrat=\(substrate)"
+        }
+        return line + " · \(verdict)"
     }
 
     static func record(path: String, attachResponse: String?, detachResponse: String?,
                        flagBefore: Bool?, flagAfter: Bool?, probe: Bool?,
+                       substrate: String? = nil,
                        verdict: String, error: Error? = nil) {
         let defaults = UserDefaults.standard
         defaults.set(path, forKey: pathKey)
@@ -150,6 +156,7 @@ enum JITDiagnostics {
         storeBool(flagBefore, flagBeforeKey)
         storeBool(flagAfter, flagAfterKey)
         storeBool(probe, probeKey)
+        storeString(substrate, substrateKey)
         defaults.set(verdict, forKey: verdictKey)
         if let error {
             let text = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -178,6 +185,7 @@ enum JITDiagnostics {
                               attach: defaults.string(forKey: attachKey),
                               detach: defaults.string(forKey: detachKey),
                               flagBefore: flagBefore, flagAfter: flagAfter, probe: probe,
+                              substrate: defaults.string(forKey: substrateKey),
                               verdict: verdict)
         return "Dernier essai JIT : \(line) · \(when)"
     }
@@ -194,7 +202,8 @@ enum JITDiagnostics {
         var line = formatLine(path: outcome.scriptPath,
                               attach: outcome.attachResponse, detach: outcome.detachResponse,
                               flagBefore: outcome.flagBefore, flagAfter: outcome.flagAfter,
-                              probe: outcome.probeResult, verdict: outcome.verdict)
+                              probe: outcome.probeResult, substrate: outcome.substrate,
+                              verdict: outcome.verdict)
         if let error = outcome.error {
             line += " — \(error.localizedDescription)"
         }

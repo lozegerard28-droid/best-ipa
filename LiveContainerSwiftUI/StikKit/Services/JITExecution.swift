@@ -14,8 +14,10 @@ enum JITExecution {
         /// CS_DEBUGGED (csops) avant / après la session, pour le processus Note's.
         let flagBefore: Bool?
         let flagAfter: Bool?
-        /// Sonde RWX (TXM uniquement) : nil = non testée.
+        /// Sonde d'exécution hors TXM : nil = non testée.
         let probeResult: Bool?
+        /// Substrat self-JIT TXM (brk #0xf00d) : statut lisible, nil = sans objet.
+        let substrate: String?
         /// Verdict lisible : succès, succès avec avertissement, ou échec + raison.
         let verdict: String
     }
@@ -33,6 +35,27 @@ enum JITExecution {
         }
 
         func get() -> Bool? {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+    }
+
+    /// Résultat du thread qui réclame la région self-JIT pendant la session.
+    private final class SubstrateResultBox {
+        private let lock = NSLock()
+        private let semaphore = DispatchSemaphore(value: 0)
+        private var stored: SelfJIT.SubstrateOutcome?
+
+        func set(_ outcome: SelfJIT.SubstrateOutcome) {
+            lock.lock()
+            stored = outcome
+            lock.unlock()
+            semaphore.signal()
+        }
+
+        func wait(timeout: TimeInterval) -> SelfJIT.SubstrateOutcome? {
+            _ = semaphore.wait(timeout: .now() + timeout)
             lock.lock()
             defer { lock.unlock() }
             return stored
@@ -60,32 +83,56 @@ enum JITExecution {
         var scriptAttached = false
         var confirmationBox: DetachConfirmationBox?
         var thrown: Error?
+
+        // Substrat self-JIT (TXM) : région RX 256 Mio via brk #0xf00d + alias RW
+        // + auto-test d'exécution (M2). Une seule allocation par vie de processus :
+        // si la région est déjà prête, un simple vAttach + D suffit.
+        let substrateAlreadyReady = isSelfTarget && hasTXM && SelfJIT.substrateReady
+        let wantsSubstrate = isSelfTarget && hasTXM && !substrateAlreadyReady && mode != .forceLegacy
+        let substrateBox = SubstrateResultBox()
+        let attachSemaphore = DispatchSemaphore(value: 0)
+        if wantsSubstrate {
+            let box = substrateBox
+            let sem = attachSemaphore
+            DispatchQueue(label: "notes.selfjit.substrate", qos: .userInitiated).async {
+                box.set(SelfJIT.claimSubstrate(afterAttach: sem))
+            }
+        }
+
         do {
             let configuration = try waitForDevice()
             let script = resolveScript(bundleID: bundleID, scriptData: scriptData,
-                                       scriptName: scriptName, mode: mode)
+                                       scriptName: scriptName, mode: mode,
+                                       isSelfTarget: isSelfTarget, hasTXM: hasTXM)
             // Un script n'est utilisé que sur TXM/SPTM (iOS 26+). En mode Auto
-            // (défaut), le script n'est choisi que pour les apps qui implémentent
-            // brk #0xf00d (scriptData explicite ou script assigné/auto) : Note's
-            // et une app ordinaire utilisent un simple vAttach + D, comme
-            // StikDebug upstream. Les modes « Forcer … » envoient quand même un
-            // script sur TXM pour trancher sur appareil (réglage avancé R2).
+            // (défaut), le script n'est choisi que pour Note's sur TXM (substrat
+            // self-JIT, universal.js) et pour les apps qui implémentent
+            // brk #0xf00d (scriptData explicite ou script assigné/auto). Les
+            // modes « Forcer … » envoient quand même un script sur TXM pour
+            // trancher sur appareil (réglage avancé R2).
             let callback: DebugAppCallback?
-            if let script {
-                if hasTXM {
-                    let box = DetachConfirmationBox()
-                    confirmationBox = box
-                    scriptPath = script.origin
-                    scriptAttached = true
-                    callback = scriptCallback(data: script.data, name: script.name,
-                                              resumeBundleID: pid == nil ? nil : bundleID,
-                                              keepAlive: keepAlive, confirmBox: box,
-                                              onScriptReady: onScriptReady)
-                } else {
-                    scriptPath = "attacher/détacher (script \(script.name) ignoré : TXM absent)"
-                    callback = nil
-                }
+            if let script, hasTXM {
+                let box = DetachConfirmationBox()
+                confirmationBox = box
+                scriptPath = script.origin
+                scriptAttached = true
+                // Ne jamais « relancer » Note's lui-même (resumeBundleID nil) :
+                // seul le PID d'une autre app est ramené au premier plan.
+                let resumeBundleID: String? = (pid != nil && bundleID != nil
+                    && bundleID != Bundle.main.bundleIdentifier) ? bundleID : nil
+                callback = scriptCallback(data: script.data, name: script.name,
+                                          resumeBundleID: resumeBundleID,
+                                          keepAlive: keepAlive, confirmBox: box,
+                                          onAttachConfirmed: wantsSubstrate ? { attachSemaphore.signal() } : nil,
+                                          onScriptReady: onScriptReady)
             } else {
+                if let script, !hasTXM {
+                    scriptPath = "attacher/détacher (script \(script.name) ignoré : TXM absent)"
+                } else if substrateAlreadyReady, !wantsSubstrate {
+                    scriptPath = "attacher/détacher (JIT déjà prouvé, région self-JIT prête)"
+                } else if isSelfTarget, hasTXM, mode == .forceLegacy {
+                    scriptPath = "attacher/détacher (legacy.js : substrat non testé)"
+                }
                 callback = nil
             }
             let logger: LogFunc = { message in
@@ -121,95 +168,184 @@ enum JITExecution {
         let boxedDetach = confirmationBox?.get()
         var finalError = thrown
         var verdict: String
-        var flagAfter: Bool? = nil
+        // Mesure réelle du drapeau après la session (critère de LCBootstrap).
+        let flagAfter: Bool? = isSelfTarget ? SelfJIT.pollDebuggedFlag(timeout: 2.0, interval: 0.2) : nil
         var probeResult: Bool? = nil
+        var substrateOutcome: SelfJIT.SubstrateOutcome? = nil
+        let isDetachFailure = (finalError as? DebugSessionFailure)?.isDetachFailure ?? false
 
-        // Verdict fondé sur le résultat réel (mediateur.md §8(d)) : le drapeau
-        // CS_DEBUGGED (critère de LCBootstrap.checkJITEnabled) et, hors TXM, une
-        // sonde fonctionnelle RWX. Sur TXM (iOS 26+), une page anonyme rendue
-        // exécutable n'est pas exécutable (SIGKILL) : la sonde n'y est jamais
-        // lancée ; le verdict reste fondé sur CS_DEBUGGED en attendant le substrat
-        // self-JIT brk #0xf00d (M2). Une réponse « D » différente de OK n'est plus
-        // un échec à elle seule si le JIT est prouvé actif ; un vrai échec n'est
-        // jamais masqué.
-        let jitActive: Bool?
-        if let flagAfter {
-            if !flagAfter {
-                jitActive = false
-            } else if hasTXM {
-                jitActive = probeResult
-            } else {
-                jitActive = probeResult ?? true
-            }
-        } else {
-            jitActive = nil
+        if wantsSubstrate, finalError == nil || isDetachFailure {
+            substrateOutcome = substrateBox.wait(timeout: 8.0)
+        }
+        // Hors TXM, la sonde fonctionnelle n'est lancée que si CS_DEBUGGED est posé.
+        if isSelfTarget, !hasTXM, flagAfter == true {
+            probeResult = SelfJIT.probeExecutableMemory()
         }
 
-        if let detachFailure = finalError as? DebugSessionFailure, detachFailure.isDetachFailure {
-            if isSelfTarget, flagAfter == true, probeResult != false {
-                finalError = nil
-                var proof = "CS_DEBUGGED posé"
-                if hasTXM {
-                    proof += " ; sonde TXM non testable"
-                } else if probeResult == true {
-                    proof += " + sonde RWX OK"
+        if isSelfTarget, hasTXM {
+            // --- TXM : la seule preuve réelle est l'auto-test du substrat brk #0xf00d ---
+            if wantsSubstrate {
+                if let sub = substrateOutcome, sub.ok {
+                    if isDetachFailure {
+                        if flagAfter == true {
+                            finalError = nil
+                            verdict = "succès avec avertissement (JIT prouvé : CS_DEBUGGED + auto-test brk #0xf00d ; D ≠ OK)"
+                        } else {
+                            finalError = NSError(domain: "Notes", code: -4, userInfo: [
+                                NSLocalizedDescriptionKey: "CS_DEBUGGED non confirmé après le détachement."
+                            ])
+                            verdict = "échec (auto-test OK mais CS_DEBUGGED non confirmé)"
+                        }
+                    } else if let error = finalError {
+                        verdict = "échec (\(error.localizedDescription))"
+                    } else if flagAfter == true {
+                        verdict = "succès (JIT prouvé : CS_DEBUGGED + auto-test brk #0xf00d ; \(sub.status))"
+                    } else {
+                        finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                            NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
+                        ])
+                        verdict = "échec (auto-test OK mais CS_DEBUGGED non posé)"
+                    }
+                } else {
+                    let subStatus = substrateOutcome?.status ?? "non confirmé"
+                    if let error = finalError {
+                        verdict = "échec (\(error.localizedDescription) ; substrat JIT : \(subStatus))"
+                    } else if flagAfter == false {
+                        finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                            NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
+                        ])
+                        verdict = "échec (CS_DEBUGGED non posé ; substrat JIT : \(subStatus))"
+                    } else {
+                        finalError = NSError(domain: "Notes", code: -4, userInfo: [
+                            NSLocalizedDescriptionKey: "Substrat JIT : \(subStatus)"
+                        ])
+                        verdict = "échec (substrat JIT : \(subStatus))"
+                    }
                 }
-                verdict = "succès avec avertissement (D ≠ OK mais JIT prouvé : \(proof))"
-                LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais JIT prouvé → succès avec avertissement.")
-            } else if isSelfTarget, flagAfter == true, probeResult == false {
-                verdict = "échec (détachement non confirmé ; CS_DEBUGGED posé mais sonde d'exécution en échec : JIT non prouvé)"
-            } else if isSelfTarget, flagAfter == false {
-                verdict = "échec (détachement non confirmé et CS_DEBUGGED non posé)"
+            } else if substrateAlreadyReady {
+                if let error = finalError {
+                    if isDetachFailure, flagAfter == true {
+                        finalError = nil
+                        verdict = "succès avec avertissement (D ≠ OK mais JIT déjà prouvé : CS_DEBUGGED + région self-JIT prête)"
+                    } else {
+                        verdict = "échec (\(error.localizedDescription))"
+                    }
+                } else if flagAfter == true {
+                    verdict = "succès (JIT déjà prouvé : CS_DEBUGGED + région self-JIT prête \(SelfJIT.substrateSize >> 20) Mio)"
+                } else {
+                    finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                        NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
+                    ])
+                    verdict = "échec (CS_DEBUGGED non posé)"
+                }
             } else {
-                verdict = "échec (\(detachFailure.localizedDescription))"
+                // legacy.js forcé (diagnostic) : sert brk #0x69, pas le substrat.
+                if let error = finalError {
+                    verdict = "échec (\(error.localizedDescription))"
+                } else if flagAfter == false {
+                    finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                        NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
+                    ])
+                    verdict = "échec (CS_DEBUGGED non posé)"
+                } else {
+                    let detachText = boxedDetach == true ? "oui" : "non"
+                    verdict = "succès avec avertissement (script legacy.js, détachement confirmé : \(detachText) ; substrat JIT non testé : legacy.js ne sert pas brk #0xf00d)"
+                }
             }
-        } else if let finalError {
-            verdict = "échec (\(finalError.localizedDescription))"
-        } else if isSelfTarget, jitActive == false {
-            if flagAfter == true, probeResult == false {
-                finalError = NSError(domain: "Notes", code: -3, userInfo: [
-                    NSLocalizedDescriptionKey: "CS_DEBUGGED est posé mais la sonde d'exécution a échoué : JIT non prouvé."
-                ])
-                verdict = "échec (sonde d'exécution en échec)"
-            } else {
+        } else if isSelfTarget {
+            // --- Hors TXM : drapeau CS_DEBUGGED + sonde fonctionnelle RWX ---
+            if let detachFailure = finalError as? DebugSessionFailure, detachFailure.isDetachFailure {
+                if flagAfter == true, probeResult != false {
+                    finalError = nil
+                    let proof = probeResult == true ? "CS_DEBUGGED posé + sonde RWX OK" : "CS_DEBUGGED posé ; sonde non testable"
+                    verdict = "succès avec avertissement (D ≠ OK mais JIT prouvé : \(proof))"
+                    LogManager.shared.addInfoLog("JIT : détachement non confirmé (detach=\(JITDiagnostics.responseText(trace.detach))) mais JIT prouvé → succès avec avertissement.")
+                } else if flagAfter == true, probeResult == false {
+                    verdict = "échec (détachement non confirmé ; CS_DEBUGGED posé mais sonde d'exécution en échec : JIT non prouvé)"
+                } else if flagAfter == false {
+                    verdict = "échec (détachement non confirmé et CS_DEBUGGED non posé)"
+                } else {
+                    verdict = "échec (\(detachFailure.localizedDescription))"
+                }
+            } else if let error = finalError {
+                verdict = "échec (\(error.localizedDescription))"
+            } else if flagAfter == false {
                 finalError = NSError(domain: "Notes", code: -3, userInfo: [
                     NSLocalizedDescriptionKey: "Le drapeau CS_DEBUGGED n'est pas posé après la session : JIT non actif."
                 ])
                 verdict = "échec (CS_DEBUGGED non posé)"
+            } else if flagAfter == true, probeResult == false {
+                finalError = NSError(domain: "Notes", code: -3, userInfo: [
+                    NSLocalizedDescriptionKey: "CS_DEBUGGED est posé mais la sonde d'exécution a échoué : JIT non prouvé."
+                ])
+                verdict = "échec (sonde d'exécution en échec)"
+            } else if probeResult == true {
+                verdict = "succès (JIT prouvé : CS_DEBUGGED + sonde d'exécution OK)"
+            } else {
+                verdict = "succès avec avertissement (CS_DEBUGGED posé ; sonde non testable)"
             }
-        } else if scriptAttached {
-            verdict = "succès (script, détachement confirmé : \(boxedDetach == true ? "oui" : "non"))"
-        } else if isSelfTarget, jitActive == nil {
-            verdict = hasTXM
-                ? "succès avec avertissement (CS_DEBUGGED posé ; sonde TXM non testable tant que le protocole brk #0xf00d n'est pas en place)"
-                : "succès non vérifié (session sans erreur, CS_DEBUGGED illisible)"
         } else {
-            verdict = "succès (attacher/détacher confirmé)"
+            // --- Autre app ---
+            if let error = finalError {
+                verdict = "échec (\(error.localizedDescription))"
+            } else if scriptAttached {
+                verdict = "succès (script, détachement confirmé : \(boxedDetach == true ? "oui" : "non"))"
+            } else {
+                verdict = "succès (attacher/détacher confirmé)"
+            }
         }
+
+        let substrateText: String? = {
+            guard isSelfTarget, hasTXM else { return nil }
+            if substrateAlreadyReady {
+                return "déjà prêt (\(SelfJIT.substrateSize >> 20) Mio, prouvé à l'essai précédent)"
+            }
+            if wantsSubstrate {
+                return substrateOutcome?.status ?? "non confirmé"
+            }
+            return "non testé (legacy.js)"
+        }()
 
         JITDiagnostics.record(path: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
                               flagBefore: flagBefore, flagAfter: flagAfter, probe: probeResult,
-                              verdict: verdict, error: finalError)
+                              substrate: substrateText, verdict: verdict, error: finalError)
         let (work, activityEnd) = keepAlive.complete(error: finalError)
         let outcome = Outcome(work: work, error: finalError, activityEnd: activityEnd,
                               scriptPath: scriptPath, attachResponse: trace.attach, detachResponse: trace.detach,
                               flagBefore: flagBefore, flagAfter: flagAfter, probeResult: probeResult,
-                              verdict: verdict)
+                              substrate: substrateText, verdict: verdict)
         LogManager.shared.addInfoLog("JIT : \(JITDiagnostics.summary(outcome))")
         return outcome
     }
 
     /// Choisit le script selon le mode : explicite (`scriptData`), forcé
-    /// (universal.js / legacy.js), ou Auto (script assigné / auto de l'app).
+    /// (universal.js / legacy.js), ou Auto (Note's TXM → universal.js pour le
+    /// substrat self-JIT ; autre app → script assigné / auto de l'app).
     private static func resolveScript(
         bundleID: String?,
         scriptData: Data?,
         scriptName: String?,
-        mode: JITScriptMode
+        mode: JITScriptMode,
+        isSelfTarget: Bool,
+        hasTXM: Bool
     ) -> (data: Data, name: String, origin: String)? {
         if let scriptData {
             let name = scriptName ?? bundleID ?? "Script"
             return (scriptData, name, "script \(name) (fourni)")
+        }
+        if isSelfTarget, hasTXM {
+            switch mode {
+            case .forceLegacy:
+                guard let script = ScriptStore.script(named: "legacy.js") else { return nil }
+                return (script.data, script.name, "script legacy.js (forcé)")
+            case .forceUniversal:
+                guard let script = ScriptStore.script(named: "universal.js") else { return nil }
+                return (script.data, script.name, "script universal.js (forcé, substrat JIT)")
+            case .auto:
+                if SelfJIT.substrateReady { return nil }
+                guard let script = ScriptStore.script(named: "universal.js") else { return nil }
+                return (script.data, script.name, "script universal.js (auto, substrat JIT)")
+            }
         }
         switch mode {
         case .forceUniversal:
@@ -228,10 +364,12 @@ enum JITExecution {
     private static func scriptCallback(data: Data, name: String, resumeBundleID: String?,
                                        keepAlive: DebugKeepAliveLease,
                                        confirmBox: DetachConfirmationBox,
+                                       onAttachConfirmed: (() -> Void)? = nil,
                                        onScriptReady: @escaping (RunJSViewModel) -> Void) -> DebugAppCallback {
         { pid, debugProxy, remoteServer, semaphore in
             let model = RunJSViewModel(pid: Int(pid), debugProxy: debugProxy, remoteServer: remoteServer,
                                        semaphore: semaphore, resumeBundleID: resumeBundleID)
+            model.onAttachConfirmed = onAttachConfirmed
             var succeeded = false
             var confirmed = false
             keepAlive.scriptDidStart(model, name: name)

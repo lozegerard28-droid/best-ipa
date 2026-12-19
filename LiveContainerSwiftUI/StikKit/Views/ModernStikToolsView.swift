@@ -123,7 +123,7 @@ struct ModernStikToolsView: View {
     }
 
     private var jitSection: some View {
-        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. En mode Auto, un script (universal.js / legacy.js) n'est utilisé que pour les apps qui implémentent brk #0xf00d ; Note's utilise un simple attacher/détacher. Réglage avancé : Réglages › Mode de script JIT (Auto / forcer universal.js / forcer legacy.js). « Dernier essai JIT » montre le chemin, les réponses brutes Attach/Detach, le drapeau CS_DEBUGGED avant/après, la sonde d'exécution (hors TXM) et le verdict.")) {
+        Section(header: Text("JIT"), footer: Text("Active le JIT pour Note's (recommandé avant de lancer une app qui en a besoin) ou pour un PID. Sur TXM (iOS 26/27), Note's prépare une région exécutable de 256 Mio via le protocole brk #0xf00d (script universal.js), l'alias RW et un auto-test qui exécute du code généré ; le JIT est déclaré « prouvé » seulement si cet auto-test réussit et que CS_DEBUGGED est posé. Hors TXM, la sonde d'exécution RWX est utilisée. Pour une autre app, un script n'est utilisé que si elle implémente brk #0xf00d. Réglage avancé : Réglages › Mode de script JIT. « Dernier essai JIT » montre le chemin, les réponses brutes Attach/Detach, CS_DEBUGGED avant/après, la sonde, le substrat et le verdict.")) {
             Button {
                 enableJIT(pid: getpid())
             } label: {

@@ -12,9 +12,13 @@
 //  iPad8,11/8,12 sur iOS 27) : une page anonyme rendue exécutable par mmap /
 //  mprotect n'est PAS exécutable — y sauter tue l'app (SIGKILL, CODESIGNING
 //  « Invalid Page »). Sur TXM, seule une région préparée par le débogueur
-//  (protocole brk #0xf00d, script universal.js) peut exécuter du code ; c'est
-//  le substrat self-JIT de M2. Tant qu'il n'existe pas, la sonde n'est PAS
-//  exécutée sur TXM : résultat nil (« non testable »), jamais de crash.
+//  (protocole brk #0xf00d, script universal.js) peut exécuter du code.
+//
+//  Substrat self-JIT TXM (M2) : SelfJITMemory.c + SelfJITBrk.S allouent une
+//  région RX unique (256 Mio) via brk #0xf00d, créent l'alias RW (vm_remap) et
+//  prouvent l'exécution par un auto-test (code généré → retour 42). Le verdict
+//  « JIT prouvé » de JITExecution repose sur cet auto-test sur TXM, et sur la
+//  sonde ci-dessous hors TXM.
 //
 //  StikKit vit dans le framework LiveContainerSwiftUI : csops (libSystem) est
 //  appelé directement (pas de dépendance au symbole de la cible principale).
@@ -83,3 +87,78 @@ enum SelfJIT {
         return function() == 42
     }
 }
+
+// MARK: - Substrat self-JIT TXM (brk #0xf00d) — SelfJITMemory.c / SelfJITBrk.S
+
+@_silgen_name("stik_jit_claim_and_detach")
+private func stikJITClaimAndDetach(_ bytes: Int,
+                                   _ outRX: UnsafeMutablePointer<UInt64>,
+                                   _ outRW: UnsafeMutablePointer<UInt64>,
+                                   _ outMillis: UnsafeMutablePointer<Double>) -> Int32
+@_silgen_name("stik_jit_is_ready")
+private func stikJITIsReady() -> Int32
+@_silgen_name("stik_jit_rx")
+private func stikJITRX() -> UInt64
+@_silgen_name("stik_jit_rw")
+private func stikJITRW() -> UInt64
+@_silgen_name("stik_jit_size")
+private func stikJITSize() -> UInt64
+@_silgen_name("stik_jit_last_status")
+private func stikJITLastStatus() -> UnsafePointer<CChar>?
+
+extension SelfJIT {
+    /// Taille de la région RX demandée : 256 Mio = taille du tampon de
+    /// traduction TCG de QEMU (tb-size=256) ; une seule allocation par vie de
+    /// processus (règle « one-shot » du protocole brk #0xf00d).
+    static let substrateBytes = 256 * 1024 * 1024
+
+    struct SubstrateOutcome {
+        /// Vrai si la région RX est prête ET si l'auto-test a exécuté le code généré.
+        let ok: Bool
+        /// Statut lisible (diagnostic « Dernier essai JIT »).
+        let status: String
+        let rx: UInt64
+        let rw: UInt64
+        let millis: Double
+    }
+
+    /// La région self-JIT de ce processus est-elle prête (prouvée) ?
+    static var substrateReady: Bool { stikJITIsReady() != 0 }
+    static var substrateRXAddress: UInt64 { stikJITRX() }
+    static var substrateRWAddress: UInt64 { stikJITRW() }
+    static var substrateSize: UInt64 { stikJITSize() }
+
+    static func substrateStatus() -> String {
+        let raw = stikJITLastStatus().map { String(cString: $0) } ?? ""
+        return raw.isEmpty ? "inconnu" : raw
+    }
+
+    /// Appelé sur un thread dédié pendant la session debugger de Note's :
+    /// attend la confirmation de l'attache par le script (vAttach), puis
+    /// réclame la région RX, crée l'alias RW, exécute l'auto-test et détache
+    /// le débogueur (brk #0xf00d x16=0 → D).
+    static func claimSubstrate(afterAttach attach: DispatchSemaphore,
+                               bytes: Int = substrateBytes) -> SubstrateOutcome {
+        guard attach.wait(timeout: .now() + 12.0) == .success else {
+            return SubstrateOutcome(ok: false, status: "attache non confirmée (script arrêté ?)",
+                                    rx: 0, rw: 0, millis: 0)
+        }
+        var flag = readDebuggedFlag()
+        let deadline = Date().addingTimeInterval(2.0)
+        while flag != true && Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.05)
+            flag = readDebuggedFlag()
+        }
+        guard flag == true else {
+            return SubstrateOutcome(ok: false, status: "CS_DEBUGGED non posé après l'attache",
+                                    rx: 0, rw: 0, millis: 0)
+        }
+        var rx: UInt64 = 0
+        var rw: UInt64 = 0
+        var ms: Double = 0
+        let rc = stikJITClaimAndDetach(bytes, &rx, &rw, &ms)
+        let ok = (rc == 0 || rc == 5)
+        return SubstrateOutcome(ok: ok, status: substrateStatus(), rx: rx, rw: rw, millis: ms)
+    }
+}
+

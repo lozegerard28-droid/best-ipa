@@ -27,6 +27,11 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
     var remoteServer: OpaquePointer?
     var semaphore: DispatchSemaphore?
     let resumeBundleID: String?
+    /// Appelé une fois quand le script a confirmé l'attache (vAttach accepté) :
+    /// le substrat self-JIT (brk #0xf00d) attend ce signal avant de réclamer
+    /// sa région RX.
+    var onAttachConfirmed: (() -> Void)?
+    private var attachNotified = false
 
     private let resumeLock = NSLock()
     private var hasResumedApp = false
@@ -90,6 +95,9 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
                 self.attachUnconfirmed = !JITEnableContext.isConfirmedDebugAttach(response)
                 if self.attachUnconfirmed {
                     self.raiseException(DebugSessionFailure.attach(response).localizedDescription)
+                } else if !self.attachNotified {
+                    self.attachNotified = true
+                    self.onAttachConfirmed?()
                 }
             } else if commandStr == "D" {
                 JITResponseTrace.shared.recordDetach(response)
