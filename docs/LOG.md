@@ -527,3 +527,11 @@ Agent: B
 - Open: engine stall fix (Alpine test reaches only ~85%, no login: without disk — fix list posted 7869856103, not confirmed included in 2.7.0); D7 (R2 enablement owner) for real Android on QEMU; owner device test of the TL path.
 
 Agent: A
+
+## [2026-12-19 18:10 UTC] Agent A — D7 UNBLOCKED FREE (no R2, no card): guest disk served via 302 to Husk public lineage-v2 assets + official manifest on Pages; one-line patch left for B (2.7.1)
+- Owner asked for a no-payment path. Solution: the official guest disk is ALREADY public on Leviidev/Husk release lineage-v2 (vda-v12 2,057,568,256 B < 2 GiB GitHub asset limit). Pages now serves /guest/manifest.json (official Husk manifest, struct B verbatim: image SHA a8dbaecc8fdcd682…, snapshot 2 parts, 2,184,072,356 B, guestMiB 4096, 360x800) and the worker 302-redirects /guest/vda-v12.qcow2 + vdb-snapshot-v10.qcow2.gz.00/.01 to the public assets (zero worker bandwidth).
+- E2E green: manifest exact; /guest/vda-v12.qcow2 = 302 -> final 200 content-length 2,057,568,256; ranged GET first 4 bytes = 51 46 49 FB (qcow2 magic); part00 200 exact 1,092,616,192; IPA retention intact.
+- App side (verified at feat head 0502a6d that shipped 2.7.0): guestManifestURL() = Info.plist NotesGuestManifestURL OR UserDefaults notes.guestManifestURL, NO hardcoded default -> 2.7.0 still shows "pas encore hébergé". B one-liner for 2.7.1 (either): Info.plist NotesGuestManifestURL = https://anonymousdev-1.pages.dev/guest/manifest.json, or default fallback in guestManifestURL(). App already verifies size + qcow2 header post-download.
+- Risk accepted: source = Husk public release (third party). Hardening option later: CI copy into notes_app releases (same free path, our ownership). R2/Dropbox NOT needed.
+
+Agent: A

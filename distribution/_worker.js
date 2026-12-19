@@ -34,9 +34,25 @@ const RELEASE_FILES = {
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.0-beta.2/Notes.ipa",
 };
 
+// D7 — disque invité Android (LineageOS arm64, Husk lineage-v2, public).
+// Redirection 302 directe : zéro transfert via le worker (2 Go), l'app
+// URLSession suit la redirection et vérifie taille + SHA-256 au download.
+const GUEST_FILES = {
+  "/guest/vda-v12.qcow2":
+    "https://github.com/Leviidev/Husk/releases/download/lineage-v2/vda-v12.qcow2",
+  "/guest/vdb-snapshot-v10.qcow2.gz.00":
+    "https://github.com/Leviidev/Husk/releases/download/lineage-v2/vdb-snapshot-v10.qcow2.gz.00",
+  "/guest/vdb-snapshot-v10.qcow2.gz.01":
+    "https://github.com/Leviidev/Husk/releases/download/lineage-v2/vdb-snapshot-v10.qcow2.gz.01",
+};
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    const guestURL = GUEST_FILES[pathname];
+    if (guestURL) {
+      return Response.redirect(guestURL, 302);
+    }
     const releaseURL = RELEASE_FILES[pathname];
     if (releaseURL) {
       const upstream = await fetch(releaseURL, {
