@@ -2,6 +2,12 @@ name: Build Note's IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      create_release:
+        description: "Après une build verte : créer la release v<version> et y téléverser l'IPA principale"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -270,10 +276,10 @@ jobs:
           print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
           for marker in (b"PrismDownloader", b"notes.prism.download", b"RouteSpeedSimulator", b"notes.gps.routespeed", b"notes.gps.osrm", b"notes.gps.preview", b"notes.gps.previewData", b"notes.gps.liveSpeed", b"notes.gps.minDistanceScale", b"notes.android.translation.jit"):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.5 absent du framework : " + marker.decode())
-          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode(), "Choisis un départ.".encode(), "Arrivée atteinte.".encode()):
+                  raise SystemExit("MARQUEUR 2.8.6 absent du framework : " + marker.decode())
+          for marker in ("Aperçu de l'itinéraire".encode(), "Distance réelle".encode(), "Trajet réel".encode(), "Vitesse en cours".encode(), "Distance minimale".encode(), "Choisis un départ.".encode(), "Arrivée atteinte.".encode(), "Résolution de rendu".encode(), "Native — net (recommandé)".encode()):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.8.5 absent du framework : " + marker.decode())
+                  raise SystemExit("MARQUEUR 2.8.6 absent du framework : " + marker.decode())
           # HealthKit retiré (2.8.5) : aucun code, marqueur ni droit santé.
           for forbidden in (b"notes.health.steps", b"notes.health.manual", b"HKHealthStore", b"HKQuantitySample", b"NSHealthUpdateUsageDescription", b"com.apple.developer.healthkit", "Ajouter des pas".encode(), "Nombre de pas".encode(), "Durée estimée".encode(), "Apple Santé".encode(), "Ajouter les pas".encode(), "Pas (Santé)".encode()):
               if forbidden in fw_binary:
@@ -319,3 +325,23 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.ipa }}
           if-no-files-found: error
+
+      - name: Release (option) — crée v<version> et téléverse l'IPA principale
+        if: ${{ inputs.create_release == true && matrix.artifact == 'Notes-IPA' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleShortVersionString'])")
+          BUILD=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleVersion'])")
+          TAG="v${VERSION}"
+          ASSET="Notes-${VERSION}.ipa"
+          cp "${{ matrix.ipa }}" "${ASSET}"
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${ASSET}" --clobber --repo "${GITHUB_REPOSITORY}"
+            echo "asset remplacé sur la release existante ${TAG}"
+          else
+            gh release create "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
+              --title "Note's ${VERSION} (${BUILD})" \
+              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte)."
+          fi

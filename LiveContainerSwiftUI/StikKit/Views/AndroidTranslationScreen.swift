@@ -19,6 +19,52 @@ import QuartzCore
 import AVFoundation
 import UniformTypeIdentifiers
 
+// MARK: - Résolution de rendu du translation layer (2.8.6)
+
+/// Netteté du rendu : la surface GPU est dimensionnée en points × échelle.
+/// La base Husk 3.4 rend en 2× par défaut (TLUnityView.swift, scale = 2) —
+/// sur un écran 3× chaque glyphe est rasterisé à 2/3 de sa taille puis
+/// agrandi par le GPU : le texte paraît flou. « native » rend au nombre de
+/// pixels réel de l'écran et blitte 1:1 : le texte est net.
+/// researched: yes — dev.to « Why your HiDPI text is blurry » (rasteriser à
+/// pixelSize = taille logique × DPR, blit 1:1, atlas par taille pixel) ;
+/// imgui #6800 (hauteurs non entières) ; Husk 3.4 TLAppSettings.swift
+/// (enum Resolution low/medium/high/native, dont native = UIScreen.main.scale).
+enum TLRenderResolution: String, CaseIterable, Identifiable {
+    case performance
+    case equilibree
+    case qualite
+    case native
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .performance: return "Performance (1×)"
+        case .equilibree: return "Équilibrée (1,5×)"
+        case .qualite: return "Qualité (2×)"
+        case .native: return "Native — net (recommandé)"
+        }
+    }
+
+    var scale: CGFloat {
+        switch self {
+        case .performance: return 1
+        case .equilibree: return 1.5
+        case .qualite: return 2
+        case .native: return UIScreen.main.scale
+        }
+    }
+
+    static let defaultsKey = "tl.render.resolution"
+
+    static var current: TLRenderResolution {
+        TLRenderResolution(rawValue: UserDefaults.standard.string(forKey: defaultsKey) ?? "") ?? .native
+    }
+
+    static var currentScale: CGFloat { current.scale }
+}
+
 // MARK: - Orientation de l'écran
 
 enum AndroidTLOrientation {
@@ -642,7 +688,9 @@ struct AndroidTLViewRepresentable: UIViewRepresentable {
     let dataDir: String
     var engine: TLNativeEngine = .unity
     var portrait = false
-    var scale: CGFloat = 2
+    /// nil = suit le réglage « Résolution de rendu » (Réglages › Android,
+    /// défaut native = UIScreen.main.scale). Une valeur explicite prime.
+    var scale: CGFloat? = nil
     var onStats: ((String) -> Void)? = nil
     var onThreeFingerTap: (() -> Void)? = nil
 
@@ -656,7 +704,7 @@ struct AndroidTLViewRepresentable: UIViewRepresentable {
             view.onThreeFingerTap = onThreeFingerTap
             return view
         }
-        let view = AndroidTLView(apk: apk, extraApks: extraApks, dataDir: dataDir, engine: engine, portrait: portrait, scale: scale)
+        let view = AndroidTLView(apk: apk, extraApks: extraApks, dataDir: dataDir, engine: engine, portrait: portrait, scale: scale ?? TLRenderResolution.currentScale)
         view.onStats = onStats
         view.onThreeFingerTap = onThreeFingerTap
         Self.shared[apk] = view
@@ -732,7 +780,7 @@ struct AndroidTranslationScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
             AndroidTLViewRepresentable(apk: plan.apk, extraApks: plan.extraApks, dataDir: plan.dataDir,
-                                       engine: plan.engine, portrait: plan.portrait, scale: 2,
+                                       engine: plan.engine, portrait: plan.portrait,
                                        onStats: { stats = $0 },
                                        onThreeFingerTap: { withAnimation(.easeInOut(duration: 0.15)) { barHidden.toggle() } })
                 .ignoresSafeArea()
