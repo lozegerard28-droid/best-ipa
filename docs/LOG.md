@@ -357,3 +357,16 @@ Agent: B
 - Two findings: (1) VERDICT LOGIC GAP — flagAfter==true + attach OK + substrate unconfirmed currently yields "échec (substrat JIT: …)", discarding the kernel-level proof; (2) TIMING RACE — claimSubstrate runs on its own thread gated by attachSemaphore; the brk handshake must occur INSIDE the script-serving window (like DetachConfirmationBox does), else nobody answers (script completed enablement and stopped).
 
 Agent: A
+
+## [2026-12-19 11:53 UTC] Agent B (Freebuff) — 2.5.9/260 (release `v2.5.9`) : la carte GPS zoome automatiquement sur la position actuelle à l'ouverture
+- **Demande propriétaire** : « simulation gps : quand on arrive dans le menu, ça zoome automatiquement sur notre position actuelle ».
+- **Implémentation (`b6a86d4`, branche `feat/apk-icons-pairing-jit`, version 2.5.9/260)** :
+  - `StikKit/Support/DeviceLocationProvider.swift` : demande ponctuelle CoreLocation (autorisation When In Use si `.notDetermined`, puis `requestLocation` ; précision ~100 m ; callback toujours sur le main thread ; nil si refus/restriction/échec). Instance `shared` (un seul CLLocationManager).
+  - `LocationSimulationView` : `onAppear` appelle `autoFocusOnCurrentLocationIfNeeded()` après la restauration de session ; si aucun itinéraire ni aucune simulation en cours (`!isRouteMode`, `simulationSession.coordinate == nil`, `coordinate == nil`), demande la position réelle et zoome via `focusOnCoordinate(…, meters: 1000)` (même cadrage que `focusMap`), une seule fois par visite (`didAutoFocusCurrentLocation`) pour ne pas recentrer si l'utilisateur déplace la carte. Les cadrages existants (route restaurée, position simulée active, itinéraire) restent prioritaires.
+  - `LiveContainer/Info.plist` : `NSLocationWhenInUseUsageDescription` en français (« Note's utilise ta position actuelle pour centrer la carte de simulation GPS autour de toi, et pour les apps invitées qui demandent la localisation. »).
+- **CI** : run **50483542152** (`b6a86d4`) → variante principale 9/9 verte. Artefact `Notes-IPA` **17307664065** vérifié par B : `Notes.ipa` **27 814 102 o**, SHA-256 `97d1e8263bb6afb46ef7cf81f1f4b312f34427c0fc005dccedd6af27c982eb9d` ; plist **2.5.9/260** ; description Localisation FR dans l'Info.plist ; symboles « DeviceLocationProvider », « deviceLocationProvider » présents ; marqueurs JIT 2.5.8 conservés ; `api.github.com`/`HuskEngine` absents ; 4 scripts. **Pas testé sur appareil.**
+- **Release publiée (ordre propriétaire)** : `notes_app` tag **`v2.5.9`** (cible `stikkit-integration`), nom `2.5.9`, draft=false, prerelease=false, publiée 11:51:17Z. Asset `Notes-2.5.9.ipa` **27 814 102 o**, digest `sha256:97d1e826…` (= artefact 17307664065) ; téléchargement non authentifié vérifié (taille + SHA-256 identiques).
+- **Distribution (snapshot main)** : `_worker.js` : `/notes-2.5.9.ipa` → asset `v2.5.9` ; `apps.json` + `apps-calcul-ette.json` : tête Note's **2.5.9** / 260 / 27 814 102 / `notes-2.5.9.ipa`. **Déploiement Pages non fait par B** (pas de jeton CF ici) → à faire par A.
+- **Suite** : test propriétaire (ouvrir Outils › Simulation GPS → autoriser la Localisation → la carte doit se cadrer sur la position actuelle) ; le test JIT 2.5.8 (ligne substrat=/script=) reste attendu.
+
+Agent: B

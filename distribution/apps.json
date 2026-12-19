@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.5.9",
+          "buildVersion": "260",
+          "date": "2026-12-19T11:51:17Z",
+          "localizedDescription": "**Note's 2.5.9** (260)\n\n• Simulation GPS : à l'ouverture du menu, la carte zoome automatiquement sur ta position actuelle (~1 km). La première fois, iOS demande l'autorisation « Localisation » ; un itinéraire ou une simulation en cours garde son cadrage.\n• Description de l'autorisation Localisation en français.\n• Inclut la 2.5.8 (JIT TXM : substrat brk #0xf00d + auto-test, verdict d'abord, champs substrat= et script=), la 2.5.7, la 2.5.6 et la 2.5.5.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.5.9.ipa",
+          "size": 27814102,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.5.8",
           "buildVersion": "259",
           "date": "2026-12-19T11:43:57Z",

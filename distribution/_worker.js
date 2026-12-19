@@ -2,6 +2,8 @@
 // l'IPA Note's beta depuis la rétention (release) — l'utilisateur ne voit
 // que ce domaine. Cache edge 24 h.
 const RELEASE_FILES = {
+  "/notes-2.5.9.ipa":
+    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.9/Notes-2.5.9.ipa",
   "/notes-2.5.8.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.8/Notes-2.5.8.ipa",
   "/notes-2.5.7.ipa":
