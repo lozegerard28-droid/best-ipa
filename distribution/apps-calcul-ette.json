@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.8.0",
+          "buildVersion": "266",
+          "date": "2026-12-19T18:04:00Z",
+          "localizedDescription": "**Note's 2.8.0** (266) — Prism, moteur APK géré, crash corrigé, GPS trajet\n\n• Prism : tous les gros téléchargements de Note's (IPA des sources/liens, disque Android 2,06 Go, DDI) — multi-connexions, reprise, SHA-256.\n• Réglages › Android : télécharger / pause / reprendre / supprimer le moteur APK (2,06 Go).\n• Crash à la fin du téléchargement corrigé (disque installé → « Réessayer » lance Android sans re-télécharger).\n• Version dynamique tout en bas des Réglages ; nouveautés 2.8.\n• GPS : trajet complet à vitesse variable (km/h, allure ou Auto ; à pied ou en voiture ; routes ou routes+chemins ; distance min ; bornes ; moyenne visée sur le trajet).\n• Build 6476cc9 — SHA-256 2ba9eb23fc2fcdbd… (voir release).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.0.ipa",
+          "size": "125914588",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.7.1",
           "buildVersion": "265",
           "date": "2026-12-19T16:45:41Z",
