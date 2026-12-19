@@ -27,9 +27,10 @@ final class DebugKeepAliveLease {
     func complete(error: Error? = nil) -> (KeepAliveLiveActivity.Work, Task<Void, Never>?) {
         runOnMain {
             let outcome: KeepAliveLiveActivity.Work
-            if self.scriptCompletion == .attachFailed || (error as? DebugSessionFailure) == .attach {
+            let sessionFailure = error as? DebugSessionFailure
+            if self.scriptCompletion == .attachFailed || sessionFailure?.isAttachFailure == true {
                 outcome = .attachFailed
-            } else if (error as? DebugSessionFailure) == .detach {
+            } else if sessionFailure?.isDetachFailure == true {
                 outcome = .detachFailed
             } else if error != nil {
                 outcome = .jitFailed

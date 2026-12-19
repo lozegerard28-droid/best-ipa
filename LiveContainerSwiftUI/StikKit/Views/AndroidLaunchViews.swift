@@ -121,7 +121,9 @@ struct AndroidAppDetailSheet: View {
             }
             .alert("Supprimer ce titre ?", isPresented: $showDeleteConfirm) {
                 Button("Supprimer", role: .destructive) {
-                    try? FileManager.default.removeItem(at: fileURL)
+                    // Suppression unique : la fiche, l'icône, le fichier importé
+                    // et les OBB orphelins sont retirés par AndroidLibrary.remove.
+                    library.remove(id: current.id)
                     onDelete()
                 }
                 Button("Annuler", role: .cancel) {}

@@ -54,20 +54,34 @@ enum JITDiagnostics {
     struct Entry {
         let path: String
         let detachConfirmed: Bool?
+        let errorText: String?
         let date: Date
     }
 
     private static let pathKey = "notes.jitLastPath"
     private static let detachKey = "notes.jitLastDetach"
+    private static let errorKey = "notes.jitLastError"
     private static let dateKey = "notes.jitLastDate"
 
-    static func record(path: String, detachConfirmed: Bool?) {
+    static func record(path: String, detachConfirmed: Bool?, error: Error? = nil) {
         let defaults = UserDefaults.standard
         defaults.set(path, forKey: pathKey)
         if let detachConfirmed {
             defaults.set(detachConfirmed, forKey: detachKey)
         } else {
             defaults.removeObject(forKey: detachKey)
+        }
+        // Le détail de l'échec (dont la réponse brute de debugserver) reste
+        // visible après relance dans « Dernier essai JIT ».
+        if let error {
+            let text = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                defaults.removeObject(forKey: errorKey)
+            } else {
+                defaults.set(String(text.prefix(320)), forKey: errorKey)
+            }
+        } else {
+            defaults.removeObject(forKey: errorKey)
         }
         defaults.set(Date(), forKey: dateKey)
     }
@@ -76,8 +90,9 @@ enum JITDiagnostics {
         let defaults = UserDefaults.standard
         guard let path = defaults.string(forKey: pathKey) else { return nil }
         let detach: Bool? = defaults.object(forKey: detachKey) == nil ? nil : defaults.bool(forKey: detachKey)
+        let errorText = defaults.string(forKey: errorKey)
         let date = defaults.object(forKey: dateKey) as? Date ?? Date.distantPast
-        return Entry(path: path, detachConfirmed: detach, date: date)
+        return Entry(path: path, detachConfirmed: detach, errorText: errorText, date: date)
     }
 
     static func detachText(_ confirmed: Bool?, error: Error?) -> String {
@@ -96,9 +111,16 @@ enum JITDiagnostics {
     }
 
     /// Ligne prête à afficher dans Outils › JIT (persiste après relance).
+    /// En cas d'échec, inclut la réponse brute du débogueur pour le diagnostic.
     static var lastLine: String? {
         guard let entry = last else { return nil }
         let when = entry.date.formatted(date: .abbreviated, time: .shortened)
-        return "Dernier essai JIT : \(entry.path) · \(detachText(entry.detachConfirmed, error: nil)) · \(when)"
+        let detail: String
+        if let errorText = entry.errorText, !errorText.isEmpty {
+            detail = "échec (\(errorText))"
+        } else {
+            detail = detachText(entry.detachConfirmed, error: nil)
+        }
+        return "Dernier essai JIT : \(entry.path) · \(detail) · \(when)"
     }
 }

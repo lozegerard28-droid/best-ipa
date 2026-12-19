@@ -113,7 +113,7 @@ enum JITExecution {
             // Attacher/détacher simple terminé sans erreur.
             detachConfirmed = true
         }
-        JITDiagnostics.record(path: scriptPath, detachConfirmed: detachConfirmed)
+        JITDiagnostics.record(path: scriptPath, detachConfirmed: detachConfirmed, error: failure)
         let (work, activityEnd) = keepAlive.complete(error: failure)
         let outcome = Outcome(work: work, error: failure, activityEnd: activityEnd,
                               scriptPath: scriptPath, detachConfirmed: detachConfirmed)

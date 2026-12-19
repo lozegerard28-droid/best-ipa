@@ -234,14 +234,38 @@ typealias SyslogLineHandler = (String) -> Void
 typealias SyslogErrorHandler = (NSError?) -> Void
 
 enum DebugSessionFailure: LocalizedError, Equatable {
-    case attach
-    case detach
+    /// La réponse brute de debugserver (ou l'erreur FFI) est conservée pour le
+    /// diagnostic visible dans Note's (T15 : trancher sur la vraie réponse à « D »).
+    case attach(String?)
+    case detach(String?)
+
+    var isAttachFailure: Bool {
+        if case .attach = self { return true }
+        return false
+    }
+
+    var isDetachFailure: Bool {
+        if case .detach = self { return true }
+        return false
+    }
+
+    var rawResponse: String? {
+        switch self {
+        case .attach(let response), .detach(let response):
+            let trimmed = response?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !trimmed.isEmpty else { return nil }
+            return String(trimmed.prefix(240))
+        }
+    }
 
     var errorDescription: String? {
+        let base: String
         switch self {
-        case .attach: return String(localized: "The debugger could not confirm attachment to the app.")
-        case .detach: return String(localized: "The debugger could not confirm that it detached from the app.")
+        case .attach: base = String(localized: "The debugger could not confirm attachment to the app.")
+        case .detach: base = String(localized: "The debugger could not confirm that it detached from the app.")
         }
+        guard let rawResponse else { return base }
+        return "\(base) (debugserver: \(rawResponse))"
     }
 }
 final class JITEnableContext {
@@ -912,24 +936,26 @@ final class JITEnableContext {
             usleep(500)
         } else {
             let attachCommand = "vAttach;\(String(UInt32(pid), radix: 16))"
+            let response: String?
             do {
-                let response = try sendDebugCommand(attachCommand, debugProxy: debugProxy)
-                emitLog("Attach response: \(response ?? "<nil>")", logger: logger)
-                guard Self.isConfirmedDebugAttach(response) else { throw DebugSessionFailure.attach }
+                response = try sendDebugCommand(attachCommand, debugProxy: debugProxy)
             } catch {
                 emitLog(error.localizedDescription, logger: logger)
-                throw DebugSessionFailure.attach
+                throw DebugSessionFailure.attach(error.localizedDescription)
             }
+            emitLog("Attach response: \(response ?? "<nil>") ", logger: logger)
+            guard Self.isConfirmedDebugAttach(response) else { throw DebugSessionFailure.attach(response) }
         }
 
+        let detachResponse: String?
         do {
-            let response = try sendDebugCommand("D", debugProxy: debugProxy)
-            emitLog("Detach response: \(response ?? "<nil>")", logger: logger)
-            guard response == "OK" else { throw DebugSessionFailure.detach }
+            detachResponse = try sendDebugCommand("D", debugProxy: debugProxy)
         } catch {
             emitLog(error.localizedDescription, logger: logger)
-            throw DebugSessionFailure.detach
+            throw DebugSessionFailure.detach(error.localizedDescription)
         }
+        emitLog("Detach response: \(detachResponse ?? "<nil>") ", logger: logger)
+        guard detachResponse == "OK" else { throw DebugSessionFailure.detach(detachResponse) }
     }
 
     static func isConfirmedDebugAttach(_ response: String?) -> Bool {

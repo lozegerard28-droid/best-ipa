@@ -77,6 +77,10 @@ struct AndroidLibraryEntry: Identifiable, Codable {
     /// Méthode choisie à l'import (`AndroidRuntime.rawValue`). Optionnelle pour
     /// décoder les bibliothèques enregistrées par les versions précédentes.
     var runtimeRaw: String? = nil
+    /// Noms des fichiers OBB rattachés (dans Documents/Android). Optionnel pour
+    /// décoder les bibliothèques enregistrées par les versions précédentes ;
+    /// permet à la suppression unique de retirer aussi les OBB devenus orphelins.
+    var obbFileNames: [String]? = nil
 
     var runtime: AndroidRuntime {
         get { runtimeRaw.flatMap(AndroidRuntime.init(rawValue:)) ?? .emulation }
@@ -84,7 +88,8 @@ struct AndroidLibraryEntry: Identifiable, Codable {
     }
 
     init(id: UUID, name: String, package: String, fileName: String, format: String,
-         addedAt: Date, hasOBB: Bool, iconFileName: String? = nil, runtime: AndroidRuntime = .emulation) {
+         addedAt: Date, hasOBB: Bool, iconFileName: String? = nil, runtime: AndroidRuntime = .emulation,
+         obbFileNames: [String]? = nil) {
         self.id = id
         self.name = name
         self.package = package
@@ -94,6 +99,7 @@ struct AndroidLibraryEntry: Identifiable, Codable {
         self.hasOBB = hasOBB
         self.iconFileName = iconFileName
         self.runtimeRaw = runtime.rawValue
+        self.obbFileNames = obbFileNames
     }
 }
 
@@ -143,6 +149,13 @@ final class AndroidLibrary: ObservableObject {
         entries.first(where: { $0.id == id })
     }
 
+    /// URL d'un fichier importé (nom simple uniquement : ni chemin ni « .. »).
+    func fileURL(named fileName: String) -> URL? {
+        let name = (fileName as NSString).lastPathComponent
+        guard !name.isEmpty, name == fileName, name != ".", name != ".." else { return nil }
+        return importDirectory.appendingPathComponent(name)
+    }
+
     /// Ajoute le titre. Un fichier déjà présent (même nom) met à jour la fiche
     /// existante au lieu de créer un doublon.
     func add(entry: AndroidLibraryEntry) {
@@ -153,6 +166,11 @@ final class AndroidLibrary: ObservableObject {
             updated.addedAt = old.addedAt
             updated.iconFileName = old.iconFileName
             updated.hasOBB = updated.hasOBB || old.hasOBB
+            let oldOBBs = old.obbFileNames ?? []
+            let mergedOBBs = oldOBBs + (entry.obbFileNames ?? []).filter { name in
+                !oldOBBs.contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+            }
+            updated.obbFileNames = mergedOBBs.isEmpty ? nil : mergedOBBs
             entries.insert(updated, at: 0)
             persist()
             if let name = updated.iconFileName,
@@ -201,14 +219,35 @@ final class AndroidLibrary: ObservableObject {
             index = entries.firstIndex(where: { !$0.hasOBB })
         }
         guard let index else { return false }
+        var names = entries[index].obbFileNames ?? []
+        if !names.contains(where: { $0.caseInsensitiveCompare(obbFileName) == .orderedSame }) {
+            names.append(obbFileName)
+        }
+        entries[index].obbFileNames = names
         entries[index].hasOBB = true
         persist()
         return true
     }
 
+    /// Suppression unique : retire la fiche, son icône, le fichier importé et
+    /// les OBB qui ne sont plus référencés par aucune autre fiche.
     func remove(id: UUID) {
-        if let entry = entries.first(where: { $0.id == id }), let url = iconURL(for: entry) {
-            try? FileManager.default.removeItem(at: url)
+        guard let entry = entries.first(where: { $0.id == id }) else { return }
+        let fm = FileManager.default
+        if let url = iconURL(for: entry) {
+            try? fm.removeItem(at: url)
+        }
+        if let packageURL = fileURL(named: entry.fileName) {
+            try? fm.removeItem(at: packageURL)
+        }
+        if let obbs = entry.obbFileNames {
+            let others = entries.filter { $0.id != id }
+            let stillUsed = Set(others.flatMap { ($0.obbFileNames ?? []).map { $0.lowercased() } })
+            for name in obbs where !stillUsed.contains(name.lowercased()) {
+                if let url = fileURL(named: name) {
+                    try? fm.removeItem(at: url)
+                }
+            }
         }
         iconJobs.remove(id)
         iconFailures.remove(id)
@@ -293,37 +332,65 @@ enum AndroidImporter {
 
     /// Copie les fichiers choisis dans Documents/Android et prépare les fiches,
     /// sans les ajouter : l'utilisateur choisit d'abord la méthode de lancement.
-    static func prepare(urls: [URL], into library: AndroidLibrary) -> Prepared {
+    /// Chaque copie passe par un fichier « .part » puis un déplacement atomique :
+    /// un fichier déjà présent (même nom) n'est remplacé qu'une fois la copie finie.
+    static func prepare(urls: [URL], into library: AndroidLibrary,
+                        onProgress: ((String) -> Void)? = nil) -> Prepared {
         var result = Prepared()
+        let fm = FileManager.default
         for url in urls {
             let accessing = url.startAccessingSecurityScopedResource()
             defer { if accessing { url.stopAccessingSecurityScopedResource() } }
             let ext = url.pathExtension.lowercased()
             guard packageExtensions.contains(ext) || ext == "obb" else { continue }
-            let dest = library.importDirectory.appendingPathComponent(url.lastPathComponent)
+            let name = url.lastPathComponent
+            onProgress?(name)
+            guard let dest = library.fileURL(named: name) else {
+                result.errors.append("\(name) : nom de fichier refusé")
+                continue
+            }
+            let partial = dest.appendingPathExtension("part")
             do {
-                if FileManager.default.fileExists(atPath: dest.path) {
-                    try FileManager.default.removeItem(at: dest)
+                if fm.fileExists(atPath: partial.path) {
+                    try fm.removeItem(at: partial)
                 }
-                try FileManager.default.copyItem(at: url, to: dest)
+                try fm.copyItem(at: url, to: partial)
+                if fm.fileExists(atPath: dest.path) {
+                    try fm.removeItem(at: dest)
+                }
+                try fm.moveItem(at: partial, to: dest)
                 if ext == "obb" {
-                    result.obbs.append(url.lastPathComponent)
+                    result.obbs.append(name)
                 } else {
                     result.packages.append(AndroidLibraryEntry(
                         id: UUID(),
-                        name: url.deletingPathExtension().lastPathComponent,
+                        name: (name as NSString).deletingPathExtension,
                         package: "—",
-                        fileName: url.lastPathComponent,
+                        fileName: name,
                         format: ext,
                         addedAt: Date(),
                         hasOBB: false
                     ))
                 }
             } catch {
-                result.errors.append("\(url.lastPathComponent) : \(error.localizedDescription)")
+                try? fm.removeItem(at: partial)
+                result.errors.append("\(name) : \(error.localizedDescription)")
             }
         }
         return result
+    }
+
+    /// Copie en arrière-plan (APK/XAPK/OBB volumineux) : la progression et la
+    /// suite (`commit`, choix de la méthode) sont renvoyées sur le fil principal.
+    static func prepareInBackground(urls: [URL], into library: AndroidLibrary,
+                                    onProgress: @escaping (String) -> Void,
+                                    completion: @escaping (Prepared) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let prepared = prepare(urls: urls, into: library) { name in
+                DispatchQueue.main.async { onProgress(name) }
+            }
+            DispatchQueue.main.async { completion(prepared) }
+        }
     }
 
     /// Ajoute les fiches avec la méthode choisie et rattache les OBB.
@@ -435,6 +502,7 @@ struct ModernAndroidView: View {
     @State private var showRuntimeChoice = false
     @State private var detailEntry: AndroidLibraryEntry?
     @State private var launchEntry: AndroidLibraryEntry?
+    @State private var isImporting = false
 
     var body: some View {
         NavigationView {
@@ -475,8 +543,16 @@ struct ModernAndroidView: View {
                     Button {
                         showImporter = true
                     } label: {
-                        Label("Importer un APK / XAPK / APKM / APKS", systemImage: "square.and.arrow.down.fill")
+                        if isImporting {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("Copie en cours…")
+                            }
+                        } else {
+                            Label("Importer un APK / XAPK / APKM / APKS", systemImage: "square.and.arrow.down.fill")
+                        }
                     }
+                    .disabled(isImporting)
                     if !status.isEmpty {
                         Text(status).font(.caption).foregroundColor(.secondary)
                     }
@@ -515,7 +591,6 @@ struct ModernAndroidView: View {
         }
         .sheet(item: $detailEntry) { entry in
             AndroidAppDetailSheet(entry: entry) {
-                library.remove(id: entry.id)
                 detailEntry = nil
             }
         }
@@ -526,23 +601,40 @@ struct ModernAndroidView: View {
         case .failure(let error):
             status = "Import impossible : \(error.localizedDescription)"
         case .success(let urls):
-            let prepared = AndroidImporter.prepare(urls: urls, into: library)
-            if !prepared.errors.isEmpty {
-                status = "Copie impossible : \(prepared.errors.joined(separator: " ; "))"
-            }
-            if !prepared.packages.isEmpty {
-                preparedImport = prepared
-                showRuntimeChoice = true
-            } else if !prepared.obbs.isEmpty {
-                var attached = 0
-                for obb in prepared.obbs where library.attachOBB(named: obb) { attached += 1 }
-                status = attached > 0
-                    ? "OBB rattaché à \(attached) app(s)."
-                    : "OBB copié, mais aucune app correspondante dans la bibliothèque."
-                LogManager.shared.addInfoLog("Android : \(status)")
-            } else if prepared.errors.isEmpty {
-                status = "Aucun APK reconnu dans la sélection."
-            }
+            guard !isImporting else { return }
+            isImporting = true
+            status = "Copie en cours…"
+            AndroidImporter.prepareInBackground(
+                urls: urls,
+                into: library,
+                onProgress: { name in
+                    status = "Copie de \(name)…"
+                },
+                completion: { prepared in
+                    isImporting = false
+                    finishImport(prepared)
+                }
+            )
+        }
+    }
+
+    private func finishImport(_ prepared: AndroidImporter.Prepared) {
+        status = ""
+        if !prepared.errors.isEmpty {
+            status = "Copie impossible : \(prepared.errors.joined(separator: " ; "))"
+        }
+        if !prepared.packages.isEmpty {
+            preparedImport = prepared
+            showRuntimeChoice = true
+        } else if !prepared.obbs.isEmpty {
+            var attached = 0
+            for obb in prepared.obbs where library.attachOBB(named: obb) { attached += 1 }
+            status = attached > 0
+                ? "OBB rattaché à \(attached) app(s)."
+                : "OBB copié, mais aucune app correspondante dans la bibliothèque."
+            LogManager.shared.addInfoLog("Android : \(status)")
+        } else if prepared.errors.isEmpty {
+            status = "Aucun APK reconnu dans la sélection."
         }
     }
 

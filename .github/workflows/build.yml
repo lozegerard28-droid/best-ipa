@@ -127,6 +127,75 @@ jobs:
             fi
           done
 
+          # Quality gates (T17 R5/R6): plist coherence repo vs built app, no prerelease
+          # version suffix, Documents sharing, pairing Bonjour service + UTI, all repo
+          # Resources/*.js copied, loopback.yaml without the dead rule.
+          python3 - <<'PY'
+          import glob, os, plistlib, re, sys
+
+          app = "Payload/LiveContainer.app"
+
+          def fail(message):
+              print("error:", message)
+              sys.exit(1)
+
+          with open("LiveContainer/Info.plist", "rb") as handle:
+              repo = plistlib.load(handle)
+          with open(os.path.join(app, "Info.plist"), "rb") as handle:
+              built = plistlib.load(handle)
+
+          for key in ("CFBundleShortVersionString", "CFBundleVersion"):
+              if str(repo.get(key)) != str(built.get(key)):
+                  fail(f"{key} mismatch: repo {repo.get(key)!r} != built {built.get(key)!r}")
+
+          version = str(built.get("CFBundleShortVersionString", ""))
+          if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", version):
+              fail(f"CFBundleShortVersionString must be numeric without prerelease suffix: {version!r}")
+
+          bundle_id = str(built.get("CFBundleIdentifier", ""))
+          if not bundle_id or "$(" in bundle_id:
+              fail(f"CFBundleIdentifier missing or unresolved: {bundle_id!r}")
+
+          for key in ("UIFileSharingEnabled", "LSSupportsOpeningDocumentsInPlace"):
+              if built.get(key) is not True:
+                  fail(f"{key} is not true")
+
+          services = built.get("NSBonjourServices") or []
+          if "_remotepairing-pairable-host._tcp" not in services:
+              fail("_remotepairing-pairable-host._tcp missing from NSBonjourServices")
+
+          schemes = [s for kind in (built.get("CFBundleURLTypes") or []) for s in (kind.get("CFBundleURLSchemes") or []) if s]
+          if not schemes:
+              fail("no CFBundleURLSchemes in built Info.plist")
+
+          exported_utis = [u.get("UTTypeIdentifier", "") for u in (built.get("UTExportedTypeDeclarations") or [])]
+          if not any(uti.endswith(".mobiledevicepairing") for uti in exported_utis):
+              fail("pairing UTI (.mobiledevicepairing) missing from UTExportedTypeDeclarations")
+          document_utis = [t for kind in (built.get("CFBundleDocumentTypes") or []) for t in (kind.get("LSItemContentTypes") or [])]
+          if not any(uti.endswith(".mobiledevicepairing") for uti in document_utis):
+              fail("pairing UTI not declared in CFBundleDocumentTypes")
+
+          scripts = sorted(glob.glob("Resources/*.js"))
+          if not scripts:
+              fail("no Resources/*.js found in checkout")
+          for path in scripts:
+              name = os.path.basename(path)
+              if not os.path.isfile(os.path.join(app, name)):
+                  fail(f"script {name} missing from built app")
+
+          loopback = os.path.join(app, "loopback.yaml")
+          if not os.path.isfile(loopback) or os.path.getsize(loopback) == 0:
+              fail("loopback.yaml missing or empty in built app")
+          with open(loopback, encoding="utf-8") as handle:
+              rules = handle.read()
+          if "MATCH,DIRECT" not in rules:
+              fail("loopback.yaml has no MATCH,DIRECT rule")
+          if "MATCH,Local Direct" in rules:
+              fail("loopback.yaml still contains the dead 'MATCH,Local Direct' rule")
+
+          print(f"Guard OK: {built.get('CFBundleDisplayName')} {version} ({built.get('CFBundleVersion')}) id={bundle_id} schemes={schemes} scripts={[os.path.basename(p) for p in scripts]}")
+          PY
+
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
 

@@ -88,7 +88,7 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
                 self.didConfirmDetach = false
                 self.attachUnconfirmed = !JITEnableContext.isConfirmedDebugAttach(response)
                 if self.attachUnconfirmed {
-                    self.raiseException(DebugSessionFailure.attach.localizedDescription)
+                    self.raiseException(DebugSessionFailure.attach(response).localizedDescription)
                 }
             } else if commandStr == "D", response == "OK" {
                 self.didConfirmDetach = true

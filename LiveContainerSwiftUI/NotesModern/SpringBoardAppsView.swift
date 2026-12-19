@@ -46,6 +46,8 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     // IPA Import / URL / JIT / WebView State (100% LiveContainer Parity)
     @State private var choosingIPA = false
     @State private var choosingAndroid = false
+    @State private var androidImporting = false
+    @State private var androidImportStatus = ""
     @StateObject private var androidLibrary = AndroidLibrary.shared
     @State private var androidDetailEntry: AndroidLibraryEntry?
     @State private var androidLaunchEntry: AndroidLibraryEntry?
@@ -88,6 +90,28 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             let bid = app.appInfo.bundleIdentifier() ?? ""
             return name.localizedCaseInsensitiveContains(q) || bid.localizedCaseInsensitiveContains(q)
         }
+    }
+
+    /// Titres Android filtrés par la même recherche que les apps (nom ou package).
+    private var filteredAndroidEntries: [AndroidLibraryEntry] {
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return androidLibrary.entries }
+        return androidLibrary.entries.filter { entry in
+            entry.name.localizedCaseInsensitiveContains(q) || entry.package.localizedCaseInsensitiveContains(q)
+        }
+    }
+
+    /// La grille d'accueil a du contenu dès qu'il y a une app IPA OU un titre Android.
+    private var hasHomeContent: Bool {
+        !visibleApps.isEmpty || !androidLibrary.entries.isEmpty
+    }
+
+    /// Recherche sans aucun résultat ni côté apps ni côté Android.
+    private var isSearchEmpty: Bool {
+        isSearching
+            && !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && visibleApps.isEmpty
+            && filteredAndroidEntries.isEmpty
     }
 
     /// Apps pinned in the favourites Dock (only when not searching).
@@ -134,6 +158,13 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
+                if androidImporting {
+                    androidImportBanner
+                        .padding(.horizontal, 22)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
                 if isSearching {
                     spotlightSearchBar
                         .padding(.horizontal, 18)
@@ -142,9 +173,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 }
 
                 // Main Home Screen Content Area (adaptive: iPhone SE → iPad Pro 13")
-                if visibleApps.isEmpty && isSearching && !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if isSearchEmpty {
                     noSearchResultsView
-                } else if visibleApps.isEmpty {
+                } else if !hasHomeContent {
                     emptySpringBoardState
                 } else {
                     GeometryReader { geo in
@@ -334,7 +365,6 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         }
         .sheet(item: $androidDetailEntry) { entry in
             AndroidAppDetailSheet(entry: entry) {
-                androidLibrary.remove(id: entry.id)
                 androidDetailEntry = nil
             }
         }
@@ -359,25 +389,39 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         }
     }
 
-    /// Import d'un APK/XAPK/APKM/APKS (+ OBB) : copie dans Documents/Android,
-    /// puis demande la méthode de lancement (Moteur APK ou Translation layer).
+    /// Import d'un APK/XAPK/APKM/APKS (+ OBB) : copie en arrière-plan dans
+    /// Documents/Android (bandeau de progression), puis demande la méthode de
+    /// lancement (Moteur APK ou Translation layer).
     private func handleAndroidImport(_ urls: [URL]) {
-        let prepared = AndroidImporter.prepare(urls: urls, into: androidLibrary)
-        if !prepared.errors.isEmpty {
-            errorInfo = "Import APK impossible : \(prepared.errors.joined(separator: " ; "))"
-            errorShow = true
-        }
-        if !prepared.packages.isEmpty {
-            androidPreparedImport = prepared
-            showAndroidRuntimeChoice = true
-        } else if !prepared.obbs.isEmpty {
-            var attached = 0
-            for obb in prepared.obbs where androidLibrary.attachOBB(named: obb) { attached += 1 }
-            if attached == 0 {
-                errorInfo = "OBB copié, mais aucune app correspondante dans la bibliothèque."
-                errorShow = true
+        guard !androidImporting else { return }
+        androidImporting = true
+        androidImportStatus = "Copie en cours…"
+        AndroidImporter.prepareInBackground(
+            urls: urls,
+            into: androidLibrary,
+            onProgress: { name in
+                androidImportStatus = "Copie de \(name)…"
+            },
+            completion: { prepared in
+                androidImporting = false
+                androidImportStatus = ""
+                if !prepared.errors.isEmpty {
+                    errorInfo = "Import APK impossible : \(prepared.errors.joined(separator: " ; "))"
+                    errorShow = true
+                }
+                if !prepared.packages.isEmpty {
+                    androidPreparedImport = prepared
+                    showAndroidRuntimeChoice = true
+                } else if !prepared.obbs.isEmpty {
+                    var attached = 0
+                    for obb in prepared.obbs where androidLibrary.attachOBB(named: obb) { attached += 1 }
+                    if attached == 0 {
+                        errorInfo = "OBB copié, mais aucune app correspondante dans la bibliothèque."
+                        errorShow = true
+                    }
+                }
             }
-        }
+        )
     }
 
     // MARK: - Adaptive Home Content (paged grid sized from the REAL available space, optional Dock)
@@ -407,6 +451,17 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                     LazyVGrid(columns: metrics.gridItems, spacing: metrics.rowSpacing) {
                         ForEach(visibleApps, id: \.self) { app in
                             makeAppIconCell(for: app, metrics: metrics)
+                        }
+                        ForEach(filteredAndroidEntries) { entry in
+                            AndroidAppIconCell(entry: entry, metrics: metrics) {
+                                if isJiggling {
+                                    androidDetailEntry = androidLibrary.entry(withID: entry.id) ?? entry
+                                } else {
+                                    androidLaunchEntry = androidLibrary.entry(withID: entry.id) ?? entry
+                                }
+                            } onInfo: {
+                                androidDetailEntry = androidLibrary.entry(withID: entry.id) ?? entry
+                            }
                         }
                     }
                     .padding(.horizontal, metrics.horizontalPadding)
@@ -667,6 +722,27 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 .notesGlass(Capsule(), interactive: true)
             }
         }
+    }
+
+    private var androidImportBanner: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+                .scaleEffect(0.85)
+            Text(androidImportStatus.isEmpty ? "Import Android en cours…" : androidImportStatus)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 5)
     }
 
     private var dynamicIslandInstallBanner: some View {
