@@ -514,7 +514,7 @@ final class AndroidTLView: UIView, UIKeyInput {
                     }
                     view.becomeFirstResponder()
                 } else {
-                    view.resignFirstResponder()
+                    _ = view.resignFirstResponder()
                 }
             }
         }
@@ -543,8 +543,8 @@ final class AndroidTLView: UIView, UIKeyInput {
         husk_sdl_set_keyboard_handler { action in
             DispatchQueue.main.async {
                 guard let view = AndroidTLView.activeView else { return }
-                if action == 1 { view.openedByHand = false; view.setTyped(""); view.becomeFirstResponder() }
-                else { view.resignFirstResponder() }
+                if action == 1 { view.openedByHand = false; view.setTyped(""); _ = view.becomeFirstResponder() }
+                else { _ = view.resignFirstResponder() }
             }
         }
     }
@@ -743,7 +743,6 @@ struct AndroidTranslationScreen: View {
             }
         }
         .statusBar(hidden: true)
-        .defersSystemGestures(on: .all)
         .onAppear {
             AndroidTLOrientation.set(plan.portrait ? .portrait : .landscape)
             UIApplication.shared.isIdleTimerDisabled = true
