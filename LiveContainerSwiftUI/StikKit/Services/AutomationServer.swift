@@ -17,6 +17,9 @@
 //  - GET  /health        → état du serveur (sans jeton)
 //  - GET  /schema        → liste des méthodes
 //  - GET  /screenshot.png → capture d'écran PNG
+//  - GET  /ictrl/runner.ipa → IPA du runner iCTRL embarquée (3.2.0), sans jeton
+//                        (127.0.0.1 seulement) : c'est SideStore qui la télécharge
+//                        pour signer et installer le moteur (ictrl.install)
 //  - POST /rpc           → { "id": …, "method": "…", "params": { … } }
 //
 //  2.11.0 : démarre tout seul au lancement de Note's (AppDelegate) et garde
@@ -25,6 +28,9 @@
 //  3.1.0 : relais vers le moteur iCTRL (runner XCUITest installé à côté) :
 //  ictrl.status / ictrl.pair / ictrl.start / ictrl.call (touchers, glissements,
 //  saisie, arbre d'accessibilité, apps…).
+//  3.2.0 : runner embarqué — GET /ictrl/runner.ipa sert l'IPA incluse dans
+//  Note's ; ictrl.install ouvre SideStore (sidestore://install?url=…) qui la
+//  signe et l'installe ; ictrl.mount monte la DDI (tunnel StikKit).
 //
 
 import Combine
@@ -335,6 +341,15 @@ final class AutomationServer: ObservableObject {
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
         case ("POST", "/rpc"):
             response = authorized(request) ? handleRPC(request) : unauthorized()
+        case ("GET", "/ictrl/runner.ipa"):
+            if let url = ICTRLEngine.shared.runnerIPAURL(), let data = try? Data(contentsOf: url) {
+                var file = AutomationHTTPResponse(contentType: "application/octet-stream", body: data)
+                file.extraHeaders["Content-Disposition"] = "attachment; filename=\"iCTRLUITests-Runner.ipa\""
+                file.extraHeaders["Cache-Control"] = "no-store"
+                response = file
+            } else {
+                response = Self.jsonResponse(["error": "IPA du moteur iCTRL absente du bundle de Note's."], status: 404, reason: "Not Found")
+            }
         case ("GET", "/screenshot.png"):
             if authorized(request) {
                 do {
@@ -372,8 +387,8 @@ final class AutomationServer: ObservableObject {
             "app": "Note's",
             "variant": SurvieCoordinator.variantID,
             "transport": "HTTP local 127.0.0.1:\(port) (cet iPhone uniquement) — interface /remote",
-            "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /, /remote, /favicon.ico, /health)",
-            "endpoints": ["GET /", "GET /remote", "GET /health", "GET /schema", "GET /screenshot.png", "POST /rpc"],
+            "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /, /remote, /favicon.ico, /health, /ictrl/runner.ipa)",
+            "endpoints": ["GET /", "GET /remote", "GET /health", "GET /schema", "GET /screenshot.png", "GET /ictrl/runner.ipa", "POST /rpc"],
             "methods": [
                 ["name": "survie.state", "params": [String: Any]()],
                 ["name": "device.status", "params": [String: Any]()],
@@ -391,12 +406,15 @@ final class AutomationServer: ObservableObject {
                 ["name": "macro.stop", "params": [String: Any]()],
                 ["name": "macro.status", "params": [String: Any]()],
                 ["name": "ictrl.status", "params": [String: Any]()],
+                ["name": "ictrl.install", "params": [String: Any]()],
+                ["name": "ictrl.mount", "params": [String: Any]()],
                 ["name": "ictrl.pair", "params": ["client_name": "String (optionnel)"]],
                 ["name": "ictrl.start", "params": [String: Any]()],
                 ["name": "ictrl.call", "params": ["method": "String (tap, drag, type, page_source, home, launch_app…)", "params": "objet de paramètres iCTRL"]],
             ],
             "ictrl": [
                 "runner": "iCTRLUITests-Runner (OpenMinis/iCTRL) sur 127.0.0.1:8200 (ou 8201…8205)",
+                "bundled": "l'IPA du runner (v1.98.16) est incluse dans Note's 3.2.0 : GET /ictrl/runner.ipa la sert sur 127.0.0.1 ; ictrl.install ouvre SideStore (sidestore://install?url=…) qui la signe et l'installe ; ictrl.mount monte la DDI (tunnel StikKit) requise par testmanagerd.",
                 "note": "Les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le runner XCUITest iCTRL : Note's le relaie par ictrl.call.",
             ],
         ]
@@ -533,6 +551,26 @@ final class AutomationServer: ObservableObject {
             return AutomationMacroRunner.shared.statusSnapshot()
         case "ictrl.status":
             return ICTRLEngine.shared.status()
+        case "ictrl.install":
+            let engine = ICTRLEngine.shared
+            let opened = engine.beginInstall(serverPort: port)
+            let note = engine.installMessage
+            if !opened {
+                throw AutomationFfiError(code: -32000, message: note.isEmpty ? "Installation du moteur iCTRL impossible : SideStore introuvable ou IPA absente." : note)
+            }
+            return [
+                "requested": true,
+                "served_at": "http://127.0.0.1:\(port)/ictrl/runner.ipa",
+                "installer": engine.installerScheme() ?? "",
+                "message": note,
+            ]
+        case "ictrl.mount":
+            let ready = ICTRLEngine.shared.prepareDDI()
+            return [
+                "requested": true,
+                "ddi_mounted": ready,
+                "message": ready ? "DDI déjà montée — le moteur iCTRL peut démarrer." : "Tunnel et montage de la DDI lancés (LocalDevVPN doit être connecté) — suis ictrl.status (tunnel_connected, ddi_mounted).",
+            ]
         case "ictrl.pair":
             let engine = ICTRLEngine.shared
             let clientName = (params["client_name"] as? String) ?? "Note's"

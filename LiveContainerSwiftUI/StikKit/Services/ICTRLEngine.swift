@@ -26,6 +26,17 @@
 //  touche jamais à une autre adresse. La clé d'association est gardée dans
 //  UserDefaults (notes.ictrl.key), liée à l'identifiant stable du runner.
 //
+//  3.2.0 : le runner est EMBARQUÉ dans Note's (Resources/iCTRLUITests-Runner.ipa,
+//  v1.98.16, Apache-2.0, copié à la racine du bundle). Note's sert l'IPA sur
+//  son serveur local (GET http://127.0.0.1:<port>/ictrl/runner.ipa) et ouvre
+//  SideStore par le schéma sidestore://install?url=… : la dernière version de
+//  SideStore signe le .xctest imbriqué et installe le runner. Une app normale
+//  ne peut pas signer pour installd ni créer de profil de provisionnement
+//  (iCTRL a retiré son signateur et son installateur intégrés pour ces
+//  raisons — voir son NOTICE.md : anisette impossible sur iOS, .xctest au même
+//  bundle id que le runner). Note's monte aussi la DDI (tunnel StikKit +
+//  MountingProgress) avant de démarrer le runner : tout se fait depuis Note's.
+//
 
 import Combine
 import CryptoKit
@@ -50,7 +61,7 @@ enum ICTRLError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .runnerNotFound:
-            return "Moteur iCTRL introuvable sur 127.0.0.1 — installe iCTRLUITests-Runner (iCTRL) puis démarre-le."
+            return "Moteur iCTRL introuvable sur 127.0.0.1 — installe-le avec « Installer le moteur iCTRL » puis démarre-le."
         case .notPaired:
             return "Note's n'est pas associé au moteur iCTRL — appuie sur « Associer » (puis Autoriser sur l'iPhone)."
         case .http(let status, let message):
@@ -80,6 +91,7 @@ final class ICTRLEngine: ObservableObject {
     @Published private(set) var isPairing = false
     @Published private(set) var lastError: String?
     @Published private(set) var pairMessage: String = ""
+    @Published private(set) var installMessage: String = ""
 
     private let session: URLSession
     private let pairingQueue = DispatchQueue(label: "com.notes.ictrl.pairing", qos: .userInitiated)
@@ -210,6 +222,93 @@ final class ICTRLEngine: ObservableObject {
         return true
     }
 
+    // MARK: - Runner embarqué (3.2.0) : IPA incluse, servie en local, installée via SideStore
+
+    /// IPA du runner iCTRL embarquée dans Note's : copiée à la racine du bundle
+    /// par la phase « Run Script » du projet (Resources/iCTRLUITests-Runner.ipa).
+    func runnerIPAURL() -> URL? {
+        var candidates: [URL?] = [
+            Bundle.main.url(forResource: "iCTRLUITests-Runner", withExtension: "ipa"),
+            Bundle.main.bundleURL.appendingPathComponent("iCTRLUITests-Runner.ipa"),
+            Bundle(for: ICTRLEngine.self).url(forResource: "iCTRLUITests-Runner", withExtension: "ipa"),
+        ]
+        if let resource = Bundle.main.resourceURL {
+            candidates.append(resource.appendingPathComponent("iCTRLUITests-Runner.ipa"))
+        }
+        for case let url? in candidates {
+            if FileManager.default.fileExists(atPath: url.path) { return url }
+        }
+        return nil
+    }
+
+    /// Le runner iCTRL est-il installé sur l'iPhone (schéma ictrl:// répondant) ?
+    func runnerInstalled() -> Bool {
+        runnerAppInstalled()
+    }
+
+    /// Gestionnaire d'installation présent : « sidestore » (ou « altstore »), sinon nil.
+    func installerScheme() -> String? {
+        onMain {
+            for scheme in ["sidestore", "altstore"] {
+                if let url = URL(string: "\(scheme)://"), UIApplication.shared.canOpenURL(url) { return scheme }
+            }
+            return nil
+        }
+    }
+
+    /// URL d'installation du runner via SideStore/AltStore : le gestionnaire
+    /// télécharge l'IPA embarquée depuis le serveur local de Note's (127.0.0.1),
+    /// la signe avec le certificat Apple de l'utilisateur (y compris le .xctest
+    /// imbriqué) puis l'installe.
+    func installerURL(serverPort: UInt16, scheme: String? = nil) -> URL? {
+        guard let handler = scheme ?? installerScheme() else { return nil }
+        var components = URLComponents()
+        components.scheme = handler
+        components.host = "install"
+        components.queryItems = [URLQueryItem(name: "url", value: "http://127.0.0.1:\(serverPort)/ictrl/runner.ipa")]
+        return components.url
+    }
+
+    /// Ouvre SideStore sur l'installation du runner embarqué (une confirmation
+    /// « Install » est demandée dans SideStore).
+    @discardableResult
+    func beginInstall(serverPort: UInt16) -> Bool {
+        guard runnerIPAURL() != nil else {
+            publish { self.installMessage = "IPA du moteur iCTRL absente de cette version de Note's." }
+            return false
+        }
+        guard let url = installerURL(serverPort: serverPort) else {
+            publish { self.installMessage = "SideStore (ou AltStore) introuvable sur cet iPhone : l'installation du moteur passe par SideStore (bouton « Partager l'IPA du moteur » pour l'envoyer à un autre gestionnaire)." }
+            return false
+        }
+        let message = "Ouverture de SideStore : appuie sur « Install » pour signer et installer le moteur iCTRL (inclus dans Note's, servi sur 127.0.0.1:\(serverPort)). Reviens dans Note's après l'installation."
+        publish { self.installMessage = message }
+        onMain {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+        return true
+    }
+
+    // MARK: - DDI (Developer Disk Image) : requise par testmanagerd donc par le runner
+
+    /// Prépare la DDI : ouvre le tunnel de Note's (StikKit) si besoin — le
+    /// montage de la DDI démarre tout seul dès que le tunnel est connecté
+    /// (TunnelManager appelle MountingProgress.pubMount) — sinon relance le
+    /// montage. Renvoie true si la DDI est déjà montée.
+    @discardableResult
+    func prepareDDI() -> Bool {
+        onMain {
+            let tunnel = TunnelManager.shared
+            if tunnel.isConnected {
+                if MountingProgress.shared.coolisMounted { return true }
+                MountingProgress.shared.pubMount()
+                return false
+            }
+            tunnel.start()
+            return false
+        }
+    }
+
     // MARK: - État (pour le serveur local et l'interface)
 
     func status(probe: Bool = true) -> [String: Any] {
@@ -219,6 +318,14 @@ final class ICTRLEngine: ObservableObject {
         let message = onMain { pairMessage }
         let error = onMain { lastError ?? "" }
         let installed = runnerAppInstalled()
+        let bundled = runnerIPAURL() != nil
+        let installer = installerScheme() ?? ""
+        let installNote = onMain { installMessage }
+        let tunnelConnected = onMain { TunnelManager.shared.isConnected }
+        let tunnelStarting = onMain { TunnelManager.shared.isStarting }
+        let tunnelError = onMain { TunnelManager.shared.lastError?.localizedDescription ?? "" }
+        let ddiMounted = onMain { MountingProgress.shared.coolisMounted }
+        let ddiMounting = onMain { MountingProgress.shared.isMounting }
         return [
             "runner_app_installed": installed,
             "runner_found": info != nil,
@@ -231,6 +338,14 @@ final class ICTRLEngine: ObservableObject {
             "pairing": pairing,
             "message": message,
             "last_error": error,
+            "bundled_runner": bundled,
+            "installer": installer,
+            "install_message": installNote,
+            "tunnel_connected": tunnelConnected,
+            "tunnel_starting": tunnelStarting,
+            "tunnel_error": tunnelError,
+            "ddi_mounted": ddiMounted,
+            "ddi_mounting": ddiMounting,
         ]
     }
 

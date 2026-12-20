@@ -212,7 +212,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>3.1.0</string>
+	<string>3.2.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -228,7 +228,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>282</string>
+	<string>283</string>
 	<key>GCSupportedGameControllers</key>
 	<array>
 		<dict>
@@ -255,6 +255,7 @@
 		<string>wireguard</string>
 		<string>sing-box</string>
 		<string>sidestore</string>
+		<string>altstore</string>
 		<string>livecontainer</string>
 		<string>livecontainer2</string>
 		<string>livecontainer3</string>

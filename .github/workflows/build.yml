@@ -183,7 +183,7 @@ jobs:
       - name: Guard — packaging + plist coherence inside IPA
         run: |
           python3 - <<'PYEOF'
-          import zipfile, plistlib, glob, os, re
+          import zipfile, plistlib, glob, os, re, hashlib, io
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           names = z.namelist()
@@ -347,6 +347,27 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.1.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.1.0 OK — moteur iCTRL relayé (touchers, arbre, saisie) + relais local de la survie multi-instance")
+          # 3.2.0 : runner iCTRL embarqué (IPA incluse dans Note's, servie sur 127.0.0.1, installée via SideStore) + montage de la DDI.
+          runner_member = "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa"
+          if runner_member not in names:
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : iCTRLUITests-Runner.ipa absent de l'IPA")
+          runner_bytes = z.read(runner_member)
+          if len(runner_bytes) != 1678644 or hashlib.sha256(runner_bytes).hexdigest() != "67450de1524837b137b1ba0175ed16c8850b951ef0127c7c765aa8f3c4702652":
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : IPA du runner modifiee (taille " + str(len(runner_bytes)) + ")")
+          rz = zipfile.ZipFile(io.BytesIO(runner_bytes))
+          for rm in ("Payload/iCTRLUITests-Runner.app/Info.plist", "Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"):
+              if rm not in rz.namelist():
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : " + rm + " absent du runner")
+          rpl = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/Info.plist"))
+          rxs = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"))
+          if rpl.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner" or rxs.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner":
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : bundle id du runner ou du .xctest inattendu")
+          if "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt" not in names:
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : licence Apache-2.0 du runner absente de l'IPA")
+          for marker in (b"/ictrl/runner.ipa", b"sidestore", b"altstore", b"ictrl.install", b"ictrl.mount", b"bundled_runner", b"ddi_mounted", b"install_message", "Installer le moteur iCTRL".encode(), "Monter la DDI".encode(), "iCTRLUITests-Runner.ipa".encode(), "Partager l'IPA du moteur".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.2.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.2.0 OK — runner iCTRL embarque (1 678 644 o, sha256 verifie) + installateur SideStore + montage DDI")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

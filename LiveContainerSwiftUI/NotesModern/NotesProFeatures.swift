@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.1.0"
+    static let currentFeatureVersion = "3.2.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "shippingbox.fill", color: .teal, title: "Moteur iCTRL embarqué : touchers, saisie et arbre sans rien télécharger",
+                detail: "Le runner XCUITest « iCTRLUITests-Runner » (iCTRL, OpenMinis, Apache-2.0, v1.98.16) est maintenant INCLUS dans Note's. Dans Outils › Contrôle à distance › Moteur iCTRL : « Installer le moteur iCTRL » envoie l'IPA embarquée à SideStore (il la signe, y compris son test imbriqué, et l'installe), « Monter la DDI » prépare testmanagerd avec le tunnel de Note's (LocalDevVPN connecté + fichier d'appairage), puis « Démarrer le moteur » et « Associer ». Tout se fait depuis Note's, sans téléchargement. L'interface /remote a les mêmes boutons (Installer le moteur, Monter la DDI)."),
         Feature(icon: "hand.tap.fill", color: .teal, title: "iCTRL : touchers, glissements, saisie et arbre d'accessibilité",
                 detail: "Note's pilote maintenant le moteur iCTRL (le runner XCUITest « iCTRLUITests-Runner », à installer une fois avec SideStore et à démarrer) : touchers, glissements, saisie de texte, bouton Maison, liste des apps et arbre d'accessibilité. Dans /remote, un pavé tactile envoie le toucher au même endroit sur l'écran ; chaque geste peut être enregistré dans une macro. iOS réserve ces droits au runner de test, Note's ne peut pas les exécuter lui-même : il relaie les commandes (Outils › Contrôle à distance › Moteur iCTRL, bouton « Associer »). Le serveur local de Note's passe sur 8201 (8211, 8221, 8231 pour les autres variantes) pour laisser 8200 au moteur iCTRL."),
         Feature(icon: "shield.checkered", color: .green, title: "Survie multi-instance : relais local entre les Note's",

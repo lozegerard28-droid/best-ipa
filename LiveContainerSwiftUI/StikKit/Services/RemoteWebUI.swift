@@ -9,6 +9,8 @@
 //  - contrôle : ouvrir une app, fermer un processus, attendre, capture, orientation ;
 //  - iCTRL (3.1.0) : touchers, glissements, saisie et arbre d'accessibilité par
 //    le moteur iCTRL (runner XCUITest installé à côté), relayé par ictrl.call ;
+//    (3.2.0) runner embarqué dans Note's : « Installer le moteur » (ictrl.install
+//    → SideStore) et « Monter la DDI » (ictrl.mount → tunnel StikKit) ;
 //  - enregistrement de macro : la case « Enregistrer la macro » ajoute chaque
 //    action au brouillon (notes.macro/1), puis « Enregistrer la macro » l'envoie
 //    au serveur (macro.save) ; lancer / arrêter (macro.run / macro.stop) ;
@@ -110,10 +112,14 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 
   <div class="card">
     <h2>iCTRL — touchers, arbre, saisie <span id="icPill" class="pill">…</span></h2>
-    <p class="mut">Les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », à installer une fois avec SideStore et à démarrer). iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Associe-le une fois (appuie sur « Autoriser » dans la notification sur l'iPhone), puis touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
+    <p class="mut">Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », projet iCTRL, OpenMinis) est maintenant INCLUS dans Note's : « Installer le moteur » ouvre SideStore qui le signe et l'installe ; « Monter la DDI » prépare testmanagerd (tunnel de Note's) ; « Démarrer le moteur iCTRL » puis « Associer » (appuie sur « Autoriser » dans la notification sur l'iPhone). iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
+    <div class="row" style="margin:8px 0">
+      <button id="btnIcInstall" class="primary">Installer le moteur</button>
+      <button id="btnIcMount">Monter la DDI</button>
+      <button id="btnIcStart">Démarrer le moteur iCTRL</button>
+    </div>
     <div class="row" style="margin:8px 0">
       <button id="btnIcProbe">Chercher le moteur</button>
-      <button id="btnIcStart">Démarrer le moteur iCTRL</button>
       <button id="btnIcPair" class="primary">Associer</button>
     </div>
     <p id="icInfo" class="mut"></p>
@@ -296,12 +302,14 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   }
 
   /* ---- iCTRL : touchers, saisie, arbre (relais vers le runner XCUITest) ---- */
-  var ic = { found:false, paired:false, pairing:false, port:0, version:"", installed:false, message:"" };
+  var ic = { found:false, paired:false, pairing:false, port:0, version:"", installed:false, message:"", bundled:false, installer:"", tunnel:false, ddi:false, ddiMounting:false, installMessage:"" };
   var icSize = { w:0, h:0 };
   function icApply(st) {
     if (!st) return;
     ic = { found: !!st.runner_found, paired: !!st.paired, pairing: !!st.pairing, port: st.port || 0,
-           version: st.server_version || "", installed: !!st.runner_app_installed, message: st.message || "" };
+           version: st.server_version || "", installed: !!st.runner_app_installed, message: st.message || "",
+           bundled: !!st.bundled_runner, installer: st.installer || "", tunnel: !!st.tunnel_connected,
+           ddi: !!st.ddi_mounted, ddiMounting: !!st.ddi_mounting, installMessage: st.install_message || "" };
     var pill = $("icPill"), info = $("icInfo");
     if (ic.pairing) { pill.textContent = "association…"; pill.className = "pill"; info.textContent = ic.message; return; }
     if (ic.found && ic.paired) {
@@ -313,8 +321,14 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       info.textContent = "Moteur iCTRL trouvé sur 127.0.0.1:" + ic.port + " — appuie sur « Associer » puis sur « Autoriser » dans la notification sur l'iPhone.";
     } else {
       pill.textContent = "introuvable"; pill.className = "pill off";
-      info.textContent = ic.installed ? "Runner iCTRL installé mais pas démarré : appuie sur « Démarrer le moteur iCTRL »."
-        : "Runner iCTRL absent : installe iCTRLUITests-Runner.ipa (iCTRL) avec SideStore, puis « Démarrer le moteur iCTRL ».";
+      if (ic.installed) {
+        info.textContent = "Runner iCTRL installé mais pas démarré : appuie sur « Démarrer le moteur iCTRL »" + (ic.ddi ? "." : (ic.tunnel ? " (la DDI n'est pas encore montée : « Monter la DDI »)." : " (monte d'abord la DDI : « Monter la DDI »)."));
+      } else if (ic.bundled) {
+        info.textContent = "Runner iCTRL pas encore installé (son IPA est incluse dans Note's) : appuie sur « Installer le moteur » (SideStore le signe et l'installe), puis « Monter la DDI » et « Démarrer le moteur iCTRL ».";
+      } else {
+        info.textContent = "Runner iCTRL absent du bundle de Note's.";
+      }
+      if (ic.installMessage) info.textContent += " " + ic.installMessage;
     }
   }
   function icLoadSize() {
@@ -340,6 +354,14 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   function icStart() {
     rpc("ictrl.start").then(function () { toast("Ouverture du moteur iCTRL — reviens dans /remote après son démarrage"); })
       .catch(function (e) { toast((e && e.message) || "Runner iCTRL absent"); });
+  }
+  function icInstall() {
+    rpc("ictrl.install").then(function (r) { toast((r && r.message) || "Ouverture de SideStore pour installer le moteur iCTRL"); })
+      .catch(function (e) { toast((e && e.message) || "Installation impossible (SideStore introuvable ?)"); });
+  }
+  function icMount() {
+    rpc("ictrl.mount").then(function (r) { toast((r && r.message) || "Montage de la DDI lancé"); setTimeout(icRefresh, 5000); return icRefresh(); })
+      .catch(function (e) { toast((e && e.message) || "Montage de la DDI impossible"); });
   }
   function icPair() {
     rpc("ictrl.pair", { client_name: "Note's /remote" }).then(function () { toast("Demande envoyée — autorise sur l'iPhone"); return icRefresh(); })
@@ -540,6 +562,8 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   });
   $("icPad").addEventListener("pointercancel", function () { icPadDown = null; });
   $("btnIcProbe").onclick = icProbe;
+  $("btnIcInstall").onclick = icInstall;
+  $("btnIcMount").onclick = icMount;
   $("btnIcStart").onclick = icStart;
   $("btnIcPair").onclick = icPair;
   $("btnIcType").onclick = icType;

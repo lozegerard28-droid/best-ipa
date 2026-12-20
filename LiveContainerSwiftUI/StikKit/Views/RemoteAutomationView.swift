@@ -10,8 +10,11 @@
 //  3.1.0 : relais vers le moteur iCTRL (runner XCUITest installé à côté) :
 //  touchers, glissements, saisie, arbre d'accessibilité ; port du serveur
 //  local par variante (8201, 8211, 8221, 8231).
+//  3.2.0 : runner iCTRL embarqué (IPA incluse, servie sur 127.0.0.1, installée
+//  par SideStore en un bouton) + montage de la DDI par le tunnel de Note's.
 //
 
+import Combine
 import SwiftUI
 import UIKit
 
@@ -20,6 +23,8 @@ struct RemoteAutomationView: View {
     @StateObject private var server = AutomationServer.shared
     @StateObject private var runner = AutomationMacroRunner.shared
     @StateObject private var ictrl = ICTRLEngine.shared
+    @StateObject private var tunnel = TunnelManager.shared
+    @StateObject private var mounting = MountingProgress.shared
     @State private var lastCapture: UIImage?
     @State private var actionMessage = ""
     @State private var isWorking = false
@@ -131,8 +136,29 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Moteur iCTRL (touchers, arbre, saisie)"),
-                footer: Text("Les touchers, les glissements, la saisie et l'arbre d'accessibilité sont exécutés par le moteur iCTRL : le runner XCUITest « iCTRLUITests-Runner » (projet iCTRL, OpenMinis), à installer une fois avec SideStore et à démarrer. iOS réserve ces droits au runner (lancé par testmanagerd, avec la DDI montée) : une app normale comme Note's ne peut pas les exécuter elle-même, elle relaie les commandes (ictrl.call, /remote, macros). Appuie sur « Associer » une fois, puis sur « Autoriser » dans la notification affichée sur l'iPhone.")
+                footer: Text("Le runner XCUITest « iCTRLUITests-Runner » (projet iCTRL, OpenMinis, Apache-2.0) est INCLUS dans Note's. 1) « Installer le moteur iCTRL » : SideStore s'ouvre, appuie sur « Install » — il signe le runner (y compris son test imbriqué) et l'installe. 2) « Monter la DDI » : le tunnel de Note's monte le disque de développement (LocalDevVPN connecté et fichier d'appairage importé dans Note's) qui crée testmanagerd. 3) « Démarrer le moteur », puis « Associer » et « Autoriser » dans la notification sur l'iPhone. iOS réserve les touchers, la saisie et l'arbre d'accessibilité au runner : Note's ne peut pas les exécuter lui-même, il relaie les commandes (ictrl.call, /remote, macros).")
             ) {
+                HStack {
+                    Text("Runner embarqué")
+                    Spacer()
+                    Text(ictrl.runnerIPAURL() != nil ? "iCTRLUITests-Runner.ipa inclus (v1.98.16)" : "Absent")
+                        .font(.caption)
+                        .foregroundColor(ictrl.runnerIPAURL() != nil ? .green : .red)
+                }
+                HStack {
+                    Text("Runner installé")
+                    Spacer()
+                    Text(ictrl.runnerInstalled() ? "Installé" : "Pas encore installé")
+                        .font(.caption)
+                        .foregroundColor(ictrl.runnerInstalled() ? .green : .orange)
+                }
+                HStack {
+                    Text("Tunnel et DDI")
+                    Spacer()
+                    Text(ddiStatusText())
+                        .font(.caption)
+                        .foregroundColor(mounting.coolisMounted ? .green : .secondary)
+                }
                 HStack {
                     Text("Runner iCTRL")
                     Spacer()
@@ -147,11 +173,17 @@ struct RemoteAutomationView: View {
                         .font(.caption)
                         .foregroundColor(ictrl.isPaired ? .green : (ictrl.isPairing ? .orange : .secondary))
                 }
+                Button {
+                    installRunner()
+                } label: {
+                    Label("Installer le moteur iCTRL", systemImage: "arrow.down.app.fill")
+                }
+                .buttonStyle(.borderedProminent)
                 HStack(spacing: 10) {
                     Button {
-                        probeRunner()
+                        mountDDI()
                     } label: {
-                        Label("Chercher", systemImage: "magnifyingglass")
+                        Label("Monter la DDI", systemImage: "externaldrive.badge.plus")
                     }
                     .buttonStyle(.bordered)
                     Button {
@@ -168,6 +200,20 @@ struct RemoteAutomationView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(ictrl.isPairing)
                 }
+                HStack(spacing: 10) {
+                    Button {
+                        probeRunner()
+                    } label: {
+                        Label("Chercher", systemImage: "magnifyingglass")
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        shareRunner()
+                    } label: {
+                        Label("Partager l'IPA du moteur", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.bordered)
+                }
                 if ictrl.isPairing {
                     HStack(spacing: 8) {
                         ProgressView()
@@ -175,6 +221,26 @@ struct RemoteAutomationView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
+                }
+                if (tunnel.isStarting || mounting.isMounting) && !mounting.coolisMounted {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(mounting.isMounting ? "Montage de la DDI…" : "Connexion au tunnel de Note's…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                if let tunnelError = tunnel.lastError?.localizedDescription, !tunnelError.isEmpty, !tunnel.isConnected, !mounting.coolisMounted {
+                    Text("Tunnel : \(tunnelError)")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !ictrl.installMessage.isEmpty {
+                    Text(ictrl.installMessage)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if !ictrl.pairMessage.isEmpty {
                     Text(ictrl.pairMessage)
@@ -186,6 +252,12 @@ struct RemoteAutomationView: View {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !actionMessage.isEmpty {
+                    Text(actionMessage)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -264,9 +336,49 @@ struct RemoteAutomationView: View {
                 probeRunner()
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            probeRunner()
+        }
     }
 
-    // MARK: - Moteur iCTRL (runner XCUITest)
+    // MARK: - Moteur iCTRL (runner XCUITest embarqué + DDI)
+
+    private func ddiStatusText() -> String {
+        if mounting.coolisMounted { return "DDI montée — prêt" }
+        if mounting.isMounting { return "Montage de la DDI…" }
+        if tunnel.isConnected { return "Tunnel connecté, DDI non montée" }
+        if tunnel.isStarting { return "Connexion au tunnel…" }
+        return "Non montée"
+    }
+
+    private func installRunner() {
+        if !server.isRunning { server.start() }
+        guard server.isRunning else {
+            actionMessage = "Le serveur local de Note's doit écouter sur 127.0.0.1 pour servir l'IPA du moteur : appuie sur « Démarrer le serveur local » (section ci-dessus), puis de nouveau sur « Installer le moteur iCTRL »."
+            return
+        }
+        if !ICTRLEngine.shared.beginInstall(serverPort: server.port) {
+            actionMessage = ictrl.installMessage.isEmpty ? "Installation impossible." : ictrl.installMessage
+        }
+    }
+
+    private func shareRunner() {
+        guard let url = ICTRLEngine.shared.runnerIPAURL() else {
+            actionMessage = "IPA du moteur iCTRL absente de cette version de Note's."
+            return
+        }
+        stikPresentShareSheet(items: [url])
+    }
+
+    private func mountDDI() {
+        if ICTRLEngine.shared.prepareDDI() {
+            actionMessage = "DDI déjà montée — appuie sur « Démarrer le moteur »."
+        } else if TunnelManager.shared.isConnected {
+            actionMessage = "Montage de la DDI en cours…"
+        } else {
+            actionMessage = "Connexion au tunnel de Note's puis montage de la DDI (LocalDevVPN connecté et fichier d'appairage importé dans Note's)…"
+        }
+    }
 
     private func probeRunner() {
         DispatchQueue.global(qos: .userInitiated).async {
@@ -275,17 +387,26 @@ struct RemoteAutomationView: View {
                 if let found {
                     actionMessage = "Moteur iCTRL trouvé sur 127.0.0.1:\(found.port) (serveur \(found.serverVersion.isEmpty ? "?" : found.serverVersion))."
                 } else {
-                    actionMessage = "Moteur iCTRL introuvable — installe iCTRLUITests-Runner (iCTRL) avec SideStore, démarre-le, puis « Chercher »."
+                    actionMessage = "Moteur iCTRL introuvable — installe-le (« Installer le moteur iCTRL »), démarre-le (« Démarrer le moteur »), puis « Chercher »."
                 }
             }
         }
     }
 
     private func startRunner() {
+        guard ICTRLEngine.shared.runnerInstalled() else {
+            actionMessage = "Le moteur n'est pas encore installé : appuie sur « Installer le moteur iCTRL » (SideStore le signe et l'installe), puis reviens ici."
+            return
+        }
+        if !MountingProgress.shared.coolisMounted {
+            _ = ICTRLEngine.shared.prepareDDI()
+            actionMessage = TunnelManager.shared.isConnected ? "La DDI doit être montée avant le moteur : montage en cours… appuie de nouveau sur « Démarrer le moteur » dans quelques secondes." : "Connexion au tunnel et montage de la DDI en cours… appuie de nouveau sur « Démarrer le moteur » quand la DDI est montée."
+            return
+        }
         if ICTRLEngine.shared.openRunner() {
             actionMessage = "Ouverture du moteur iCTRL… reviens dans Note's après son démarrage, puis « Chercher »."
         } else {
-            actionMessage = "Runner iCTRL absent : installe iCTRLUITests-Runner.ipa (iCTRL) avec SideStore."
+            actionMessage = "Runner iCTRL absent."
         }
     }
 
