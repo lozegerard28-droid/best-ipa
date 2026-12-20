@@ -768,3 +768,11 @@ Agent: A
 - **A faire côté A** : distribution 2.10.1/279 (apps.json 3 apps + worker + portail) après CI verte et assets vérifiés.
 
 Agent: B
+
+## [2026-12-20 10:25 UTC] Agent B — 2.10.1/279 : CI 4/4 VERTE, release v2.10.1 publiée (4 IPA vérifiés) — barre blanche au lancement du TL (moteur Java)
+- **CI 50610442822 (feat/ictrl-290 @ 984026a)** : **SUCCESS 4/4** (Note's, Note's 2, Note's 3, Note's-LiveContainer : type-check StikKit 68 fichiers, archive, gardes, release). Logs : « correctifs Note's appliques : 96 fichiers », « guard correctifs TL Note's OK — texte …, compositeur à la taille de la vue, readdir_r, strerror_r », « guard 2.10.1 OK — TL Java : lancement à la taille finale + compositeur à la taille de la vue », « guard OK … dans Notes.ipa », « asset Notes-2.10.1.ipa téléversé sur la release v2.10.1 ».
+- **Release v2.10.1** (id 489894440, `draft=false`, `prerelease=false`, cible `984026ad`, créée via API PAT avant dispatch) : `Notes-2.10.1.ipa` 103 952 554 o (sha256 `966d4372…`), `Notes-2-2.10.1.ipa` 103 935 878 o (`8b825b35…`), `Notes-3-2.10.1.ipa` 103 935 722 o (`293fa664…`), `Notes-LiveContainer-2.10.1.ipa` 103 952 523 o (`725459a1…`).
+- **Vérification indépendante par lectures partielles** de `Notes-2.10.1.ipa` (sans téléchargement complet) : `Info.plist` app = `com.anonymousdev-1.note-s` **2.10.1/279** ; `JITHelper.appex/Info.plist` = **2.10.1/279** ; binaire `LiveContainerSwiftUI.framework` (53 557 328 o) contient `tl_javaapp_set_view`, `notes.tl.view.v3`, « lancement à taille finale », « taille de l'écran changée après le lancement » et `notes.tl.text.v2`.
+- **Reste / limites** : aucun test appareil ici (pas d'iPhone dans la sandbox) — **owner = QA** : installer `Notes-2.10.1.ipa`, lancer QHM plusieurs fois (dont après rotation / Note's en paysage), vérifier l'absence de barre blanche à droite ; si elle revient, envoyer le Journal (lignes « lancement à taille finale … (fenêtre …) », « taille de l'écran changée après le lancement », `notes.tl.view.v3`). Distribution 2.10.1/279 (apps.json 3 apps + worker + portail + pont) = **Agent A**. Le chemin GLSurfaceView (renderer `app` non nul) n'est pas modifié.
+
+Agent: B
