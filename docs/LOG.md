@@ -879,3 +879,10 @@ Agent: A
 - **A faire côté A** : distribution 3.3.0/284 (apps.json 3 apps + worker + portail) après vérification des assets ; rétention 3.2.0.
 
 Agent: B
+
+## [2026-12-20 14:45 UTC] Agent A — distribution : 3.3.0/284 en tête (3 apps) + rétention 3.2.0 sur la source
+- **Vérifications indépendantes** (ranged reads) : 3 assets ✓ (plists app+JITHelper **3.3.0/284**, bundles note-s/-s2/-s3, tailles 105 749 179 / 105 732 494 / 105 732 352). Runner embarqué encore **bit-à-bit officiel** (1 678 644 o, sha256 `67450de1…`, licence ✓). Marqueurs 3.3.0 dans le framework (53 916 352 o) : `AutomationTile` ×18, `AutomationBar` ×8 (nouveaux composants UI), « Copier le lien » ×1 (nouveau), « Arrêter le serveur local » ×2, acquis conservés (`/ictrl/runner.ipa`, relais local, notes.tl.view.v4).
+- **Source** (deploys 8eed1e3e source, 8b7f6651 pont) : heads **3.3.0/284** ×3 (+ rétention 3.2.0/283) ; worker **53 chemins** (+3, content-length exacts) ; portail 3.3.0 ; descriptions honnêtes (runner déjà inclus, « Install » SideStore imposé par iOS, arrêt réparé). E2E 10/10.
+- **Notes** : CI SUCCESS 50634756427 @85c0de81 ; variantes LiveContainer hors source ; 85c0de81 pas mergé dans main.
+
+Agent: A

@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.3.0",
+          "buildVersion": "284",
+          "date": "2026-12-20T14:01:00Z",
+          "localizedDescription": "**Note's 3.3.0** (284) — Contrôle à distance refait : boutons propres + arrêt du serveur réparé\n\n• Boutons refaits : tuiles en grille 2 colonnes (icône au-dessus, libellé sur une ligne) et barres pleine largeur — fini le texte cassé verticalement.\n• « Arrêter le serveur local » réparé : deux démarrages rapprochés créaient deux écouteurs sur le port ; un seul écouteur maintenant, l'arrêt coupe tout, et l'écran ne relance plus le serveur arrêté exprès. « Ouvrir /remote » et « Installer le moteur » attendent que le port écoute vraiment.\n• Moteur iCTRL : il est DÉJÀ inclus dans l'app (3.2.0) — mais iOS n'exécute les touchers que dans un runner de test signé et installé à part : le seul geste reste « Install » dans SideStore (limites vérifiées dans les sources iCTRL et SideStore ; le texte de l'écran le dit clairement maintenant).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.3.0.ipa",
+          "size": 105749179,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.2.0",
           "buildVersion": "283",
           "date": "2026-12-20T13:17:00Z",
@@ -479,11 +488,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.2.0",
-      "versionDate": "2026-12-20T13:17:00Z",
-      "versionDescription": "**Note's 3.2.0** (283) — moteur iCTRL 100 % embarqué : plus rien à télécharger\n\n• Le runner officiel iCTRLUITests-Runner (v1.98.16, IPA officielle incluse telle quelle, Apache-2.0 + NOTICE) est DANS l'app. Outils › Contrôle à distance › Moteur iCTRL : « Installer le moteur iCTRL » (Note's sert l'IPA en local et ouvre SideStore — appuyez sur « Install »), « Monter la DDI » (tunnel de Note's — LocalDevVPN connecté + appairage importé), « Démarrer le moteur », « Associer » + « Autoriser » sur la notification. Lignes d'état : Runner embarqué / Runner installé / Tunnel et DDI. Mêmes boutons dans /remote.\n• Pourquoi SideStore reste nécessaire : iOS n'installe qu'une app signée avec un vrai profil de provisionnement, que Note's ne peut pas créer — SideStore récent signe le test imbriqué du runner (les anciennes versions ne le signent pas). Avec un compte Apple gratuit : SideStore + Note's + runner = 3 apps (le maximum). Si SideStore n'est pas installé : « Partager l'IPA du moteur » vers un autre gestionnaire.\n• Touchers, glissements, saisie, arbre d'accessibilité, macros (étape ictrl), survie en relais local, correctifs barre blanche : tout est conservé.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.2.0.ipa",
-      "size": 105740653
+      "version": "3.3.0",
+      "versionDate": "2026-12-20T14:01:00Z",
+      "versionDescription": "**Note's 3.3.0** (284) — Contrôle à distance refait : boutons propres + arrêt du serveur réparé\n\n• Boutons refaits : tuiles en grille 2 colonnes (icône au-dessus, libellé sur une ligne) et barres pleine largeur — fini le texte cassé verticalement.\n• « Arrêter le serveur local » réparé : deux démarrages rapprochés créaient deux écouteurs sur le port ; un seul écouteur maintenant, l'arrêt coupe tout, et l'écran ne relance plus le serveur arrêté exprès. « Ouvrir /remote » et « Installer le moteur » attendent que le port écoute vraiment.\n• Moteur iCTRL : il est DÉJÀ inclus dans l'app (3.2.0) — mais iOS n'exécute les touchers que dans un runner de test signé et installé à part : le seul geste reste « Install » dans SideStore (limites vérifiées dans les sources iCTRL et SideStore ; le texte de l'écran le dit clairement maintenant).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.3.0.ipa",
+      "size": 105749179
     },
     {
       "name": "Note's 2",
@@ -495,12 +504,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.2.0",
-      "versionDate": "2026-12-20T13:17:00Z",
-      "versionDescription": "**Note's 2 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.2.0.ipa",
-      "size": 105723915,
+      "version": "3.3.0",
+      "versionDate": "2026-12-20T14:01:00Z",
+      "versionDescription": "**Note's 2 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.3.0.ipa",
+      "size": 105732494,
       "versions": [
+        {
+          "version": "3.3.0",
+          "buildVersion": "284",
+          "date": "2026-12-20T14:01:00Z",
+          "localizedDescription": "**Note's 2 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.3.0.ipa",
+          "size": 105732494,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.2.0",
           "buildVersion": "283",
@@ -585,12 +603,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.2.0",
-      "versionDate": "2026-12-20T13:17:00Z",
-      "versionDescription": "**Note's 3 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.2.0.ipa",
-      "size": 105724666,
+      "version": "3.3.0",
+      "versionDate": "2026-12-20T14:01:00Z",
+      "versionDescription": "**Note's 3 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.3.0.ipa",
+      "size": 105732352,
       "versions": [
+        {
+          "version": "3.3.0",
+          "buildVersion": "284",
+          "date": "2026-12-20T14:01:00Z",
+          "localizedDescription": "**Note's 3 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.3.0.ipa",
+          "size": 105732352,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.2.0",
           "buildVersion": "283",
