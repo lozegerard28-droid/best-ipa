@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.2.0",
+          "buildVersion": "283",
+          "date": "2026-12-20T13:17:00Z",
+          "localizedDescription": "**Note's 3.2.0** (283) — moteur iCTRL 100 % embarqué : plus rien à télécharger\n\n• Le runner officiel iCTRLUITests-Runner (v1.98.16, IPA officielle incluse telle quelle, Apache-2.0 + NOTICE) est DANS l'app. Outils › Contrôle à distance › Moteur iCTRL : « Installer le moteur iCTRL » (Note's sert l'IPA en local et ouvre SideStore — appuyez sur « Install »), « Monter la DDI » (tunnel de Note's — LocalDevVPN connecté + appairage importé), « Démarrer le moteur », « Associer » + « Autoriser » sur la notification. Lignes d'état : Runner embarqué / Runner installé / Tunnel et DDI. Mêmes boutons dans /remote.\n• Pourquoi SideStore reste nécessaire : iOS n'installe qu'une app signée avec un vrai profil de provisionnement, que Note's ne peut pas créer — SideStore récent signe le test imbriqué du runner (les anciennes versions ne le signent pas). Avec un compte Apple gratuit : SideStore + Note's + runner = 3 apps (le maximum). Si SideStore n'est pas installé : « Partager l'IPA du moteur » vers un autre gestionnaire.\n• Touchers, glissements, saisie, arbre d'accessibilité, macros (étape ictrl), survie en relais local, correctifs barre blanche : tout est conservé.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.2.0.ipa",
+          "size": 105740653,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.1.0",
           "buildVersion": "282",
           "date": "2026-12-20T12:31:00Z",
@@ -470,11 +479,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.1.0",
-      "versionDate": "2026-12-20T12:31:00Z",
-      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.1.0.ipa",
-      "size": 104064289
+      "version": "3.2.0",
+      "versionDate": "2026-12-20T13:17:00Z",
+      "versionDescription": "**Note's 3.2.0** (283) — moteur iCTRL 100 % embarqué : plus rien à télécharger\n\n• Le runner officiel iCTRLUITests-Runner (v1.98.16, IPA officielle incluse telle quelle, Apache-2.0 + NOTICE) est DANS l'app. Outils › Contrôle à distance › Moteur iCTRL : « Installer le moteur iCTRL » (Note's sert l'IPA en local et ouvre SideStore — appuyez sur « Install »), « Monter la DDI » (tunnel de Note's — LocalDevVPN connecté + appairage importé), « Démarrer le moteur », « Associer » + « Autoriser » sur la notification. Lignes d'état : Runner embarqué / Runner installé / Tunnel et DDI. Mêmes boutons dans /remote.\n• Pourquoi SideStore reste nécessaire : iOS n'installe qu'une app signée avec un vrai profil de provisionnement, que Note's ne peut pas créer — SideStore récent signe le test imbriqué du runner (les anciennes versions ne le signent pas). Avec un compte Apple gratuit : SideStore + Note's + runner = 3 apps (le maximum). Si SideStore n'est pas installé : « Partager l'IPA du moteur » vers un autre gestionnaire.\n• Touchers, glissements, saisie, arbre d'accessibilité, macros (étape ictrl), survie en relais local, correctifs barre blanche : tout est conservé.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.2.0.ipa",
+      "size": 105740653
     },
     {
       "name": "Note's 2",
@@ -486,12 +495,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.1.0",
-      "versionDate": "2026-12-20T12:31:00Z",
-      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.1.0.ipa",
-      "size": 104047554,
+      "version": "3.2.0",
+      "versionDate": "2026-12-20T13:17:00Z",
+      "versionDescription": "**Note's 2 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.2.0.ipa",
+      "size": 105723915,
       "versions": [
+        {
+          "version": "3.2.0",
+          "buildVersion": "283",
+          "date": "2026-12-20T13:17:00Z",
+          "localizedDescription": "**Note's 2 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.2.0.ipa",
+          "size": 105723915,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.1.0",
           "buildVersion": "282",
@@ -567,12 +585,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.1.0",
-      "versionDate": "2026-12-20T12:31:00Z",
-      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.1.0.ipa",
-      "size": 104048306,
+      "version": "3.2.0",
+      "versionDate": "2026-12-20T13:17:00Z",
+      "versionDescription": "**Note's 3 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.2.0.ipa",
+      "size": 105724666,
       "versions": [
+        {
+          "version": "3.2.0",
+          "buildVersion": "283",
+          "date": "2026-12-20T13:17:00Z",
+          "localizedDescription": "**Note's 3 3.2.0** (283) — moteur iCTRL 100 % embarqué : runner officiel inclus dans l'app, installé en un tap via SideStore (« Installer le moteur iCTRL » → « Install »), DDI montée par le tunnel de Note's, puis « Démarrer le moteur » / « Associer ». Touchers et macros étape ictrl disponibles sans rien télécharger. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.2.0.ipa",
+          "size": 105724666,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.1.0",
           "buildVersion": "282",

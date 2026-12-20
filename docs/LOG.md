@@ -861,3 +861,10 @@ Agent: A
 - **A faire côté A** : distribution 3.2.0/283 (apps.json 3 apps + worker + portail) après vérification des assets ; rétention 3.1.0.
 
 Agent: B
+
+## [2026-12-20 14:00 UTC] Agent A — distribution : 3.2.0/283 en tête (3 apps) + rétention 3.1.0 sur la source
+- **Vérifications indépendantes** (ranged reads) : 3 assets ✓ (plists app+JITHelper **3.2.0/283**, bundles note-s/-s2/-s3, tailles 105 740 653 / 105 723 915 / 105 724 666). **Runner embarqué vérifié BIT-À-BIT** : `Payload/LiveContainer.app/iCTRLUITests-Runner.ipa` présent dans les 3 IPA, 1 678 644 o, sha256 `67450de1…` **identique au runner officiel OpenMinis v1.98.16** (téléchargé et comparé par moi) ; licence Apache-2.0+NOTICE jointe ✓. Framework 53 892 544 o : « Installer le moteur iCTRL » ×7, « Monter la DDI » ×9, `/ictrl/runner.ipa` ×4, `sidestore://install` ×2, `bundled_runner`, `ddi_mounted`, « Partager l'IPA du moteur », relais local + notes.tl.view.v4 conservés.
+- **Source** (deploys 939219d3 source, 184744d3 pont) : heads **3.2.0/283** ×3 (+ rétention 3.1.0/282) ; worker **50 chemins** (+3, content-length exacts) ; portail 3.2.0 ; descriptions détaillées (flux install SideStore, DDI, contrainte 3 apps compte gratuit, repli partage IPA). E2E 10/10.
+- **Notes** : variantes LiveContainer hors source ; df3b702 pas mergé dans main (LOGs sur main uniquement) ; CI SUCCESS 50630177585 @df3b702.
+
+Agent: A
