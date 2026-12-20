@@ -155,6 +155,24 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.1.0",
+          "buildVersion": "282",
+          "date": "2026-12-20T12:31:00Z",
+          "localizedDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.1.0.ipa",
+          "size": 104064289,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.0.0",
+          "buildVersion": "281",
+          "date": "2026-12-20T11:34:00Z",
+          "localizedDescription": "**Note's 3.0.0** (281) — 2e correctif de la bande blanche\n\n• Le compositeur suit déjà la taille de la vue (2.10.1) ; la bande restante venait de l'overlay Java (fond de fenêtre blanc) visible hors du trou de transparence de la SurfaceView : il est maintenant effacé automatiquement sur la bande concernée (journal notes.tl.view.v4).\n• Honnête : si la bande devient noire ou un artefact, la cause est l'image rendue plus étroite que l'écran — la ligne notes.tl.view.v4 du journal TL (vue, écran Java, frame, overlay, trou, bande effacée) dira laquelle.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.0.0.ipa",
+          "size": 103985617,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.11.0",
           "buildVersion": "280",
           "date": "2026-12-20T10:32:00Z",
@@ -452,11 +470,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.11.0",
-      "versionDate": "2026-12-20T10:32:00Z",
-      "versionDescription": "**Note's 2.11.0** (280) — survie réparée + serveur iCTRL automatique + interface /remote\n\n• Survie multi-instance : l'écran déménage dans Outils › Survie › « Survie multi-instance ». Deux causes probables de la panne corrigées : le dossier partagé est maintenant celui de l'App Group de l'app (identique pour Note's, Note's 2 et Note's 3 — ligne verte « App Group partagé » ou orange si le partage échoue) ; l'appairage est déposé dans le dossier partagé et importé automatiquement par Note's 2 (plus besoin du fichier SideStore). La Console écrit des lignes « Survie : … ».\n• Serveur local iCTRL : démarre tout seul avec Note's et reste éveillé en arrière-plan (audio silencieux). « Ouvrir /remote » lance l'interface dans Safari — sans jeton (le lien le contient) : écran en direct (capture toutes les 4 s), apps (ouvrir / relancer), processus (fermer), attendre, capture, orientation, état de la survie.\n• Enregistrement des macros : cochez « Enregistrer la macro », chaque action faite avec les boutons s'ajoute comme étape ; retirez une étape, nommez, choisissez N fois ou boucle, enregistrez, lancez ou arrêtez. La liste des macros se charge, se lance et se supprime depuis la même page.\n• Touchers (HID) toujours pas disponibles avec la bibliothèque actuelle — c'est écrit clairement dans l'app. Le correctif de la barre blanche (2.10.1) est inclus.\n• Le serveur n'écoute que sur l'iPhone (127.0.0.1) : ouvrez /remote dans Safari SUR l'iPhone. Si Note's 2 a déjà pris le port 8200, l'autre Note's l'indique — ouvrez /remote depuis la première app.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.11.0.ipa",
-      "size": 103982222
+      "version": "3.1.0",
+      "versionDate": "2026-12-20T12:31:00Z",
+      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.1.0.ipa",
+      "size": 104064289
     },
     {
       "name": "Note's 2",
@@ -468,12 +486,30 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.11.0",
-      "versionDate": "2026-12-20T10:32:00Z",
-      "versionDescription": "**Note's 2 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 2 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.11.0.ipa",
-      "size": 103965432,
+      "version": "3.1.0",
+      "versionDate": "2026-12-20T12:31:00Z",
+      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.1.0.ipa",
+      "size": 104047554,
       "versions": [
+        {
+          "version": "3.1.0",
+          "buildVersion": "282",
+          "date": "2026-12-20T12:31:00Z",
+          "localizedDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.1.0.ipa",
+          "size": 104047554,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.0.0",
+          "buildVersion": "281",
+          "date": "2026-12-20T11:34:00Z",
+          "localizedDescription": "**Note's 3.0.0** (281) — 2e correctif de la bande blanche\n\n• Le compositeur suit déjà la taille de la vue (2.10.1) ; la bande restante venait de l'overlay Java (fond de fenêtre blanc) visible hors du trou de transparence de la SurfaceView : il est maintenant effacé automatiquement sur la bande concernée (journal notes.tl.view.v4).\n• Honnête : si la bande devient noire ou un artefact, la cause est l'image rendue plus étroite que l'écran — la ligne notes.tl.view.v4 du journal TL (vue, écran Java, frame, overlay, trou, bande effacée) dira laquelle.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.0.0.ipa",
+          "size": 103968924,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.11.0",
           "buildVersion": "280",
@@ -531,12 +567,30 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.11.0",
-      "versionDate": "2026-12-20T10:32:00Z",
-      "versionDescription": "**Note's 3 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 3 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.11.0.ipa",
-      "size": 103966189,
+      "version": "3.1.0",
+      "versionDate": "2026-12-20T12:31:00Z",
+      "versionDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.1.0.ipa",
+      "size": 104048306,
       "versions": [
+        {
+          "version": "3.1.0",
+          "buildVersion": "282",
+          "date": "2026-12-20T12:31:00Z",
+          "localizedDescription": "**Note's 3.1.0** (282) — iCTRL relayé : touchers, glissements, saisie, arbre d'accessibilité\n\n• iOS n'accorde les touchers qu'à un runner de test, jamais à une app normale : Note's parle maintenant le protocole d'iCTRL (Apache-2.0) et pilote le runner XCUITest iCTRLUITests-Runner (installer UNE FOIS, 1,7 Mo, releases OpenMinis/iCTRL v1.98.16, via SideStore).\n• Dans Outils › Contrôle à distance : « Moteur iCTRL (touchers, arbre, saisie) » — Chercher / Démarrer le moteur / Associer, puis « Autoriser » sur la notification. Dans /remote : pavé tactile (toucher ou glissement au même point de l'écran), champ d'écriture, bouton Maison, arbre d'accessibilité — et les gestes s'enregistrent dans les macros (étape ictrl).\n• Ports de Note's déplacés en 8201/8211/8221/8231 pour laisser le 8200 au runner ; pas de presse-papiers (iCTRL n'en propose pas).\n• Survie multi-instance réécrite : plus de dépendance App Group — chaque Note's expose sa session sur 127.0.0.1:183xx et le secours interroge le propriétaire chaque seconde (« Relais local (127.0.0.1:<port>) » en vert dans l'écran Survie).\n• Correctif barre blanche 3.0.0 inclus.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.1.0.ipa",
+          "size": 104048306,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "3.0.0",
+          "buildVersion": "281",
+          "date": "2026-12-20T11:34:00Z",
+          "localizedDescription": "**Note's 3.0.0** (281) — 2e correctif de la bande blanche\n\n• Le compositeur suit déjà la taille de la vue (2.10.1) ; la bande restante venait de l'overlay Java (fond de fenêtre blanc) visible hors du trou de transparence de la SurfaceView : il est maintenant effacé automatiquement sur la bande concernée (journal notes.tl.view.v4).\n• Honnête : si la bande devient noire ou un artefact, la cause est l'image rendue plus étroite que l'écran — la ligne notes.tl.view.v4 du journal TL (vue, écran Java, frame, overlay, trou, bande effacée) dira laquelle.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.0.0.ipa",
+          "size": 103968782,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.11.0",
           "buildVersion": "280",

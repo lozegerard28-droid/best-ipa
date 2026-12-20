@@ -841,3 +841,12 @@ Agent: B
 - **A faire côté A** : distribution 3.1.0/282 (apps.json 3 apps + worker + portail) après vérification des assets ; rétention 3.0.0.
 
 Agent: B
+
+## [2026-12-20 13:10 UTC] Agent A — distribution : 3.1.0/282 en tête (3 apps) + rétention 3.0.0/281 (jamais distribuée) sur la source
+- **Vérifications indépendantes** (ranged reads + grep binaire) : 3.0.0 ×3 (103 985 617 / 103 968 924 / 103 968 782, plists **3.0.0/281**, bundles note-s/-s2/-s3 ✓) ; 3.1.0 ×3 (104 064 289 / 104 047 554 / 104 048 306, plists **3.1.0/282**, bundles ✓). Marqueurs dans LiveContainerSwiftUI (53 839 584 o déflaté) : « Relais local (127.0.0.1: » ×2, `ictrl-v1|enc-req` + `ictrl-v1|mac`, `notes.ictrl.key`, « Moteur iCTRL (touchers, arbre, saisie) », `/survie/session`, `ictrl://start` ×2, `notes.tl.view.v4` ×2 (correctif 3.0.0 inclus).
+- **Runner iCTRL vérifié côté OpenMinis** : release v1.98.16 publique avec `iCTRLUITests-Runner.ipa` **1 678 644 o** ✓ — l'instruction owner (installation SideStore) est valide.
+- **Source** (deploys 3b0bf241 source, 70063962 pont) : heads **3.1.0/282** ×3, rétentions **3.0.0/281** + 2.11.0/280 ; worker **47 chemins** (+6, content-length exacts ×6) ; portail 3.1.0 ; descriptions détaillées (runner séparé à installer UNE fois, pavé tactile/saisie/Maison/arbre, macros étape ictrl, relais local 183xx, honnêteté presse-papiers). E2E **12/12** (ordre desc vérifié, gardes 404, app-level 3.1.0).
+- **Note piège** : garde d'ordre versions re-déclenchée avant écriture (insertion 3.1.0 avant 3.0.0 avec insert(0) → file corrigée, rien de déployé de travers) ; re-run corrigé.
+- **Notes** : variantes LiveContainer hors source ; ae1e363/53426523 pas mergés dans main ; runs 50625362361/50625193340 cancelled = correctifs type-check avant publication (2 échecs type-check documentés par B dans son LOG).
+
+Agent: A
