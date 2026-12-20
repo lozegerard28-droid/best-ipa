@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.9.1"
+    static let currentFeatureVersion = "2.9.2"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "shield.lefthalf.filled", color: .green, title: "Survie multi-instance : le GPS continue si tu tues Note's",
+                detail: "Quand tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec tes autres Note's installés (Note's 2, Note's 3). Chaque variante veille : si celle qui pilote est tuée, une autre reprend au même endroit — même position, ou l'itinéraire depuis le dernier point atteint. « Arrêter » dans l'écran GPS arrête tout le monde. État visible dans Outils › Contrôle à distance (iCTRL)."),
         Feature(icon: "square.stack.3d.up.fill", color: .indigo, title: "Note's 2 et Note's 3 à jour",
                 detail: "Les trois variantes de Note's (Note's, Note's 2 et Note's 3) sont construites du même code et publiées ensemble à chaque version : installe celle que tu veux, ou les trois. L'écran Outils › Contrôle à distance (iCTRL) détecte maintenant les variantes installées — la base pour que le GPS simulé ou la boucle iCTRL continue si tu tues une app."),
         Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "Contrôle à distance (iCTRL) — diagnostic",

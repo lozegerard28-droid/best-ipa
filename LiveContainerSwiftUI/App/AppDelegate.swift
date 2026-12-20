@@ -7,6 +7,8 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
+        // Survie multi-instance : rejoint une session GPS active d'une autre variante Note's.
+        SurvieCoordinator.shared.activate()
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             // Fix launching app if user opens JIT waiting dialog and kills the app. Won't trigger normally.
@@ -59,8 +61,12 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
         let urls = connectionOptions.urlContexts.map { $0.url }
         if !urls.isEmpty {
             DispatchQueue.main.async {
-                for url in urls where PairingFileStore.handleIncomingURL(url) {
-                    DataManager.shared.model.selectedTab = .tools
+                for url in urls {
+                    if PairingFileStore.handleIncomingURL(url) {
+                        DataManager.shared.model.selectedTab = .tools
+                    } else if SurvieCoordinator.shared.handleIncomingURL(url) {
+                        DataManager.shared.model.selectedTab = .tools
+                    }
                 }
             }
         }
