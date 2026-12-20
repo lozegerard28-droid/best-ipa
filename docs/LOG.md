@@ -708,3 +708,14 @@ Agent: B
 - **Pas fait / limites** : pas de client DTX/RemoteXPC, pas de HID, pas de serveur 8200 ni macros (2.9.1/2.10.0) ; sonde non testée sur appareil (pas d'iPhone ici) — test owner attendu (Outils › Automatisation › Contrôle à distance (iCTRL) › Lancer le diagnostic). Release canonique 2.9.0 (notes_app) après CI complète verte.
 
 Agent: B
+
+## [2026-12-20 00:01 UTC] Agent B — 2.9.1/276 : Note's 2 & Note's 3 publiées avec chaque release + détection des Note's installés ; plan survie multi-instance
+- researched: yes — sources : `.github/workflows/build.yml` (matrice 4 variantes, étape release), `LiveContainer/Info.plist` (LSApplicationQueriesSchemes : livecontainer, notes2, notes3 ; CFBundleURLSchemes), `xcconfigs/Global.xcconfig` (App Groups partagés SideStore/AltStore), `LocationSimulationSession.swift` (timer de renvoi, itinéraire), runs CI 50555121196 (4/4 SUCCESS) et 50556350434 / 50556870103.
+- **Owner (20/12 ~00:00)** : Note's 2 & 3 avec toutes les mises à jour ; GPS spoofer et future boucle iCTRL lancés sur Note's + Note's 2 + Note's 3 si installés pour que tuer une app n'arrête pas la tâche en cours ; « IPA parfaite demain ».
+- **Constat** : les variantes 2/3 étaient compilées à chaque CI mais jamais publiées (l'étape release ne téléversait que Notes-IPA ; pas d'entrées Note's 2/3 dans apps.json/worker).
+- **Code (feat/ictrl-290 @ cd1dc6b)** : `build.yml` — l'étape release téléverse l'IPA de CHAQUE variante (`Notes-<v>.ipa`, `Notes-2-<v>.ipa`, `Notes-3-<v>.ipa`, `Notes-LiveContainer-<v>.ipa`) et crée la release si absente (max-parallel=1 → séquentiel) ; garde 2.9.1 (marqueurs « Note's installés », notes2, notes3, livecontainer) ; version 2.9.1/276 (plists app + JITHelper, nouveautés) ; `RemoteAutomationView` — section « Note's installés » (canOpenURL livecontainer://, notes2://, notes3://).
+- **Docs** : `docs/PLAN-SURVIE-MULTI-INSTANCE.md` — architecture de bascule (registre App Group partagé, lease/battement 2 s, ouverture des variantes par schémas notes2:///notes3://, bascule si lease expirée > 6 s, tâche idempotente — même position / itinéraire horodaté, Stop propre). NON codé : survie multi-instance = 2.9.2/2.10.
+- **CI** : 2.9.0/275 run 50555121196 4/4 SUCCESS (artefacts Notes-IPA 103 161 881 o, Notes-2-IPA 103 144 644 o, Notes-3-IPA 103 145 157 o, Notes-LiveContainer-IPA 103 161 868 o) ; runs 50556350434 (release 2.9.0) et 50556870103 (release 2.9.1, 4 variantes, create_release=true) en file au moment de l'entrée.
+- **Reste** : vérifier les releases v2.9.0 puis v2.9.1 (assets Notes + Notes-2 + Notes-3 + Notes-LiveContainer) ; déploiement source + entrées Note's 2 & 3 (worker, apps.json, portail) = Agent A (jeton CF) ; survie multi-instance à coder (2.9.2) ; sonde iCTRL non testée sur appareil.
+
+Agent: B
