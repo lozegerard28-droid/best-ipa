@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.10.1",
+          "buildVersion": "279",
+          "date": "2026-12-20T09:57:00Z",
+          "localizedDescription": "**Note's 2.10.1** (279) — correctif de la bande blanche au lancement du moteur Android (QHM)\n\n• Lancement à la taille finale : le moteur Java ne démarre plus que lorsque la vue remplit toute la fenêtre (en plus des 2 mesures identiques et du bon sens d'écran) — plus de démarrage sur une taille passagère (ouverture, rotation) qu'il gardait ensuite.\n• Compositeur temps réel : le rendu suit la taille réelle de la vue (patch C joint au runtime) ; si l'écran de l'app Android n'a pas la même taille, l'image est mise à l'échelle de la vue au lieu de laisser une bande non peinte au bord droit.\n• Journal : « lancement à taille finale … (fenêtre …) », « taille de l'écran changée après le lancement », marqueur notes.tl.view.v3.\n• Contenu 2.10.0 conservé : iCTRL (moteur natif, serveur local 127.0.0.1:8200, macros notes.macro/1), survie multi-instance du GPS, GPS hors ligne, Prism, JIT + diagnostic.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.10.1.ipa",
+          "size": 103952554,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.10.0",
           "buildVersion": "278",
           "date": "2026-12-20T00:36:00Z",
@@ -434,11 +443,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.10.0",
-      "versionDate": "2026-12-20T09:15:07Z",
-      "versionDescription": "**Note's 2.10.0** (278) — iCTRL : moteur natif + serveur local + macros\n\n• Moteur iCTRL (commandes natives validées 11/11 par la sonde) : capture d'écran PNG, liste des apps et des processus, lancement d'app, arrêt (signal 9), orientation.\n• Serveur local : écoute UNIQUEMENT sur 127.0.0.1:8200 (l'iPhone lui-même), jeton aléatoire copiable dans l'écran ; GET /schema liste les commandes, POST /rpc les exécute (device.status, screenshot, apps.list, processes.list, app.launch, app.terminate, macro.*).\n• Macros notes.macro/1 : étapes lancer / attendre / fermer / capture, répétées N fois ou en boucle jusqu'à Stop — liste, éditeur JSON, journal, lancer/arrêter dans Outils › Contrôle à distance (iCTRL) › Macros.\n• Survie multi-instance du GPS (2.9.2) incluse.\n• Honnête : pas encore de touchers (HID), d'arbre d'accessibilité ni de presse-papiers dans les macros ; rien n'a été testé sur appareil par l'équipe — retourgez tout.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.10.0.ipa",
-      "size": 103952323
+      "version": "2.10.1",
+      "versionDate": "2026-12-20T09:57:00Z",
+      "versionDescription": "**Note's 2.10.1** (279) — correctif de la bande blanche au lancement du moteur Android (QHM)\n\n• Lancement à la taille finale : le moteur Java ne démarre plus que lorsque la vue remplit toute la fenêtre (en plus des 2 mesures identiques et du bon sens d'écran) — plus de démarrage sur une taille passagère (ouverture, rotation) qu'il gardait ensuite.\n• Compositeur temps réel : le rendu suit la taille réelle de la vue (patch C joint au runtime) ; si l'écran de l'app Android n'a pas la même taille, l'image est mise à l'échelle de la vue au lieu de laisser une bande non peinte au bord droit.\n• Journal : « lancement à taille finale … (fenêtre …) », « taille de l'écran changée après le lancement », marqueur notes.tl.view.v3.\n• Contenu 2.10.0 conservé : iCTRL (moteur natif, serveur local 127.0.0.1:8200, macros notes.macro/1), survie multi-instance du GPS, GPS hors ligne, Prism, JIT + diagnostic.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.10.1.ipa",
+      "size": 103952554
     },
     {
       "name": "Note's 2",
@@ -450,12 +459,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.10.0",
-      "versionDate": "2026-12-20T09:15:07Z",
-      "versionDescription": "**Note's 2 2.10.0** (278) — iCTRL : moteur natif (capture, apps, processus, lancement, arrêt, orientation), serveur local 127.0.0.1:8200 avec jeton, macros notes.macro/1 (N fois ou boucle jusqu'à Stop) + survie multi-instance du GPS. Pas encore de touchers (HID) dans les macros. Installez Note's 2 EN PLUS de Note's : si l'instance qui pilote est fermée, une autre reprend.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.10.0.ipa",
-      "size": 103935590,
+      "version": "2.10.1",
+      "versionDate": "2026-12-20T09:57:00Z",
+      "versionDescription": "**Note's 2 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.10.1.ipa",
+      "size": 103935878,
       "versions": [
+        {
+          "version": "2.10.1",
+          "buildVersion": "279",
+          "date": "2026-12-20T09:57:00Z",
+          "localizedDescription": "**Note's 2 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.10.1.ipa",
+          "size": 103935878,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.10.0",
           "buildVersion": "278",
@@ -495,12 +513,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.10.0",
-      "versionDate": "2026-12-20T09:15:07Z",
-      "versionDescription": "**Note's 3 2.10.0** (278) — iCTRL : moteur natif (capture, apps, processus, lancement, arrêt, orientation), serveur local 127.0.0.1:8200 avec jeton, macros notes.macro/1 (N fois ou boucle jusqu'à Stop) + survie multi-instance du GPS. Pas encore de touchers (HID) dans les macros. Installez Note's 3 EN PLUS de Note's : si l'instance qui pilote est fermée, une autre reprend.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.10.0.ipa",
-      "size": 103935491,
+      "version": "2.10.1",
+      "versionDate": "2026-12-20T09:57:00Z",
+      "versionDescription": "**Note's 3 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.10.1.ipa",
+      "size": 103935722,
       "versions": [
+        {
+          "version": "2.10.1",
+          "buildVersion": "279",
+          "date": "2026-12-20T09:57:00Z",
+          "localizedDescription": "**Note's 3 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.10.1.ipa",
+          "size": 103935722,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.10.0",
           "buildVersion": "278",

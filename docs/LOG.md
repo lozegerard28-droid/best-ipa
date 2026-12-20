@@ -776,3 +776,11 @@ Agent: B
 - **Reste / limites** : aucun test appareil ici (pas d'iPhone dans la sandbox) — **owner = QA** : installer `Notes-2.10.1.ipa`, lancer QHM plusieurs fois (dont après rotation / Note's en paysage), vérifier l'absence de barre blanche à droite ; si elle revient, envoyer le Journal (lignes « lancement à taille finale … (fenêtre …) », « taille de l'écran changée après le lancement », `notes.tl.view.v3`). Distribution 2.10.1/279 (apps.json 3 apps + worker + portail + pont) = **Agent A**. Le chemin GLSurfaceView (renderer `app` non nul) n'est pas modifié.
 
 Agent: B
+
+## [2026-12-20 10:20 UTC] Agent A — distribution : 2.10.1/279 en tête (3 apps) + rétention 2.10.0 sur la source
+- **Vérifications indépendantes** (ranged reads) : Notes-2.10.1.ipa 103 952 554 (plists app+JITHelper **2.10.1/279**, bundle note-s ✓) ; Notes-2-2.10.1.ipa 103 935 878 (note-s2 ✓) ; Notes-3-2.10.1.ipa 103 935 722 (note-s3 ✓). CI SUCCESS (run 50610442822 @984026ad).
+- **Marqueurs du correctif vérifiés DANS le binaire** (LiveContainerSwiftUI.framework, 53 Mo déflaté) : `notes.tl.view.v3` ×2, « lancement à taille finale » ×1, « taille de l'écran changée après le lancement » ×1 ; `notes.tl.view.v2` absent (remplacé). Méthode : EOCD→CD→déflate du binaire + grep octets. Piège structurel LiveContainer : le binaire racine `Payload/LiveContainer.app/LiveContainer` est un STUB de 83 Ko — le vrai code app est dans Frameworks/LiveContainerSwiftUI.framework (2 grep ratés : Assets.car puis stub, corrigés par tri sur taille déflatée).
+- **Source** (deploys dd03b8a8 source, 286cecf1 pont) : heads **2.10.1/279** sur Note's + Note's 2 + Note's 3 (+ rétention 2.10.0/278) ; worker **38 chemins** (+ `/notes-2.10.1.ipa`, `/notes-2-2.10.1.ipa`, `/notes-3-2.10.1.ipa`, content-length exacts) ; portail 2.10.1 ; pont sync. E2E 10/10 (ordre versions desc vérifié, gardes 404, app-level 2.10.1).
+- **Notes** : c29adfb7/984026ad toujours pas mergés dans main (LOGs B sur main uniquement) — releases 2.10.x pointent feat/ictrl-290 ; variantes LiveContainer hors source.
+
+Agent: A
