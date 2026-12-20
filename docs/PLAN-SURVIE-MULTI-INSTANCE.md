@@ -5,36 +5,52 @@ app est tuée. Les trois variantes Note's sont des apps séparées (bundle ids
 `com.anonymousdev-1.note-s`, `-s2`, `-s3`) qui partagent le même code et les mêmes
 App Groups (`group.com.SideStore.SideStore<team>`, `group.com.rileytestut.AltStore<team>`).
 
-## Fait (2.9.1/276)
+## Fait
+
+### 2.9.1/276
 - Les 4 variantes sont construites du même code à chaque CI et la release publie
-  désormais **tous** les IPA : `Notes-<v>.ipa`, `Notes-2-<v>.ipa`, `Notes-3-<v>.ipa`,
+  **tous** les IPA : `Notes-<v>.ipa`, `Notes-2-<v>.ipa`, `Notes-3-<v>.ipa`,
   `Notes-LiveContainer-<v>.ipa`.
 - Outils › Contrôle à distance (iCTRL) détecte les variantes installées
-  (`canOpenURL` : `livecontainer://` = Note's, `notes2://`, `notes3://` — schémas déjà
-  autorisés dans `LSApplicationQueriesSchemes`).
+  (`canOpenURL` : `livecontainer://` = Note's, `notes2://`, `notes3://`).
 
-## Architecture (à coder — 2.9.2/2.10)
-1. **Registre partagé** (App Group, fichier JSON + écriture atomique) :
-   `sessions/survie.json` = `{kind: "gps-hold" | "gps-route" | "ictrl-boucle",
-   payload, startedAt, owner: <variant>, leaseJusquA}`.
-2. **Battement de cœur** : l'instance qui possède la tâche réécrit `leaseJusquA`
-   toutes les 2 s (Timer + `CFNotificationCenterGetDarwinNotifyCenter` pour réveiller
-   les autres). Un fichier par variante : `sessions/<variant>.json`.
-3. **Démarrage sur les autres Note's** : quand une tâche longue démarre et que des
-   variantes sont installées, la primaire appelle `UIApplication.open(notes2://survie?id=…)`
-   / `notes3://…` (schéma `notes://` pour la variante d'origine). Le handler d'URL
-   livre le payload et la variante secondaire démarre la **même** tâche (idempotente :
-   deux clients qui posent la même position GPS / rejouent la même boucle ne se gênent pas).
-4. **Bascule** : si `owner` n'a pas renouvelé sa lease (> 6 s) et que la secondaire est
-   vivante (audio silencieux `BackgroundAudioManager` + `beginBackgroundTask`), elle
-   devient propriétaire et continue la tâche depuis le payload (même point de départ
-   horaire pour un itinéraire : `t = maintenant − startedAt`, donc position identique).
-5. **Arrêt propre** : Stop explicite → efface le registre + notifie les autres ;
-   une secondaire ne reprend pas après un Stop volontaire.
+### 2.9.2/277 — codée
+- `StikKit/Services/SurvieCoordinator.swift` :
+  - **Registre partagé** (App Group trouvé via les entitlements du profil
+    `embedded.mobileprovision`) : `Survie/session.json` = `{id, kind, owner, createdAt,
+    leaseUntil, latitude/longitude | samples[], progressIndex/Lat/Lon/Elapsed,
+    trimFactor, multiplier}` + `Survie/presence-<variante>.json` (secours actifs).
+  - **Battement** : l'instance propriétaire réécrit `leaseUntil` (+6 s) toutes les 2 s
+    depuis un timer 1 s sur le thread principal ; progression d'itinéraire mise à jour
+    par l'écran GPS (`updateRouteProgress`).
+  - **Réveil des autres Note's** : au démarrage d'une session, la primaire ouvre
+    `notes2://survie?id=…` / `notes3://survie?id=…` (et `livecontainer://survie?id=…`
+    depuis Note's 2/3) pour les variantes détectées (`canOpenURL`). Une variante
+    lancée manuellement rejoint aussi la session active (`activate` / `join`).
+  - **Secours** : la variante rejointe garde l'audio silencieux
+    (`BackgroundAudioManager`) et surveille la lease ; si elle expire (> 6 s sans
+    battement : app tuée), elle devient propriétaire et rejoue la tâche :
+    - `gps-hold` : `simulate_location` immédiat puis toutes les 4 s
+      (`LocationSimulationSession.startResending`) ;
+    - `gps-route` : reprise au dernier échantillon atteint (`progressIndex`) avec les
+      mêmes délais (`delayFromPrevious × trimFactor / multiplier`), puis position du
+      point d'arrivée tenue.
+  - **Arrêt propre** : « Arrêter » dans l'écran GPS efface `session.json` + présences ;
+    chaque instance voit la disparition du fichier et s'arrête (la variante qui
+    rejouait la tâche appelle `LocationSimulationSession.stop()` +
+    `clear_simulated_location()`).
+- Hooks : `LocationSimulationView` (`beginLocalHold`, `beginLocalRoute`, `clear`,
+  `updateRouteProgress`), `AppDelegate` (`activate` + URL au démarrage),
+  `LCTabView.dispatchURL` (`…://survie?id=…`), `RemoteAutomationView` (état
+  « Survie multi-instance » : variante, tâche, pilote, rôle, secours actifs).
 
-## Contraintes
-- iOS peut suspendre l'app secondaire : garder l'audio de fond (`StikKeepAliveShim`)
-  actif et demander `beginBackgroundTask` au moment du handoff.
+## Reste à faire / vérifier sur appareil
+- Test réel : lancer le GPS (position tenue puis itinéraire) avec Note's 2 installé,
+  tuer Note's (swipe), vérifier que la position continue d'être tenue par Note's 2
+  (écran Outils › Contrôle à distance de Note's 2 : « Pilote : Note's 2 », « Reprise
+  en cours »), puis inverser.
+- Étendre la reprise à la boucle de macros iCTRL (`ictrl-boucle`) quand le moteur
+  iCTRL sera complet (gestes HID / arbre d'accessibilité).
+- iOS peut suspendre une variante sans audio actif : garder l'audio silencieux
+  (réglage keep-alive par défaut) et ne pas tuer les apps de secours.
 - Ne jamais utiliser d'app group pour un secret : uniquement l'état de session.
-- Test appareil obligatoire : lancer le GPS, tuer Note's (swipe), vérifier que la
-  position continue d'être tenue par Note's 2 ; puis inverser.
