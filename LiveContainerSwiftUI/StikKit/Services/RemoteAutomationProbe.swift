@@ -216,7 +216,7 @@ final class RemoteAutomationProbe: ObservableObject {
         }
         let verdict: String
         if nativeReady {
-            verdict = "Socle natif prêt : \(okCount)/\(checks.count) contrôles OK — le client DTX (remoteAXService) et le HID universel peuvent être branchés (2.9.2)."
+            verdict = "Socle natif prêt : \(okCount)/\(checks.count) contrôles OK — le client DTX (remoteAXService) et le HID universel peuvent être branchés (2.10.0)."
         } else {
             verdict = "\(okCount)/\(checks.count) contrôles OK — certains services natifs manquent (lignes rouges) : envoie-moi cette liste."
         }

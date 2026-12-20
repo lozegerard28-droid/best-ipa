@@ -184,7 +184,7 @@ struct ModernStikToolsView: View {
     }
 
     private var automationSection: some View {
-        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : pilote ton iPhone depuis un agent ou un navigateur (port local 8200, accès distant désactivé par défaut). 2.9.2 : survie multi-instance — le GPS simulé continue si tu tues une app.")) {
+        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local 127.0.0.1:8200 avec jeton et macros. 2.9.2 : survie multi-instance — le GPS simulé continue si tu tues une app.")) {
             NavigationLink(destination: RemoteAutomationView()) {
                 Label("Contrôle à distance (iCTRL)", systemImage: "dot.radiowaves.left.and.right")
             }

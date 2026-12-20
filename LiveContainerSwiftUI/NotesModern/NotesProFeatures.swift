@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.9.2"
+    static let currentFeatureVersion = "2.10.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "iCTRL — moteur, serveur local et macros",
+                detail: "Le contrôle à distance passe de la sonde au moteur : capture d'écran, liste des apps et des processus, lancement, arrêt et orientation depuis Outils › Contrôle à distance (iCTRL). Un serveur JSON-RPC écoute uniquement sur 127.0.0.1:8200 (cet iPhone) avec un jeton, et des macros « notes.macro/1 » enchaînent les étapes en boucle ou N fois, depuis l'app ou via POST /rpc. Les gestes HID et l'arbre d'accessibilité restent à brancher (services déjà détectés par la sonde)."),
         Feature(icon: "shield.lefthalf.filled", color: .green, title: "Survie multi-instance : le GPS continue si tu tues Note's",
                 detail: "Quand tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec tes autres Note's installés (Note's 2, Note's 3). Chaque variante veille : si celle qui pilote est tuée, une autre reprend au même endroit — même position, ou l'itinéraire depuis le dernier point atteint. « Arrêter » dans l'écran GPS arrête tout le monde. État visible dans Outils › Contrôle à distance (iCTRL)."),
         Feature(icon: "square.stack.3d.up.fill", color: .indigo, title: "Note's 2 et Note's 3 à jour",
