@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.9.0"
+    static let currentFeatureVersion = "2.9.1"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "square.stack.3d.up.fill", color: .indigo, title: "Note's 2 et Note's 3 à jour",
+                detail: "Les trois variantes de Note's (Note's, Note's 2 et Note's 3) sont construites du même code et publiées ensemble à chaque version : installe celle que tu veux, ou les trois. L'écran Outils › Contrôle à distance (iCTRL) détecte maintenant les variantes installées — la base pour que le GPS simulé ou la boucle iCTRL continue si tu tues une app."),
         Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "Contrôle à distance (iCTRL) — diagnostic",
                 detail: "Nouvel écran Outils › Contrôle à distance (iCTRL) : il vérifie sur ton iPhone les services natifs nécessaires (arbre d'accessibilité, touchers HID, capture d'écran, presse-papiers, affichage, lancement d'apps). Le branchement du moteur (serveur local 8200, gestes, macros) suit dans les versions suivantes."),
         Feature(icon: "textformat.size", color: .blue, title: "Translation layer : texte net et qualité réglable",

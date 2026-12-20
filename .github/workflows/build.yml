@@ -311,7 +311,12 @@ jobs:
           for marker in (b"notes.automation.probe", b"remoteAXService", b"universalhidservice", "Contrôle à distance (iCTRL)".encode(), "Lancer le diagnostic".encode(), "Service absent".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.9.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL) + version 2.9.0/275")
+          print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL)")
+          # 2.9.1 : variantes (Note's 2 / Note's 3 publiées ensemble) + détection des Note's installés.
+          for marker in ("Note's installés".encode(), b"notes2", b"notes3", b"livecontainer"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 2.9.1 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 2.9.1 OK — variantes Note's 2 / Note's 3 + détection multi-instance")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
@@ -345,8 +350,8 @@ jobs:
           path: ${{ matrix.ipa }}
           if-no-files-found: error
 
-      - name: Release (option) — crée v<version> et téléverse l'IPA principale
-        if: ${{ inputs.create_release == true && matrix.artifact == 'Notes-IPA' }}
+      - name: Release (option) — crée v<version> et téléverse l'IPA de la variante
+        if: ${{ inputs.create_release == true && (matrix.artifact == 'Notes-IPA' || matrix.artifact == 'Notes-2-IPA' || matrix.artifact == 'Notes-3-IPA' || matrix.artifact == 'Notes-LiveContainer-IPA') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -354,13 +359,18 @@ jobs:
           VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleShortVersionString'])")
           BUILD=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist','rb'))['CFBundleVersion'])")
           TAG="v${VERSION}"
-          ASSET="Notes-${VERSION}.ipa"
+          case "${{ matrix.artifact }}" in
+            Notes-2-IPA) ASSET="Notes-2-${VERSION}.ipa" ;;
+            Notes-3-IPA) ASSET="Notes-3-${VERSION}.ipa" ;;
+            Notes-LiveContainer-IPA) ASSET="Notes-LiveContainer-${VERSION}.ipa" ;;
+            *) ASSET="Notes-${VERSION}.ipa" ;;
+          esac
           cp "${{ matrix.ipa }}" "${ASSET}"
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${ASSET}" --clobber --repo "${GITHUB_REPOSITORY}"
-            echo "asset remplacé sur la release existante ${TAG}"
+            echo "asset ${ASSET} téléversé sur la release ${TAG}"
           else
             gh release create "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
               --title "Note's ${VERSION} (${BUILD})" \
-              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte)."
+              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte). Variantes : Notes, Notes-2, Notes-3, Notes-LiveContainer."
           fi

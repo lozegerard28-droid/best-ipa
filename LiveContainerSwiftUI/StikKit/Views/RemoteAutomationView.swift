@@ -6,9 +6,11 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct RemoteAutomationView: View {
     @StateObject private var probe = RemoteAutomationProbe.shared
+    @State private var detectedVariants: [String] = []
 
     var body: some View {
         List {
@@ -37,6 +39,24 @@ struct RemoteAutomationView: View {
                 }
             }
 
+            Section(
+                header: Text("Note's installés"),
+                footer: Text("Pour que le GPS simulé ou la boucle iCTRL continue quand tu tues une app, Note's doit lancer la même tâche sur tous les Note's installés (Note's, Note's 2, Note's 3) : si l'un s'arrête, les autres tiennent la session. Cette liste détecte les variantes présentes sur l'iPhone ; la bascule automatique entre variantes arrive dans la version suivante.")
+            ) {
+                if detectedVariants.isEmpty {
+                    Text("Aucune variante détectée.")
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(detectedVariants, id: \.self) { name in
+                        HStack {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                            Text(name)
+                        }
+                    }
+                }
+            }
+
             if !probe.checks.isEmpty {
                 Section(header: Text("Résultats")) {
                     ForEach(probe.checks) { check in
@@ -59,9 +79,25 @@ struct RemoteAutomationView: View {
         .navigationTitle("Contrôle à distance")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
+            detectInstalledVariants()
             if probe.checks.isEmpty && !probe.isRunning {
                 probe.run()
             }
         }
+    }
+
+    private func detectInstalledVariants() {
+        let candidates: [(name: String, scheme: String)] = [
+            ("Note's", "livecontainer"),
+            ("Note's 2", "notes2"),
+            ("Note's 3", "notes3")
+        ]
+        var found: [String] = []
+        for candidate in candidates {
+            if let url = URL(string: candidate.scheme + "://"), UIApplication.shared.canOpenURL(url) {
+                found.append(candidate.name)
+            }
+        }
+        detectedVariants = found
     }
 }
