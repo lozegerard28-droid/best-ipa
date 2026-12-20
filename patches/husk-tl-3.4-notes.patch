@@ -329,7 +329,6 @@
      return r ? tl_errno_to_guest(r) : 0;
  }
  static const char *b_strsignal(int sig)
-
 --- a/translation-layer-next/husk-tl-dvm-android.c
 +++ b/translation-layer-next/husk-tl-dvm-android.c
 @@ -31,6 +31,16 @@
@@ -349,7 +348,40 @@
  static struct {
      tl_javaapp_config cfg;
      char apk[1024], data[512], ext[512], pkg[200], activity[260], application[260], frame_dir[512], angle_egl[600], angle_gles[600];
-@@ -864,7 +874,11 @@
+@@ -595,7 +605,7 @@
+     static const char *vs_top = "attribute vec2 p; varying vec2 t; void main() { t = vec2((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
+     static const char *vs_bottom = "attribute vec2 p; varying vec2 t; void main() { t = vec2((p.x + 1.0) * 0.5, (1.0 + p.y) * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
+     const char *vs = bottom_up ? vs_bottom : vs_top;
+-    static const char *fs = "precision mediump float; uniform sampler2D s; varying vec2 t; void main() { gl_FragColor = texture2D(s, t); }";
++    static const char *fs = "precision mediump float; uniform sampler2D s; uniform vec4 u_cut; varying vec2 t; void main() { float px = t.x * u_cut.x; if (u_cut.w > 0.5 && (px < u_cut.y || px > u_cut.z)) discard; gl_FragColor = texture2D(s, t); }";
+     uint32_t (*createProgram)(void) = gl_fn("glCreateProgram");
+     void (*attach)(uint32_t, uint32_t) = gl_fn("glAttachShader");
+     void (*bindAttrib)(uint32_t, uint32_t, const char *) = gl_fn("glBindAttribLocation");
+@@ -636,6 +646,7 @@
+     } else texSub(0x0DE1, 0, 0, 0, w, h, 0x1908, 0x1401, px);
+ }
+ 
++static bool ov_band_cut(int *l, int *r);        /* Note's 3.0.0 : bande hors du trou de la surface (definie plus bas) */
+ static void ov_draw(overlay *o, int vw, int vh)
+ {
+     void (*viewport)(int32_t, int32_t, int32_t, int32_t) = gl_fn("glViewport");
+@@ -655,6 +666,15 @@
+     enable(0x0BE2);
+     blendFunc(1, 0x0303);                                                  /* premultiplied: ONE, ONE_MINUS_SRC_ALPHA */
+     useProgram(o->prog);
++    /* Note's 3.0.0 : bande opaque hors du trou de la surface, effacee quand la frame de l'app couvre tout l'ecran. */
++    {
++        void (*uni4f)(int32_t, float, float, float, float) = gl_fn("glUniform4f");
++        int32_t (*uniLoc)(uint32_t, const char *) = gl_fn("glGetUniformLocation");
++        static uint32_t cut_prog; static int32_t cut_loc = -1;
++        if (cut_prog != o->prog) { cut_prog = o->prog; cut_loc = uniLoc ? uniLoc(o->prog, "u_cut") : -1; }
++        int cl, cr; bool cut = ov_band_cut(&cl, &cr);
++        if (uni4f && cut_loc >= 0) uni4f(cut_loc, (float)o->tw, cut ? (float)cl : 0.0f, cut ? (float)(o->tw - 1 - cr) + 0.5f : 0.0f, cut ? 1.0f : 0.0f);
++    }
+     activeTex(0x84C0);
+     bindTex(0x0DE1, o->tex);
+     bindBuf(0x8892, o->vbo);
+@@ -864,7 +884,11 @@
      void (*enableAttr)(uint32_t) = gl_fn("glEnableVertexAttribArray");
      void (*draw)(uint32_t, int32_t, int32_t) = gl_fn("glDrawArrays");
      void (*activeTex)(uint32_t) = gl_fn("glActiveTexture");
@@ -362,7 +394,92 @@
      disable(0x0B71); disable(0x0B44); disable(0x0C11); disable(0x0B90); disable(0x0BE2);
      useProgram(o->prog);
      activeTex(0x84C0);
-@@ -1006,10 +1020,15 @@
+@@ -892,6 +916,69 @@
+ static uint64_t app_frame_seq(void) { pthread_mutex_lock(&E2.lk); uint64_t q = E2.seq; pthread_mutex_unlock(&E2.lk); return q; }
+ static bool app_frame_on(void) { pthread_mutex_lock(&E2.lk); bool q = E2.on; pthread_mutex_unlock(&E2.lk); return q; }
+ 
++/* Note's 3.0.0 : bande blanche au bord de l'app (moteur Java). La frame de l'app couvre-t-elle tout l'ecran Java ? */
++static bool app_frame_full(void)
++{
++    pthread_mutex_lock(&E2.lk);
++    bool r = E2.on && A.cfg.width > 0 && A.cfg.height > 0 && E2.x == 0 && E2.y == 0 && E2.w == A.cfg.width && E2.h == A.cfg.height;
++    pthread_mutex_unlock(&E2.lk);
++    return r;
++}
++/* Note's 3.0.0 : le fond de la fenetre Java (blanc) ne doit pas rester visible a cote de la surface de l'app. Les pixels
++ * transparents de l'overlay sont le trou de la SurfaceView (la frame de l'app se voit a travers). On retient le rectangle de ce
++ * trou et sa part de l'overlay ; le dessin de l'overlay (ov_draw) efface ensuite la bande opaque qui reste a droite ou a gauche
++ * quand l'app dessine tout l'ecran et que le trou traverse toute la hauteur. Sans trou, ou avec du vrai contenu Java (moins de
++ * la moitie transparente), rien n'est efface. */
++static int g_v4_fw, g_v4_fh, g_v4_x0 = -1, g_v4_y0 = -1, g_v4_x1 = -1, g_v4_y1 = -1;
++static long g_v4_clear;
++static void ov_scan_hole(const uint8_t *px, int w, int h)
++{
++    g_v4_x0 = g_v4_y0 = g_v4_x1 = g_v4_y1 = -1; g_v4_clear = 0;
++    if (!px || w <= 0 || h <= 0 || w > 8192 || h > 8192) return;
++    int x0 = w, x1 = -1, y0 = h, y1 = -1;
++    long clear = 0;
++    for (int y = 0; y < h; y++) {
++        const uint8_t *row = px + (size_t)y * w * 4;
++        for (int x = 0; x < w; x++) if (row[(size_t)x * 4 + 3] == 0) {
++            clear++;
++            if (x < x0) x0 = x;
++            if (x > x1) x1 = x;
++            if (y < y0) y0 = y;
++            if (y > y1) y1 = y;
++        }
++    }
++    if (x1 < 0) return;
++    g_v4_x0 = x0; g_v4_y0 = y0; g_v4_x1 = x1; g_v4_y1 = y1; g_v4_clear = clear;
++}
++/* Largeur de bande a effacer a gauche (l) et a droite (r) de l'overlay ; false : rien a effacer. */
++static bool ov_band_cut(int *l, int *r)
++{
++    *l = *r = 0;
++    if (!g_v4_fw || g_v4_fh <= 0 || g_v4_x1 < 0) return false;
++    if (g_v4_fw != A.cfg.width || g_v4_fh != A.cfg.height) return false;
++    if (!app_frame_full()) return false;
++    if (g_v4_y0 > 1 || g_v4_y1 < g_v4_fh - 2) return false;                 /* trou pleine hauteur seulement (pas les barres) */
++    if (g_v4_clear * 2 < (long)g_v4_fw * g_v4_fh) return false;            /* du vrai contenu Java couvre l'overlay */
++    *l = g_v4_x0 > 0 ? g_v4_x0 : 0;
++    *r = g_v4_x1 < g_v4_fw - 1 ? g_v4_fw - 1 - g_v4_x1 : 0;
++    return *l + *r > 0;
++}
++/* Note's 3.0.0 : une seule trace de diagnostic (notes.tl.view.v4), reecrite quand l'une des tailles change : vue, ecran Java,
++ * frame de l'app, overlay, trou de la SurfaceView, bande effacee. */
++static void log_view_v4(int vw, int vh)
++{
++    pthread_mutex_lock(&E2.lk);
++    int on = E2.on ? 1 : 0, ex = E2.x, ey = E2.y, ew = E2.w, eh = E2.h, pw = E2.pw, ph = E2.ph;
++    pthread_mutex_unlock(&E2.lk);
++    int cl, cr, cut = ov_band_cut(&cl, &cr) ? cl + cr : 0;
++    int cur[20] = { vw, vh, A.cfg.width, A.cfg.height, on, ex, ey, ew, eh, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_y0, g_v4_x1, g_v4_y1, cut, cl, cr };
++    static int last[20]; static bool have;
++    if (have && !memcmp(last, cur, sizeof(cur))) return;
++    memcpy(last, cur, sizeof(cur)); have = true;
++    tl_log_line("notes.tl.view.v4 : vue %dx%d, ecran Java %dx%d, frame app %s %dx%d en %d,%d (%dx%d px), overlay %dx%d, trou x %d..%d y %d..%d, bande effacee %d px (gauche %d, droite %d)",
++                vw, vh, A.cfg.width, A.cfg.height, on ? "oui" : "non", ew, eh, ex, ey, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_x1, g_v4_y0, g_v4_y1, cut, cl, cr);
++}
++
+ /*
+  * The render thread: one EGL surface on the app's screen, and on it, each frame, what the app's GLSurfaceView renderer draws (in
+  * the app's own context) with the window's views over it (in Husk's). An app without GL still gets this thread for its views.
+@@ -977,8 +1064,12 @@
+         bool fresh = tl_ui_frame_take(&px, &fw, &fh, &any);
+         if (fresh) {
+             makeCurrent(dpy, surf, surf, ui);
+-            if (any) ov_upload(&ov, px, fw, fh);
+-            else ov.tw = ov.th = 0;
++            if (any) {
++                g_v4_fw = fw; g_v4_fh = fh;
++                ov_scan_hole(px, fw, fh);                 /* Note's 3.0.0 : rectangle du trou de la SurfaceView dans l'overlay */
++                ov_upload(&ov, px, fw, fh);
++            }
++            else { ov.tw = ov.th = 0; g_v4_fw = g_v4_fh = 0; ov_scan_hole(NULL, 0, 0); }
+             tl_ui_frame_done();
+         }
+         if (app) {
+@@ -1006,10 +1097,16 @@
          bool app_fresh = q != app_seq;
          app_seq = q;
          if (drew || fresh || app_fresh) {
@@ -371,6 +488,7 @@
 +                static int lw, lh;
 +                if (lw != vw || lh != vh) { lw = vw; lh = vh; tl_log_line("notes.tl.view.v3 : Java screen %dx%d, view %dx%d: the compositor fits the frame to the view", A.cfg.width, A.cfg.height, vw, vh); }
 +            }
++            log_view_v4(vw, vh);
              makeCurrent(dpy, surf, surf, ui);
              if (!app) { clearColor(0, 0, 0, tl_web_any_visible() && !app_frame_on() ? 0 : 1); clear(0x4000); }     /* web views show through from under the screen */
 -            if (!app) app_frame_draw(&appov, &appup, A.cfg.width, A.cfg.height);
@@ -380,7 +498,7 @@
              swapBuffers(dpy, surf);
              atomic_fetch_add(&A.frames, 1);
          }
-@@ -1223,6 +1242,7 @@
+@@ -1223,6 +1320,7 @@
      if (A.gl_thread_started) { pthread_join(A.gl_thread, NULL); A.gl_thread_started = false; }
      A.gl_started = false;
      A.gl_view = NULL; A.gl_renderer = NULL; A.content = NULL;

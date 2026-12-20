@@ -337,6 +337,11 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.11.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.11.0 OK — serveur local auto + /remote + macros via /remote + survie dans Outils")
+          # 3.0.0 : barre blanche au bord de l'app (TL Java) — l'overlay ne masque plus la frame de l'app hors du trou de la surface + trace notes.tl.view.v4.
+          for marker in (b"notes.tl.view.v4", b"uniform vec4 u_cut", "bande effacee %d px (gauche %d, droite %d)".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.0.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.0.0 OK — TL Java : bande blanche effacée hors du trou de la surface + trace notes.tl.view.v4")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

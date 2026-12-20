@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.11.0"
+    static let currentFeatureVersion = "3.0.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "rectangle.inset.filled", color: .orange, title: "Translation layer : la barre blanche au bord de l'app corrigée",
+                detail: "Les apps Android qui peignent tout l'écran (Flutter, comme Le Quart d'Heure Maths) montraient parfois une barre blanche au bord droit : le fond blanc de la fenêtre Android restait visible à côté de la surface de l'app. Le compositeur efface maintenant cette bande dès que l'image de l'app couvre tout l'écran. Si elle revient, le journal du translation layer donne les tailles en cause (notes.tl.view.v4)."),
         Feature(icon: "safari.fill", color: .teal, title: "iCTRL : serveur local automatique et interface /remote",
                 detail: "Le serveur local de Note's (127.0.0.1:8200) démarre maintenant tout seul avec l'app et reste joignable quand tu passes dans Safari grâce à l'audio silencieux. Le bouton « Ouvrir /remote » lance l'interface : capture d'écran en direct, liste des apps et des processus, ouverture d'une app, fermeture d'un processus, orientation. Le serveur n'écoute que sur cet iPhone (127.0.0.1) et demande le jeton affiché dans l'app."),
         Feature(icon: "record.circle", color: .purple, title: "Macros enregistrées depuis /remote",
