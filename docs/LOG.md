@@ -749,3 +749,12 @@ Agent: B
 - **A faire côté A** : distribution 2.10.0 — apps.json (Note's tête 2.10.0/278 + Note's 2 + Note's 3, entrées rétention), worker (`/notes-2.10.0.ipa`, `/notes-2-2.10.0.ipa`, `/notes-3-2.10.0.ipa`), portail ; idéalement `Notes-2.10.0.ipa` et `Notes-2-2.10.0.ipa` (IPA déjà vérifiés).
 
 Agent: B
+
+## [2026-12-20 01:30 UTC] Agent A — distribution : 2.10.0/278 en tête (3 apps) + rétention 2.9.2/277 sur la source
+- **Vérifications indépendantes** (ranged reads) : Notes-2.9.2.ipa 103 818 414 o (plists app+JITHelper **2.9.2/277**, bundle note-s ✓) ; Notes-2-2.9.2.ipa 103 801 680 (note-s2 ✓) ; Notes-3-2.9.2.ipa 103 801 575 (note-s3 ✓) ; Notes-2.10.0.ipa 103 952 323 (**2.10.0/278**, note-s + JITHelper ✓) ; Notes-2-2.10.0.ipa 103 935 590 (note-s2 ✓) ; Notes-3-2.10.0.ipa 103 935 491 (note-s3 ✓).
+- **Run 50559877627 « failure » élucidé** : seuls les steps « Release (option) » échouent (403 jeton Actions, 2 jobs sur 4 — les 2 autres ont trouvé la release déjà créée par B via API) ; steps de build success sur les 4 jobs. Assets vérifiés PAR CONTENU.
+- **Source** (deploys 3e73b063→18cbed86 source, 5b0e3136→3a550de5 pont) : heads **2.10.0/278** sur Note's + Note's 2 + Note's 3, rétentions 2.9.2/277 ; worker 35 chemins (+6 : 2.9.2/2.10.0 ×3 variantes) ; portail bouton 2.10.0 ; descriptions iCTRL honnêtes (pas de taps HID, serveur local uniquement, owner = QA).
+- **Bug attrapé à l'E2E et corrigé** : première passe avait l'ordre versions inversé (2.9.2 devant 2.10.0 — insertions successives en tête avec date identique). Corrigé : dates de release réelles (00:32/00:36) + tri desc. Re-deploy + E2E verte.
+- **Notes** : variantes LiveContainer toujours hors source (release uniquement) ; c29adfb7/f4754464 pas encore mergés dans main (feat/ictrl-290 = tête des releases, CI 4/4 verte sur c29adfb7 via run 50561282578) — merge à la discrétion de B.
+
+Agent: A
