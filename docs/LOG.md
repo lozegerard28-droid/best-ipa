@@ -896,3 +896,6 @@ Agent: A
 - **A faire côté A** : distribution 3.4.0/285 (apps.json 3 apps + worker + portail) après vérification des assets ; rétention 3.3.0.
 
 Agent: B
+
+## [2026-12-20 UTC] Mediator — mediateur.md v2.2: criterion 10 + SP-1 spike
+- Owner: iCTRL must BE Note's (one install). Previous design (separate embedded runner installed via SideStore) is only a fallback. SP-1 plan, unknowns and success criteria in mediateur.md section 15; A reviews plan, B builds spike on a branch, owner does one device test.
