@@ -5,6 +5,8 @@
 //  Écran « Contrôle à distance (iCTRL) » de l'onglet Outils.
 //  2.9.0 : sonde du socle natif — 2.9.1 : variantes installées —
 //  2.9.2 : survie multi-instance — 2.10.0 : moteur, serveur local, macros.
+//  2.11.0 : serveur local automatique + interface /remote (Safari) ; la survie
+//  multi-instance a son propre écran dans le menu de base d'Outils.
 //
 
 import SwiftUI
@@ -12,10 +14,8 @@ import UIKit
 
 struct RemoteAutomationView: View {
     @StateObject private var probe = RemoteAutomationProbe.shared
-    @StateObject private var survie = SurvieCoordinator.shared
     @StateObject private var server = AutomationServer.shared
     @StateObject private var runner = AutomationMacroRunner.shared
-    @State private var detectedVariants: [String] = []
     @State private var lastCapture: UIImage?
     @State private var actionMessage = ""
     @State private var isWorking = false
@@ -24,20 +24,21 @@ struct RemoteAutomationView: View {
         List {
             Section(
                 header: Text("Moteur iCTRL"),
-                footer: Text("Le moteur exécute des commandes natives sur cet iPhone via le tunnel de Note's : capture d'écran, liste des apps et des processus, lancement, arrêt, orientation. Le serveur local écoute uniquement sur 127.0.0.1:8200 (cet iPhone lui-même) et demande un jeton. Les gestes (touchers HID) et la lecture de l'arbre d'accessibilité ne sont pas encore branchés : la sonde ci-dessous vérifie leurs services.")
+                footer: Text("Le moteur exécute des commandes natives sur cet iPhone via le tunnel de Note's : capture d'écran, liste des apps et des processus, lancement, arrêt, orientation. Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1:8200 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps et enregistrer les macros. Les touchers et glissements à distance ne sont pas encore disponibles (pas de client HID dans la bibliothèque utilisée).")
             ) {
-                if server.isRunning {
-                    Button(role: .destructive) {
-                        server.stop()
-                    } label: {
-                        Label("Arrêter le serveur local", systemImage: "stop.circle.fill")
-                    }
-                } else {
+                HStack(spacing: 10) {
                     Button {
-                        server.start()
+                        openRemote()
                     } label: {
-                        Label("Démarrer le serveur local (port 8200)", systemImage: "play.circle.fill")
+                        Label("Ouvrir /remote", systemImage: "safari.fill")
                     }
+                    .buttonStyle(.borderedProminent)
+                    Button {
+                        copyRemoteLink()
+                    } label: {
+                        Label("Copier le lien", systemImage: "doc.on.doc")
+                    }
+                    .buttonStyle(.bordered)
                 }
                 HStack {
                     Text("Serveur")
@@ -50,6 +51,23 @@ struct RemoteAutomationView: View {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
+                    Text("Si une autre variante Note's tourne déjà, elle utilise le port 8200 : ouvre /remote depuis cette app-là.")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if server.isRunning {
+                    Button(role: .destructive) {
+                        server.stop()
+                    } label: {
+                        Label("Arrêter le serveur local", systemImage: "stop.circle.fill")
+                    }
+                } else {
+                    Button {
+                        server.start()
+                    } label: {
+                        Label("Démarrer le serveur local (port 8200)", systemImage: "play.circle.fill")
+                    }
                 }
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -109,7 +127,7 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Macros"),
-                footer: Text("Les macros enchaînent des étapes natives (lancer une app, attendre, fermer un processus, capture) en boucle ou N fois, depuis l'app ou via POST /rpc (macro.run).")
+                footer: Text("Les macros enchaînent des étapes natives (lancer une app, attendre, fermer un processus, capture) en boucle ou N fois, depuis l'app, depuis l'interface /remote (case « Enregistrer la macro ») ou via POST /rpc (macro.run).")
             ) {
                 NavigationLink(destination: AutomationMacrosView()) {
                     Label("Macros iCTRL", systemImage: "record.circle")
@@ -149,74 +167,6 @@ struct RemoteAutomationView: View {
                 }
             }
 
-            Section(
-                header: Text("Note's installés"),
-                footer: Text("Pour que le GPS simulé continue quand tu tues une app, Note's lance la même tâche sur tous les Note's installés (Note's, Note's 2, Note's 3) : si l'un s'arrête, les autres tiennent la session. Cette liste détecte les variantes présentes sur l'iPhone.")
-            ) {
-                if detectedVariants.isEmpty {
-                    Text("Aucune variante détectée.")
-                        .foregroundColor(.secondary)
-                } else {
-                    ForEach(detectedVariants, id: \.self) { name in
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(.green)
-                            Text(name)
-                        }
-                    }
-                }
-            }
-
-            Section(
-                header: Text("Survie multi-instance"),
-                footer: Text("Dès que tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec les autres Note's installés. Chaque variante surveille la session : si celle qui pilote est tuée, une autre reprend au même endroit (même position, ou l'itinéraire depuis le dernier point atteint). Appuie sur « Arrêter » dans l'écran GPS pour tout arrêter.")
-            ) {
-                HStack {
-                    Text("Variante courante")
-                    Spacer()
-                    Text(SurvieCoordinator.ownLabel)
-                        .foregroundColor(.secondary)
-                }
-                if survie.isSessionActive {
-                    HStack {
-                        Text("Tâche en cours")
-                        Spacer()
-                        Text(SurvieCoordinator.kindLabel(survie.activeKind ?? ""))
-                            .foregroundColor(.secondary)
-                    }
-                    HStack {
-                        Text("Pilote")
-                        Spacer()
-                        Text(SurvieCoordinator.variantLabel(survie.ownerVariant ?? "—"))
-                            .foregroundColor(.secondary)
-                    }
-                    HStack {
-                        Text("Rôle de cette app")
-                        Spacer()
-                        Text(survie.isExecutingTask ? "Reprise en cours" : (survie.isOwner ? "Propriétaire" : "Secours"))
-                            .foregroundColor(.secondary)
-                    }
-                    if !survie.connectedPeers.isEmpty {
-                        HStack(alignment: .top) {
-                            Text("Secours actifs")
-                            Spacer()
-                            Text(survie.connectedPeers.joined(separator: ", "))
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    }
-                } else {
-                    Text("Aucune session en cours.")
-                        .foregroundColor(.secondary)
-                }
-                if !survie.lastEvent.isEmpty {
-                    Text(survie.lastEvent)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
             if !probe.checks.isEmpty {
                 Section(header: Text("Résultats")) {
                     ForEach(probe.checks) { check in
@@ -239,11 +189,34 @@ struct RemoteAutomationView: View {
         .navigationTitle("Contrôle à distance")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            detectInstalledVariants()
+            if !server.isRunning {
+                server.start()
+            }
             if probe.checks.isEmpty && !probe.isRunning {
                 probe.run()
             }
         }
+    }
+
+    // MARK: - Interface /remote
+
+    private var remoteURL: URL? {
+        URL(string: "http://127.0.0.1:\(server.port)/remote?token=\(server.token)")
+    }
+
+    private func openRemote() {
+        if !server.isRunning {
+            server.start()
+        }
+        if let url = remoteURL {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    private func copyRemoteLink() {
+        guard let url = remoteURL else { return }
+        UIPasteboard.general.string = url.absoluteString
+        actionMessage = "Lien /remote copié — à ouvrir dans Safari sur cet iPhone."
     }
 
     // MARK: - Actions du moteur
@@ -289,18 +262,4 @@ struct RemoteAutomationView: View {
         }
     }
 
-    private func detectInstalledVariants() {
-        let candidates: [(name: String, scheme: String)] = [
-            ("Note's", "livecontainer"),
-            ("Note's 2", "notes2"),
-            ("Note's 3", "notes3")
-        ]
-        var found: [String] = []
-        for candidate in candidates {
-            if let url = URL(string: candidate.scheme + "://"), UIApplication.shared.canOpenURL(url) {
-                found.append(candidate.name)
-            }
-        }
-        detectedVariants = found
-    }
 }

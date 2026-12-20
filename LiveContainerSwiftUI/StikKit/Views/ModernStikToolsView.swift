@@ -14,6 +14,7 @@ import UIKit
 struct ModernStikToolsView: View {
     @StateObject private var logManager = LogManager.shared
     @StateObject private var vpn = LocalDevVPNManager.shared
+    @StateObject private var survie = SurvieCoordinator.shared
     @State private var txmStatus: String = "…"
     @State private var getTaskAllow: Bool?
     @State private var jitPID: String = ""
@@ -30,6 +31,7 @@ struct ModernStikToolsView: View {
                 appairageSection
                 jitSection
                 gpsSection
+                survieSection
                 automationSection
                 outilsSection
             }
@@ -183,8 +185,24 @@ struct ModernStikToolsView: View {
         }
     }
 
+    private var survieSection: some View {
+        Section(header: Text("Survie"), footer: Text("Le GPS simulé continue même si tu tues Note's : la tâche est partagée avec Note's 2 / Note's 3 installés (même position, ou itinéraire repris au dernier point atteint). Ouvre cet écran pour voir la variante, l'état de la session et les secours actifs.")) {
+            NavigationLink(destination: SurvieMultiInstanceView()) {
+                HStack {
+                    Label("Survie multi-instance", systemImage: "shield.checkered")
+                    Spacer()
+                    if survie.isSessionActive {
+                        Text(survie.isExecutingTask ? "Reprise en cours" : (survie.isOwner ? "Propriétaire" : "Secours"))
+                            .font(.caption)
+                            .foregroundColor(.green)
+                    }
+                }
+            }
+        }
+    }
+
     private var automationSection: some View {
-        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local 127.0.0.1:8200 avec jeton et macros. 2.9.2 : survie multi-instance — le GPS simulé continue si tu tues une app.")) {
+        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local automatique 127.0.0.1:8200 avec jeton, interface /remote dans Safari et macros (enregistrées depuis l'app ou /remote).")) {
             NavigationLink(destination: RemoteAutomationView()) {
                 Label("Contrôle à distance (iCTRL)", systemImage: "dot.radiowaves.left.and.right")
             }

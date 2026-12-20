@@ -9,6 +9,9 @@ import Intents
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
         // Survie multi-instance : rejoint une session GPS active d'une autre variante Note's.
         SurvieCoordinator.shared.activate()
+        // Serveur local iCTRL (127.0.0.1:8200) : démarre tout seul avec Note's
+        // pour que /remote et les macros soient toujours joignables.
+        AutomationServer.shared.start()
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             // Fix launching app if user opens JIT waiting dialog and kills the app. Won't trigger normally.

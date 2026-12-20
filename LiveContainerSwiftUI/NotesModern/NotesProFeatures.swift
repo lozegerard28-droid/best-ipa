@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "2.10.1"
+    static let currentFeatureVersion = "2.11.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,16 +550,18 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "safari.fill", color: .teal, title: "iCTRL : serveur local automatique et interface /remote",
+                detail: "Le serveur local de Note's (127.0.0.1:8200) démarre maintenant tout seul avec l'app et reste joignable quand tu passes dans Safari grâce à l'audio silencieux. Le bouton « Ouvrir /remote » lance l'interface : capture d'écran en direct, liste des apps et des processus, ouverture d'une app, fermeture d'un processus, orientation. Le serveur n'écoute que sur cet iPhone (127.0.0.1) et demande le jeton affiché dans l'app."),
+        Feature(icon: "record.circle", color: .purple, title: "Macros enregistrées depuis /remote",
+                detail: "Dans l'interface /remote, coche « Enregistrer la macro » puis utilise les boutons de contrôle : chaque action (ouvrir une app, attendre, capture, fermer un processus) s'ajoute à la macro. Nomme-la, choisis N fois ou en boucle, enregistre, puis lance ou arrête. Les macros restent aussi lançables depuis l'app (Outils › Contrôle à distance › Macros iCTRL)."),
+        Feature(icon: "shield.checkered", color: .green, title: "Survie multi-instance dans le menu Outils",
+                detail: "L'écran « Survie multi-instance » est maintenant directement dans l'onglet Outils (section Survie) : variante, registre partagé, tâche, pilote, rôle et secours actifs. Le registre utilise le conteneur App Group de Note's (le même pour toutes les variantes) et chaque variante importe toute seule le fichier d'appairage depuis SideStore si besoin, pour que Note's 2 puisse vraiment reprendre le GPS."),
         Feature(icon: "rectangle.inset.filled", color: .orange, title: "Translation layer : plus de barre blanche au lancement",
-                detail: "Les apps Android (surtout Flutter, comme Le Quart d'Heure Maths) affichaient parfois une barre blanche au bord droit au lancement : l'app démarrait avec une taille d'écran pas encore définitive. Note's attend maintenant la taille finale de la fenêtre pour lancer le moteur Java, et le compositeur adapte l'affichage à la taille réelle de la vue au lieu de laisser une bande non peinte. Le journal indique la taille de lancement et tout changement de taille."),
+                detail: "Les apps Android (surtout Flutter, comme Le Quart d'Heure Maths) affichaient parfois une barre blanche au bord droit au lancement : l'app démarrait avec une taille d'écran pas encore définitive. Note's attend maintenant la taille finale de la fenêtre pour lancer le moteur Java, et le compositeur adapte l'affichage à la taille réelle de la vue au lieu de laisser une bande non peinte."),
         Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "iCTRL — moteur, serveur local et macros",
-                detail: "Le contrôle à distance passe de la sonde au moteur : capture d'écran, liste des apps et des processus, lancement, arrêt et orientation depuis Outils › Contrôle à distance (iCTRL). Un serveur JSON-RPC écoute uniquement sur 127.0.0.1:8200 (cet iPhone) avec un jeton, et des macros « notes.macro/1 » enchaînent les étapes en boucle ou N fois, depuis l'app ou via POST /rpc. Les gestes HID et l'arbre d'accessibilité restent à brancher (services déjà détectés par la sonde)."),
-        Feature(icon: "shield.lefthalf.filled", color: .green, title: "Survie multi-instance : le GPS continue si tu tues Note's",
-                detail: "Quand tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec tes autres Note's installés (Note's 2, Note's 3). Chaque variante veille : si celle qui pilote est tuée, une autre reprend au même endroit — même position, ou l'itinéraire depuis le dernier point atteint. « Arrêter » dans l'écran GPS arrête tout le monde. État visible dans Outils › Contrôle à distance (iCTRL)."),
+                detail: "Capture d'écran, liste des apps et des processus, lancement, arrêt et orientation depuis Outils › Contrôle à distance (iCTRL). Les macros « notes.macro/1 » enchaînent les étapes en boucle ou N fois. Les touchers et glissements à distance ne sont pas encore disponibles : la bibliothèque utilisée n'a pas de client HID."),
         Feature(icon: "square.stack.3d.up.fill", color: .indigo, title: "Note's 2 et Note's 3 à jour",
-                detail: "Les trois variantes de Note's (Note's, Note's 2 et Note's 3) sont construites du même code et publiées ensemble à chaque version : installe celle que tu veux, ou les trois. L'écran Outils › Contrôle à distance (iCTRL) détecte maintenant les variantes installées — la base pour que le GPS simulé ou la boucle iCTRL continue si tu tues une app."),
-        Feature(icon: "dot.radiowaves.left.and.right", color: .teal, title: "Contrôle à distance (iCTRL) — diagnostic",
-                detail: "Nouvel écran Outils › Contrôle à distance (iCTRL) : il vérifie sur ton iPhone les services natifs nécessaires (arbre d'accessibilité, touchers HID, capture d'écran, presse-papiers, affichage, lancement d'apps). Le branchement du moteur (serveur local 8200, gestes, macros) suit dans les versions suivantes."),
+                detail: "Les trois variantes de Note's (Note's, Note's 2 et Note's 3) sont construites du même code et publiées ensemble à chaque version : installe celle que tu veux, ou les trois."),
         Feature(icon: "textformat.size", color: .blue, title: "Translation layer : texte net et qualité réglable",
                 detail: "Le translation layer dessine maintenant à la résolution native de l'écran (3× sur iPhone Pro) au lieu de 2× agrandi par iOS : le texte des apps Android est net. Un menu Qualité dans la barre du translation layer choisit Native (défaut), 2×, 1,5× ou 1× pour les jeux lourds."),
         Feature(icon: "character.cursor.ibeam", color: .purple, title: "Rendu Android plus fidèle",

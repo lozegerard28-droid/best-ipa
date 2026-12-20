@@ -44,6 +44,13 @@ App Groups (`group.com.SideStore.SideStore<team>`, `group.com.rileytestut.AltSto
   `LCTabView.dispatchURL` (`…://survie?id=…`), `RemoteAutomationView` (état
   « Survie multi-instance » : variante, tâche, pilote, rôle, secours actifs).
 
+### 2.11.0/280 — codée
+- **Panneau déplacé** : écran dédié `SurvieMultiInstanceView` (variante, registre, session, rôle, secours actifs, Note's installés, fichier d'appairage), lié directement dans le menu de base de l'onglet Outils (section « Survie ») ; retiré de Contrôle à distance.
+- **Registre** : `SurvieCoordinator` prend d'abord le conteneur App Group de LiveContainer (`LCSharedUtils.appGroupPath()`, le même pour toutes les variantes de l'équipe), puis les groupes du profil, puis repli local ; le libellé du registre est affiché sur l'écran Survie (« App Group partagé (…) » en vert, sinon orange).
+- **Fichier d'appairage** : `ensurePairingAvailable()` — si la variante n'a pas son `pairingFile.plist`, il est importé depuis les conteneurs SideStore/AltStore partagés (`PairingFileStore.sideStorePairingURLs()`), appelé au lancement (`activate`) et avant toute reprise (`takeOver`). Note's 2 peut donc simuler la position sans import manuel.
+- **Journal** : lignes « Survie : … » dans la Console (session ouverte, suit la session, reprise, arrêt, appairage importé).
+- **Serveur local** : démarre tout seul au lancement (`AppDelegate`) ; garde Note's éveillé (audio silencieux) tant qu'il écoute ; `survie.state` exposé en RPC (état affiché dans `/remote`).
+
 ## Reste à faire / vérifier sur appareil
 - Test réel : lancer le GPS (position tenue puis itinéraire) avec Note's 2 installé,
   tuer Note's (swipe), vérifier que la position continue d'être tenue par Note's 2

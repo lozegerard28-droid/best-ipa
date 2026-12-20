@@ -2,15 +2,22 @@
 //  AutomationServer.swift
 //  Note's (StikKit)
 //
-//  Serveur JSON-RPC local du moteur iCTRL (2.10.0) — écoute UNIQUEMENT sur
-//  127.0.0.1:8200 (accès distant désactivé). Un jeton aléatoire est exigé
-//  sur toutes les routes sauf /health (en-tête X-Notes-Token ou ?token=…).
+//  Serveur JSON-RPC local du moteur iCTRL — écoute UNIQUEMENT sur
+//  127.0.0.1:8200 (cet iPhone uniquement). Un jeton aléatoire est exigé
+//  sur toutes les routes sauf /, /remote, /favicon.ico et /health
+//  (en-tête X-Notes-Token ou ?token=…).
 //
 //  Routes :
-//  - GET  /health         → état du serveur (sans jeton)
-//  - GET  /schema         → liste des méthodes
+//  - GET  /              → redirection vers /remote
+//  - GET  /remote        → interface web (HTML autonome, RemoteWebUI)
+//  - GET  /health        → état du serveur (sans jeton)
+//  - GET  /schema        → liste des méthodes
 //  - GET  /screenshot.png → capture d'écran PNG
-//  - POST /rpc            → { "id": …, "method": "…", "params": { … } }
+//  - POST /rpc           → { "id": …, "method": "…", "params": { … } }
+//
+//  2.11.0 : démarre tout seul au lancement de Note's (AppDelegate) et garde
+//  Note's éveillé (audio silencieux) tant qu'il écoute, pour rester joignable
+//  quand tu passes dans Safari (/remote).
 //
 
 import Combine
@@ -32,6 +39,7 @@ struct AutomationHTTPResponse {
     var reason: String = "OK"
     var contentType: String = "application/json; charset=utf-8"
     var body: Data = Data()
+    var extraHeaders: [String: String] = [:]
 
     func serialized() -> Data {
         var head = "HTTP/1.1 \(status) \(reason)\r\n"
@@ -41,6 +49,9 @@ struct AutomationHTTPResponse {
         head += "Access-Control-Allow-Origin: *\r\n"
         head += "Access-Control-Allow-Headers: X-Notes-Token, Content-Type\r\n"
         head += "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        for (name, value) in extraHeaders {
+            head += "\(name): \(value)\r\n"
+        }
         head += "\r\n"
         var data = Data(head.utf8)
         data.append(body)
@@ -63,6 +74,7 @@ final class AutomationServer: ObservableObject {
 
     private let queue = DispatchQueue(label: "com.notes.automation.server", qos: .userInitiated)
     private var listener: NWListener?
+    private var holdsKeepAlive = false
 
     private init() {
         if let stored = UserDefaults.standard.string(forKey: Self.tokenKey), stored.count >= 16 {
@@ -111,14 +123,17 @@ final class AutomationServer: ObservableObject {
                         self?.lastError = nil
                         self?.port = Self.defaultPort
                     }
+                    self?.setKeepAlive(true)
                 case .failed(let error):
                     DispatchQueue.main.async {
                         self?.isRunning = false
                         self?.lastError = "Écoute impossible sur 127.0.0.1:\(Self.defaultPort) — \(error.localizedDescription)"
                     }
+                    self?.setKeepAlive(false)
                     self?.queue.async { self?.stopLocked() }
                 case .cancelled:
                     DispatchQueue.main.async { self?.isRunning = false }
+                    self?.setKeepAlive(false)
                 default:
                     break
                 }
@@ -141,6 +156,22 @@ final class AutomationServer: ObservableObject {
         listener = nil
         DispatchQueue.main.async { [weak self] in
             self?.isRunning = false
+        }
+        setKeepAlive(false)
+    }
+
+    /// Garde Note's éveillé (audio silencieux) tant que le serveur écoute : il
+    /// reste joignable quand tu passes dans Safari pour ouvrir /remote.
+    private func setKeepAlive(_ on: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            if on, !self.holdsKeepAlive {
+                self.holdsKeepAlive = true
+                BackgroundAudioManager.shared.requestStart()
+            } else if !on, self.holdsKeepAlive {
+                self.holdsKeepAlive = false
+                BackgroundAudioManager.shared.requestStop()
+            }
         }
     }
 
@@ -232,12 +263,23 @@ final class AutomationServer: ObservableObject {
         switch (request.method, request.path) {
         case ("OPTIONS", _):
             response = AutomationHTTPResponse(status: 204, reason: "No Content", contentType: "text/plain", body: Data())
+        case ("GET", "/"):
+            var redirect = AutomationHTTPResponse(status: 302, reason: "Found", contentType: "text/plain", body: Data("Redirection vers /remote\n".utf8))
+            redirect.extraHeaders["Location"] = "/remote"
+            response = redirect
+        case ("GET", "/remote"), ("GET", "/remote/"):
+            var page = AutomationHTTPResponse(contentType: "text/html; charset=utf-8", body: Data(RemoteWebUI.html.utf8))
+            page.extraHeaders["Cache-Control"] = "no-store"
+            response = page
+        case ("GET", "/favicon.ico"):
+            response = AutomationHTTPResponse(status: 204, reason: "No Content", contentType: "image/x-icon", body: Data())
         case ("GET", "/health"):
             response = Self.jsonResponse([
                 "ok": true,
                 "app": "Note's",
                 "variant": SurvieCoordinator.variantID,
                 "server_port": Int(port),
+                "remote": "/remote",
             ])
         case ("GET", "/schema"):
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
@@ -246,8 +288,10 @@ final class AutomationServer: ObservableObject {
         case ("GET", "/screenshot.png"):
             if authorized(request) {
                 do {
-                    let data = try AutomationEngine.shared.screenshotPNG()
-                    response = AutomationHTTPResponse(contentType: "image/png", body: data)
+                    let data = try AutomationEngine.shared.queue.sync { try AutomationEngine.shared.screenshotPNG() }
+                    var shot = AutomationHTTPResponse(contentType: "image/png", body: data)
+                    shot.extraHeaders["Cache-Control"] = "no-store"
+                    response = shot
                 } catch {
                     response = Self.jsonResponse(["error": error.localizedDescription], status: 500, reason: "Internal Server Error")
                 }
@@ -277,10 +321,11 @@ final class AutomationServer: ObservableObject {
             "name": "notes-ictrl",
             "app": "Note's",
             "variant": SurvieCoordinator.variantID,
-            "transport": "HTTP local 127.0.0.1:\(port) (accès distant désactivé)",
-            "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /health)",
-            "endpoints": ["GET /health", "GET /schema", "GET /screenshot.png", "POST /rpc"],
+            "transport": "HTTP local 127.0.0.1:\(port) (cet iPhone uniquement) — interface /remote",
+            "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /, /remote, /favicon.ico, /health)",
+            "endpoints": ["GET /", "GET /remote", "GET /health", "GET /schema", "GET /screenshot.png", "POST /rpc"],
             "methods": [
+                ["name": "survie.state", "params": [String: Any]()],
                 ["name": "device.status", "params": [String: Any]()],
                 ["name": "screenshot", "params": [String: Any]()],
                 ["name": "orientation.get", "params": [String: Any]()],
@@ -331,17 +376,21 @@ final class AutomationServer: ObservableObject {
             return [
                 "app": "Note's",
                 "variant": SurvieCoordinator.variantID,
+                "variant_label": SurvieCoordinator.ownLabel,
                 "bundle_id": Bundle.main.bundleIdentifier ?? "",
                 "version": info["CFBundleShortVersionString"] as? String ?? "",
                 "build": info["CFBundleVersion"] as? String ?? "",
                 "server_port": Int(port),
+                "remote": "/remote",
                 "survie": SurvieCoordinator.shared.isSessionActive,
             ]
+        case "survie.state":
+            return SurvieCoordinator.shared.snapshot()
         case "orientation.get":
-            let value = try engine.orientation()
+            let value = try AutomationEngine.shared.queue.sync { try engine.orientation() }
             return ["orientation": Int(value), "label": AutomationEngine.orientationLabel(value)]
         case "screenshot":
-            let data = try engine.screenshotPNG()
+            let data = try AutomationEngine.shared.queue.sync { try engine.screenshotPNG() }
             let image = UIImage(data: data)
             return [
                 "bytes": data.count,
@@ -350,7 +399,7 @@ final class AutomationServer: ObservableObject {
                 "png_base64": data.base64EncodedString(),
             ]
         case "apps.list":
-            let apps = try engine.listApps()
+            let apps = try AutomationEngine.shared.queue.sync { try engine.listApps() }
             return [
                 "count": apps.count,
                 "apps": apps.map {
@@ -358,7 +407,7 @@ final class AutomationServer: ObservableObject {
                 },
             ]
         case "processes.list":
-            let processes = try engine.listProcesses()
+            let processes = try AutomationEngine.shared.queue.sync { try engine.listProcesses() }
             return [
                 "count": processes.count,
                 "processes": processes.map {
@@ -370,13 +419,13 @@ final class AutomationServer: ObservableObject {
                 throw AutomationFfiError(code: -32602, message: "Paramètre bundle_id requis.")
             }
             let killExisting = (params["kill_existing"] as? Bool) ?? false
-            let pid = try engine.launchApp(bundleID: bundleId, killExisting: killExisting)
+            let pid = try AutomationEngine.shared.queue.sync { try engine.launchApp(bundleID: bundleId, killExisting: killExisting) }
             return ["pid": Int(pid), "bundle_id": bundleId]
         case "app.terminate":
             guard let pidNumber = params["pid"] as? NSNumber else {
                 throw AutomationFfiError(code: -32602, message: "Paramètre pid requis.")
             }
-            try engine.terminateApp(pid: pidNumber.uint32Value)
+            try AutomationEngine.shared.queue.sync { try engine.terminateApp(pid: pidNumber.uint32Value) }
             return ["ok": true, "pid": pidNumber.intValue]
         case "macro.list":
             let macros = AutomationMacroStore.shared.snapshot()

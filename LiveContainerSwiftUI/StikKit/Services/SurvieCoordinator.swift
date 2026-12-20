@@ -90,9 +90,12 @@ final class SurvieCoordinator: ObservableObject {
     @Published private(set) var isExecutingTask = false
     @Published private(set) var connectedPeers: [String] = []
     @Published private(set) var lastEvent: String = ""
+    /// Où vit le registre partagé : App Group (partagé entre les Note's) ou local.
+    @Published private(set) var registryLabel: String = ""
 
     // MARK: - État interne
 
+    private let registryURL: URL?
     private var mode: Mode = .idle
     private var currentSessionID: String?
     private var nextHeartbeatAt: TimeInterval = 0
@@ -111,7 +114,11 @@ final class SurvieCoordinator: ObservableObject {
     private var routeLastCoordinate: CLLocationCoordinate2D?
     private var routeTotalDistance = 0.0
 
-    private init() {}
+    private init() {
+        let resolved = Self.resolveRegistryDirectory()
+        registryURL = resolved.url
+        registryLabel = resolved.label
+    }
 
     // MARK: - Variantes
 
@@ -152,6 +159,7 @@ final class SurvieCoordinator: ObservableObject {
     /// À appeler au lancement de l'app (AppDelegate).
     func activate() {
         ensureTimer()
+        ensurePairingAvailable()
         guard mode == .idle else { return }
         guard let session = readSession() else { return }
         let now = Date().timeIntervalSince1970
@@ -241,12 +249,56 @@ final class SurvieCoordinator: ObservableObject {
 
     /// Stop explicite : efface la session partagée (toutes les variantes s'arrêtent).
     func endLocalSession() {
+        LogManager.shared.addInfoLog("Survie : session arrêtée par \(Self.ownLabel).")
         removeSessionFiles()
         if executingSessionID != nil {
             stopExecuting()
         }
         releaseStandbyAudio()
         resetState(event: "Session arrêtée")
+    }
+
+    /// S'assure que cette variante a un fichier d'appairage pour simuler la
+    /// position : le fichier local, sinon un fichier trouvé dans les conteneurs
+    /// SideStore/AltStore partagés (importé localement).
+    @discardableResult
+    func ensurePairingAvailable() -> Bool {
+        let destination = PairingFileStore.url
+        if FileManager.default.fileExists(atPath: destination.path) { return true }
+        for candidate in PairingFileStore.sideStorePairingURLs() {
+            if let summary = try? PairingFileStore.replace(with: candidate) {
+                LogManager.shared.addInfoLog("Survie : fichier d'appairage importé (\(candidate.lastPathComponent), \(summary.kindLabel)) sur \(Self.ownLabel).")
+                return true
+            }
+        }
+        return false
+    }
+
+    /// État lisible par le serveur local (RPC `survie.state`).
+    func snapshot() -> [String: Any] {
+        let role: String
+        if executingSessionID != nil {
+            role = "reprise en cours"
+        } else if isOwner {
+            role = "propriétaire"
+        } else if isStandby {
+            role = "secours"
+        } else {
+            role = "aucun"
+        }
+        return [
+            "variant": Self.variantID,
+            "variant_label": Self.ownLabel,
+            "registry": registryLabel,
+            "active": isSessionActive,
+            "kind": activeKind.map { Self.kindLabel($0) } ?? "",
+            "owner": ownerVariant.map { Self.variantLabel($0) } ?? "",
+            "role": role,
+            "is_owner": isOwner,
+            "is_executing": isExecutingTask,
+            "peers": connectedPeers,
+            "last_event": lastEvent,
+        ]
     }
 
     private func startOwned(_ session: Session) {
@@ -264,6 +316,7 @@ final class SurvieCoordinator: ObservableObject {
         connectedPeers = []
         lastEvent = "Session partagée — \(Self.ownLabel) propriétaire"
         ensureTimer()
+        LogManager.shared.addInfoLog("Survie : session ouverte par \(Self.ownLabel) — \(Self.kindLabel(session.kind)) (registre : \(registryLabel)).")
         wakePeers(sessionID: session.id)
     }
 
@@ -295,6 +348,7 @@ final class SurvieCoordinator: ObservableObject {
         lastEvent = isOwner
             ? "Secours prêt — reprise de la tâche"
             : "Secours actif — reprise automatique si \(Self.variantLabel(session.owner)) s'arrête"
+        LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) suit la session de \(Self.variantLabel(session.owner)) (\(Self.kindLabel(session.kind))).")
     }
 
     private func leaveJoined(event: String) {
@@ -303,6 +357,7 @@ final class SurvieCoordinator: ObservableObject {
         }
         releaseStandbyAudio()
         resetState(event: event)
+        LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) quitte la session (\(event)).")
     }
 
     private func resetState(event: String) {
@@ -426,8 +481,7 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     private func takeOver(_ session: Session) {
-        let pairingPath = PairingFileStore.prepareURL().path
-        guard FileManager.default.fileExists(atPath: pairingPath) else {
+        guard ensurePairingAvailable() else {
             lastEvent = "Secours prêt, mais fichier d'appairage absent sur \(Self.ownLabel)"
             return
         }
@@ -450,6 +504,7 @@ final class SurvieCoordinator: ObservableObject {
         startExecuting(updated)
         connectedPeers = peerLabels(sessionID: session.id, now: now)
         lastEvent = "Reprise sur \(Self.ownLabel) — la tâche continue (\(Self.kindLabel(updated.kind)))"
+        LogManager.shared.addInfoLog("Survie : reprise sur \(Self.ownLabel) — \(Self.kindLabel(updated.kind)).")
     }
 
     static func kindLabel(_ kind: String) -> String {
@@ -614,23 +669,42 @@ final class SurvieCoordinator: ObservableObject {
         return groups
     }
 
-    private var directoryURL: URL? {
+    /// Cherche le dossier partagé entre les variantes Note's : d'abord le
+    /// conteneur App Group de LiveContainer (LCSharedUtils.appGroupPath, le même
+    /// pour toutes les variantes signées avec la même équipe), puis les groupes
+    /// lus dans le profil embarqué, puis un repli local (non partagé).
+    private static func resolveRegistryDirectory() -> (url: URL?, label: String) {
         let fileManager = FileManager.default
-        let groupIDs = Self.appGroupIdentifiers()
-        for groupID in groupIDs {
-            guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { continue }
+        func prepare(_ container: URL, label: String) -> (url: URL?, label: String) {
             let directory = container.appendingPathComponent("Survie", isDirectory: true)
             if (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil {
-                return directory
+                return (directory, label)
+            }
+            return (nil, "Indisponible")
+        }
+        if let container = LCSharedUtils.appGroupPath() {
+            let groupID = LCSharedUtils.appGroupID()
+            return prepare(container, label: "App Group partagé (\(groupID))")
+        }
+        for groupID in appGroupIdentifiers() {
+            if let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+                return prepare(container, label: "App Group partagé (\(groupID))")
+            }
+        }
+        for groupID in ["group.com.SideStore.SideStore", "group.com.rileytestut.AltStore"] {
+            if let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+                return prepare(container, label: "App Group partagé (\(groupID))")
             }
         }
         let fallback = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Survie", isDirectory: true)
         if (try? fileManager.createDirectory(at: fallback, withIntermediateDirectories: true)) != nil {
-            return fallback
+            return (fallback, "Local à cette variante (aucun App Group partagé)")
         }
-        return nil
+        return (nil, "Indisponible")
     }
+
+    private var directoryURL: URL? { registryURL }
 
     private var sessionFileURL: URL? {
         directoryURL?.appendingPathComponent("session.json")

@@ -1,0 +1,58 @@
+name: Test iOS – simulateurs Apple (macOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: "Device name prefixes (comma separated)"
+        default: "iPhone SE,iPhone 17 Pro Max,iPad mini,iPad Pro 13"
+      scenario:
+        description: "Scenario file in .github/sim/scenarios (empty = launch only)"
+        default: "smoke.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  simulators:
+    # Depot CI runner label (migrated from GitHub Actions 'macos-15').
+    # Depot CI supports macOS 15, 26 and 27 sandboxes; this project builds with Xcode 26.
+    runs-on: depot-macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)"
+          xcodebuild -version
+      - name: Prepare OpenSSL Dependency
+        run: |
+          mkdir -p Dependencies
+          sh .github/prepare_dependencies.sh
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project Note-s.xcodeproj -scheme "Note-s" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER= 2>&1 | tee build.log | grep -E "error:|warning: .*deprecated|BUILD" | tail -n 60
+      - name: Install idb (touches + accessibility tree)
+        continue-on-error: true
+        run: |
+          brew tap facebook/fb >/dev/null && brew install facebook/fb/idb-companion >/dev/null
+          python3 -m pip install --break-system-packages fb-idb >/dev/null 2>&1 || python3 -m pip install fb-idb
+          idb --help >/dev/null && echo "idb ready"
+      - name: Run on simulators
+        run: |
+          APP=$(find build/Build/Products -maxdepth 3 -name "*.app" -path "*iphonesimulator*" | head -1)
+          echo "APP=$APP"
+          SCEN=""
+          if [ -n "${{ github.event.inputs.scenario }}" ]; then SCEN=".github/sim/scenarios/${{ github.event.inputs.scenario }}"; fi
+          bash .github/sim/sim_run.sh "$APP" "com.anonymousdev-1.note-s" sim-results "${{ github.event.inputs.devices }}" "$SCEN"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-results
+          path: |
+            sim-results
+            build.log
