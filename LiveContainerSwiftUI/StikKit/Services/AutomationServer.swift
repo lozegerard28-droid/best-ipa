@@ -31,6 +31,11 @@
 //  3.2.0 : runner embarqué — GET /ictrl/runner.ipa sert l'IPA incluse dans
 //  Note's ; ictrl.install ouvre SideStore (sidestore://install?url=…) qui la
 //  signe et l'installe ; ictrl.mount monte la DDI (tunnel StikKit).
+//  3.3.0 : démarrage et arrêt fiables — un seul écouteur à la fois (essai en
+//  cours `pending` + écouteur actif `listener`) : fini le doublon créé par
+//  AppDelegate + l'écran Outils qui laissait le serveur répondre après
+//  « Arrêter le serveur local ». stop() annule l'essai en cours et les
+//  connexions ouvertes ; start(completion:) prévient quand le port écoute.
 //
 
 import Combine
@@ -96,7 +101,15 @@ final class AutomationServer: ObservableObject {
     let token: String
 
     private let queue = DispatchQueue(label: "com.notes.automation.server", qos: .userInitiated)
+    /// Écouteur actif (état .ready). Un seul à la fois.
     private var listener: NWListener?
+    /// Écouteur en cours d'essai (avant .ready). Non nil tant que le port
+    /// n'a pas répondu : empêche un second start() de créer un doublon.
+    private var pending: NWListener?
+    /// Connexions HTTP en cours, annulées par stop().
+    private var connections: [ObjectIdentifier: NWConnection] = [:]
+    /// Appelants de start(completion:) en attente du résultat.
+    private var startWaiters: [(Bool) -> Void] = []
     private var holdsKeepAlive = false
 
     private init() {
@@ -113,9 +126,18 @@ final class AutomationServer: ObservableObject {
 
     var baseURL: String { "http://127.0.0.1:\(port)" }
 
-    func start() {
+    /// Démarre le serveur (sans effet s'il écoute déjà ou s'il démarre).
+    /// `completion` est appelé sur le fil principal avec true quand le port
+    /// écoute vraiment (false si aucun port n'a pu être ouvert ou si stop()
+    /// est arrivé entre-temps).
+    func start(completion: ((Bool) -> Void)? = nil) {
         queue.async { [weak self] in
-            self?.startLocked()
+            guard let self else {
+                if let completion { DispatchQueue.main.async { completion(false) } }
+                return
+            }
+            if let completion { self.startWaiters.append(completion) }
+            self.startLocked()
         }
     }
 
@@ -126,8 +148,22 @@ final class AutomationServer: ObservableObject {
     }
 
     private func startLocked() {
-        guard listener == nil else { return }
+        if listener != nil {
+            flushStartWaiters(true)
+            return
+        }
+        // Un essai est déjà en cours : ses appelants sont dans startWaiters.
+        guard pending == nil else { return }
         attemptStart(index: 0)
+    }
+
+    private func flushStartWaiters(_ ok: Bool) {
+        let waiters = startWaiters
+        startWaiters.removeAll()
+        guard !waiters.isEmpty else { return }
+        DispatchQueue.main.async {
+            waiters.forEach { $0(ok) }
+        }
     }
 
     /// Essaie le port préféré puis les suivants (+1…+7) jusqu'à en trouver un libre.
@@ -135,11 +171,13 @@ final class AutomationServer: ObservableObject {
         let base = Self.preferredPort
         guard index < Self.portAttempts, let portNumber = NWEndpoint.Port(rawValue: base + UInt16(index)) else {
             let last = base + UInt16(Self.portAttempts - 1)
+            pending = nil
             DispatchQueue.main.async { [weak self] in
                 self?.isRunning = false
                 self?.lastError = "Aucun port libre sur 127.0.0.1 entre \(base) et \(last)."
             }
             setKeepAlive(false)
+            flushStartWaiters(false)
             return
         }
         let candidatePort = base + UInt16(index)
@@ -148,16 +186,16 @@ final class AutomationServer: ObservableObject {
             parameters.allowLocalEndpointReuse = true
             parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: portNumber)
             let candidate = try NWListener(using: parameters)
-            var settled = false
-            var retried = false
-            candidate.stateUpdateHandler = { [weak self] state in
-                guard let self else {
-                    candidate.cancel()
+            pending = candidate
+            candidate.stateUpdateHandler = { [weak self, weak candidate] state in
+                guard let self, let candidate, self.pending === candidate else {
+                    // Événement d'un essai abandonné (stop() ou essai suivant).
+                    candidate?.cancel()
                     return
                 }
                 switch state {
                 case .ready:
-                    settled = true
+                    self.pending = nil
                     self.listener = candidate
                     DispatchQueue.main.async {
                         self.isRunning = true
@@ -165,35 +203,24 @@ final class AutomationServer: ObservableObject {
                         self.port = candidatePort
                     }
                     self.setKeepAlive(true)
+                    self.flushStartWaiters(true)
                 case .failed(let error):
                     candidate.cancel()
-                    if self.listener === candidate { self.listener = nil }
-                    if !settled {
+                    self.pending = nil
+                    if index + 1 < Self.portAttempts {
                         // Port déjà pris (runner iCTRL, autre app…) : on essaie le suivant.
-                        if !retried {
-                            retried = true
-                            self.attemptStart(index: index + 1)
-                        }
+                        self.attemptStart(index: index + 1)
                     } else {
                         DispatchQueue.main.async {
                             self.isRunning = false
                             self.lastError = "Écoute impossible sur 127.0.0.1:\(candidatePort) — \(error.localizedDescription)"
                         }
                         self.setKeepAlive(false)
+                        self.flushStartWaiters(false)
                     }
                 case .cancelled:
-                    if self.listener === candidate { self.listener = nil }
-                    if !settled {
-                        if !retried {
-                            retried = true
-                            self.attemptStart(index: index + 1)
-                        }
-                    } else {
-                        DispatchQueue.main.async { [weak self] in
-                            guard let self, self.listener == nil else { return }
-                            self.isRunning = false
-                        }
-                    }
+                    // Annulé par stop() : pending a déjà été remis à nil.
+                    break
                 default:
                     break
                 }
@@ -203,17 +230,27 @@ final class AutomationServer: ObservableObject {
             }
             candidate.start(queue: queue)
         } catch {
+            pending = nil
             attemptStart(index: index + 1)
         }
     }
 
     private func stopLocked() {
+        pending?.cancel()
+        pending = nil
         listener?.cancel()
         listener = nil
+        let open = Array(connections.values)
+        connections.removeAll()
+        for connection in open {
+            connection.cancel()
+        }
         DispatchQueue.main.async { [weak self] in
             self?.isRunning = false
+            self?.lastError = nil
         }
         setKeepAlive(false)
+        flushStartWaiters(false)
     }
 
     /// Garde Note's éveillé (audio silencieux) tant que le serveur écoute : il
@@ -234,8 +271,15 @@ final class AutomationServer: ObservableObject {
     // MARK: - Connexions HTTP
 
     private func accept(_ connection: NWConnection) {
+        connections[ObjectIdentifier(connection)] = connection
         connection.start(queue: queue)
         receive(on: connection, buffer: Data())
+    }
+
+    /// Retire la connexion de la liste et la ferme.
+    private func close(_ connection: NWConnection) {
+        connections.removeValue(forKey: ObjectIdentifier(connection))
+        connection.cancel()
     }
 
     private func receive(on connection: NWConnection, buffer: Data) {
@@ -249,13 +293,13 @@ final class AutomationServer: ObservableObject {
                 current.append(data)
             }
             if error != nil {
-                connection.cancel()
+                self.close(connection)
                 return
             }
             if let request = Self.parseRequest(current) {
                 self.respond(to: request, on: connection)
             } else if isComplete || current.count > 2_000_000 {
-                connection.cancel()
+                self.close(connection)
             } else {
                 self.receive(on: connection, buffer: current)
             }
@@ -366,8 +410,8 @@ final class AutomationServer: ObservableObject {
         default:
             response = Self.jsonResponse(["error": "Route inconnue — voir GET /schema."], status: 404, reason: "Not Found")
         }
-        connection.send(content: response.serialized(), completion: .contentProcessed { _ in
-            connection.cancel()
+        connection.send(content: response.serialized(), completion: .contentProcessed { [weak self] _ in
+            self?.close(connection)
         })
         DispatchQueue.main.async { [weak self] in
             self?.requestCount += 1

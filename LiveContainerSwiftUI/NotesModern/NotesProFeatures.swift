@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.2.0"
+    static let currentFeatureVersion = "3.3.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "hand.tap.fill", color: .indigo, title: "Contrôle à distance : boutons refaits et arrêt du serveur local réparé",
+                detail: "Les boutons de Outils › Contrôle à distance sont maintenant des tuiles pleine largeur ou en grille à 2 colonnes, avec des libellés sur une ligne (fini le texte cassé verticalement). « Arrêter le serveur local » arrête vraiment le serveur : Note's n'ouvre plus qu'un seul écouteur à la fois, donc le port 127.0.0.1 est libéré et ne répond plus. « Ouvrir /remote » et « Installer le moteur iCTRL » attendent que le serveur écoute avant d'agir."),
         Feature(icon: "shippingbox.fill", color: .teal, title: "Moteur iCTRL embarqué : touchers, saisie et arbre sans rien télécharger",
                 detail: "Le runner XCUITest « iCTRLUITests-Runner » (iCTRL, OpenMinis, Apache-2.0, v1.98.16) est maintenant INCLUS dans Note's. Dans Outils › Contrôle à distance › Moteur iCTRL : « Installer le moteur iCTRL » envoie l'IPA embarquée à SideStore (il la signe, y compris son test imbriqué, et l'installe), « Monter la DDI » prépare testmanagerd avec le tunnel de Note's (LocalDevVPN connecté + fichier d'appairage), puis « Démarrer le moteur » et « Associer ». Tout se fait depuis Note's, sans téléchargement. L'interface /remote a les mêmes boutons (Installer le moteur, Monter la DDI)."),
         Feature(icon: "hand.tap.fill", color: .teal, title: "iCTRL : touchers, glissements, saisie et arbre d'accessibilité",

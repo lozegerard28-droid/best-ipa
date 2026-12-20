@@ -12,11 +12,111 @@
 //  local par variante (8201, 8211, 8221, 8231).
 //  3.2.0 : runner iCTRL embarqué (IPA incluse, servie sur 127.0.0.1, installée
 //  par SideStore en un bouton) + montage de la DDI par le tunnel de Note's.
+//  3.3.0 : boutons refaits (tuiles pleine largeur / grille 2 colonnes, libellés
+//  sur une ligne, plus de texte cassé verticalement) ; « Arrêter le serveur
+//  local » fiable (serveur à écouteur unique) ; « Ouvrir /remote » et
+//  « Installer le moteur iCTRL » attendent que le port écoute vraiment.
 //
 
 import Combine
 import SwiftUI
 import UIKit
+
+// MARK: - Boutons de l'écran (tuiles et barres pleine largeur)
+
+/// Tuile carrée (icône au-dessus, libellé sur une ligne) pour la grille à 2 colonnes.
+private struct AutomationTile: View {
+    let title: String
+    let systemImage: String
+    var prominent = false
+    var destructive = false
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 20, weight: .semibold))
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 62)
+            .padding(.horizontal, 6)
+            .foregroundColor(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+
+    private var foreground: Color {
+        if prominent { return .white }
+        if destructive { return .red }
+        return .accentColor
+    }
+
+    private var background: Color {
+        if prominent { return .accentColor }
+        if destructive { return Color.red.opacity(0.12) }
+        return Color(.secondarySystemFill)
+    }
+}
+
+/// Barre pleine largeur (icône + libellé à gauche) pour une action seule.
+private struct AutomationBar: View {
+    let title: String
+    let systemImage: String
+    var prominent = false
+    var destructive = false
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 17, weight: .semibold))
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundColor(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
+    }
+
+    private var foreground: Color {
+        if prominent { return .white }
+        if destructive { return .red }
+        return .accentColor
+    }
+
+    private var background: Color {
+        if prominent { return .accentColor }
+        if destructive { return Color.red.opacity(0.12) }
+        return Color(.secondarySystemFill)
+    }
+}
+
+private let automationGridColumns = [
+    GridItem(.flexible(), spacing: 10),
+    GridItem(.flexible(), spacing: 10),
+]
+
+// MARK: - Écran
 
 struct RemoteAutomationView: View {
     @StateObject private var probe = RemoteAutomationProbe.shared
@@ -32,22 +132,16 @@ struct RemoteAutomationView: View {
     var body: some View {
         List {
             Section(
-                header: Text("Moteur iCTRL"),
-                footer: Text("Le moteur exécute des commandes natives sur cet iPhone via le tunnel de Note's : capture d'écran, liste des apps et des processus, lancement, arrêt, orientation. Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros. Les touchers, glissements et l'arbre passent par le moteur iCTRL (section ci-dessous).")
+                header: Text("Serveur local et interface /remote"),
+                footer: Text("Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros.")
             ) {
-                HStack(spacing: 10) {
-                    Button {
+                LazyVGrid(columns: automationGridColumns, spacing: 10) {
+                    AutomationTile(title: "Ouvrir /remote", systemImage: "safari.fill", prominent: true) {
                         openRemote()
-                    } label: {
-                        Label("Ouvrir /remote", systemImage: "safari.fill")
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button {
+                    AutomationTile(title: "Copier le lien", systemImage: "doc.on.doc") {
                         copyRemoteLink()
-                    } label: {
-                        Label("Copier le lien", systemImage: "doc.on.doc")
                     }
-                    .buttonStyle(.bordered)
                 }
                 HStack {
                     Text("Serveur")
@@ -55,27 +149,26 @@ struct RemoteAutomationView: View {
                     Text(server.isRunning ? "En écoute sur 127.0.0.1:\(server.port) · \(server.requestCount) requête(s)" : "Arrêté")
                         .font(.caption)
                         .foregroundColor(server.isRunning ? .green : .secondary)
+                        .multilineTextAlignment(.trailing)
                 }
                 if let error = server.lastError {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text("Chaque variante Note's a son port (8201 pour Note's, 8211 pour Note's 2, 8221 pour Note's 3, 8231 pour le bundle LiveContainer) et essaie les suivants si le port est pris ; 8200 reste libre pour le moteur iCTRL.")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if server.isRunning {
-                    Button(role: .destructive) {
+                    AutomationBar(title: "Arrêter le serveur local", systemImage: "stop.circle.fill", destructive: true) {
                         server.stop()
-                    } label: {
-                        Label("Arrêter le serveur local", systemImage: "stop.circle.fill")
+                        actionMessage = "Serveur local arrêté."
                     }
                 } else {
-                    Button {
-                        server.start()
-                    } label: {
-                        Label("Démarrer le serveur local (port \(server.port))", systemImage: "play.circle.fill")
+                    AutomationBar(title: "Démarrer le serveur local", systemImage: "play.circle.fill", prominent: true) {
+                        startServer()
                     }
                 }
                 HStack {
@@ -95,21 +188,13 @@ struct RemoteAutomationView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
-                HStack(spacing: 10) {
-                    Button {
+                LazyVGrid(columns: automationGridColumns, spacing: 10) {
+                    AutomationTile(title: "Capture", systemImage: "camera.viewfinder", disabled: isWorking) {
                         captureScreenshot()
-                    } label: {
-                        Label("Capture d'écran", systemImage: "camera.viewfinder")
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(isWorking)
-                    Button {
+                    AutomationTile(title: "Apps", systemImage: "square.grid.2x2", disabled: isWorking) {
                         listApps()
-                    } label: {
-                        Label("Apps", systemImage: "square.grid.2x2")
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(isWorking)
                 }
                 if isWorking {
                     HStack(spacing: 8) {
@@ -136,12 +221,12 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Moteur iCTRL (touchers, arbre, saisie)"),
-                footer: Text("Le runner XCUITest « iCTRLUITests-Runner » (projet iCTRL, OpenMinis, Apache-2.0) est INCLUS dans Note's. 1) « Installer le moteur iCTRL » : SideStore s'ouvre, appuie sur « Install » — il signe le runner (y compris son test imbriqué) et l'installe. 2) « Monter la DDI » : le tunnel de Note's monte le disque de développement (LocalDevVPN connecté et fichier d'appairage importé dans Note's) qui crée testmanagerd. 3) « Démarrer le moteur », puis « Associer » et « Autoriser » dans la notification sur l'iPhone. iOS réserve les touchers, la saisie et l'arbre d'accessibilité au runner : Note's ne peut pas les exécuter lui-même, il relaie les commandes (ictrl.call, /remote, macros).")
+                footer: Text("Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », OpenMinis, Apache-2.0) est INCLUS dans Note's : rien à télécharger. iOS n'autorise les touchers, la saisie et l'arbre d'accessibilité que dans une app XCUITest signée et installée à part (même l'app iCTRL ne peut pas l'installer elle-même). 1) « Installer le moteur iCTRL » ouvre SideStore : appuie sur « Install », il signe et installe le runner. 2) « Monter la DDI » (LocalDevVPN connecté et fichier d'appairage importé dans Note's). 3) « Démarrer le moteur », puis « Associer » et « Autoriser » dans la notification. Note's relaie ensuite les commandes (ictrl.call, /remote, macros).")
             ) {
                 HStack {
                     Text("Runner embarqué")
                     Spacer()
-                    Text(ictrl.runnerIPAURL() != nil ? "iCTRLUITests-Runner.ipa inclus (v1.98.16)" : "Absent")
+                    Text(ictrl.runnerIPAURL() != nil ? "Inclus (v1.98.16)" : "Absent")
                         .font(.caption)
                         .foregroundColor(ictrl.runnerIPAURL() != nil ? .green : .red)
                 }
@@ -173,46 +258,25 @@ struct RemoteAutomationView: View {
                         .font(.caption)
                         .foregroundColor(ictrl.isPaired ? .green : (ictrl.isPairing ? .orange : .secondary))
                 }
-                Button {
+                AutomationBar(title: "Installer le moteur iCTRL", systemImage: "arrow.down.app.fill", prominent: true) {
                     installRunner()
-                } label: {
-                    Label("Installer le moteur iCTRL", systemImage: "arrow.down.app.fill")
                 }
-                .buttonStyle(.borderedProminent)
-                HStack(spacing: 10) {
-                    Button {
+                LazyVGrid(columns: automationGridColumns, spacing: 10) {
+                    AutomationTile(title: "Monter la DDI", systemImage: "externaldrive.badge.plus") {
                         mountDDI()
-                    } label: {
-                        Label("Monter la DDI", systemImage: "externaldrive.badge.plus")
                     }
-                    .buttonStyle(.bordered)
-                    Button {
+                    AutomationTile(title: "Démarrer le moteur", systemImage: "play.fill") {
                         startRunner()
-                    } label: {
-                        Label("Démarrer le moteur", systemImage: "play.circle.fill")
                     }
-                    .buttonStyle(.bordered)
-                    Button {
+                    AutomationTile(title: "Associer", systemImage: "link", prominent: true, disabled: ictrl.isPairing) {
                         pairRunner()
-                    } label: {
-                        Label("Associer", systemImage: "link")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(ictrl.isPairing)
-                }
-                HStack(spacing: 10) {
-                    Button {
+                    AutomationTile(title: "Chercher", systemImage: "magnifyingglass") {
                         probeRunner()
-                    } label: {
-                        Label("Chercher", systemImage: "magnifyingglass")
                     }
-                    .buttonStyle(.bordered)
-                    Button {
-                        shareRunner()
-                    } label: {
-                        Label("Partager l'IPA du moteur", systemImage: "square.and.arrow.up")
-                    }
-                    .buttonStyle(.bordered)
+                }
+                AutomationBar(title: "Partager l'IPA du moteur", systemImage: "square.and.arrow.up") {
+                    shareRunner()
                 }
                 if ictrl.isPairing {
                     HStack(spacing: 8) {
@@ -220,6 +284,7 @@ struct RemoteAutomationView: View {
                         Text("Tire la notification du moteur iCTRL sur l'iPhone et appuie sur « Autoriser ».")
                             .font(.caption)
                             .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if (tunnel.isStarting || mounting.isMounting) && !mounting.coolisMounted {
@@ -252,12 +317,6 @@ struct RemoteAutomationView: View {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !actionMessage.isEmpty {
-                    Text(actionMessage)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -326,9 +385,8 @@ struct RemoteAutomationView: View {
         .navigationTitle("Contrôle à distance")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if !server.isRunning {
-                server.start()
-            }
+            // Le serveur démarre tout seul au lancement de Note's (AppDelegate).
+            // Ici on ne le relance pas : s'il a été arrêté exprès, il reste arrêté.
             if probe.checks.isEmpty && !probe.isRunning {
                 probe.run()
             }
@@ -338,6 +396,19 @@ struct RemoteAutomationView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             probeRunner()
+        }
+    }
+
+    // MARK: - Serveur local
+
+    private func startServer() {
+        actionMessage = "Démarrage du serveur local…"
+        server.start { ok in
+            if ok {
+                actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port)."
+            } else {
+                actionMessage = server.lastError ?? "Impossible de démarrer le serveur local."
+            }
         }
     }
 
@@ -352,13 +423,16 @@ struct RemoteAutomationView: View {
     }
 
     private func installRunner() {
-        if !server.isRunning { server.start() }
-        guard server.isRunning else {
-            actionMessage = "Le serveur local de Note's doit écouter sur 127.0.0.1 pour servir l'IPA du moteur : appuie sur « Démarrer le serveur local » (section ci-dessus), puis de nouveau sur « Installer le moteur iCTRL »."
-            return
-        }
-        if !ICTRLEngine.shared.beginInstall(serverPort: server.port) {
-            actionMessage = ictrl.installMessage.isEmpty ? "Installation impossible." : ictrl.installMessage
+        // Le serveur doit écouter pour servir l'IPA du runner à SideStore :
+        // on attend qu'il soit prêt avant d'ouvrir SideStore.
+        server.start { ok in
+            guard ok else {
+                actionMessage = "Le serveur local n'a pas pu démarrer : \(server.lastError ?? "port indisponible"). Réessaie."
+                return
+            }
+            if !ICTRLEngine.shared.beginInstall(serverPort: server.port) {
+                actionMessage = ictrl.installMessage.isEmpty ? "Installation impossible." : ictrl.installMessage
+            }
         }
     }
 
@@ -387,7 +461,7 @@ struct RemoteAutomationView: View {
                 if let found {
                     actionMessage = "Moteur iCTRL trouvé sur 127.0.0.1:\(found.port) (serveur \(found.serverVersion.isEmpty ? "?" : found.serverVersion))."
                 } else {
-                    actionMessage = "Moteur iCTRL introuvable — installe-le (« Installer le moteur iCTRL »), démarre-le (« Démarrer le moteur »), puis « Chercher »."
+                    actionMessage = "Moteur iCTRL introuvable pour l'instant — suis les 3 étapes ci-dessus (Installer → Monter la DDI → Démarrer), puis « Chercher »."
                 }
             }
         }
@@ -432,11 +506,14 @@ struct RemoteAutomationView: View {
     }
 
     private func openRemote() {
-        if !server.isRunning {
-            server.start()
-        }
-        if let url = remoteURL {
-            UIApplication.shared.open(url)
+        server.start { ok in
+            guard ok else {
+                actionMessage = server.lastError ?? "Le serveur local n'est pas en écoute : appuie sur « Démarrer le serveur local »."
+                return
+            }
+            if let url = remoteURL {
+                UIApplication.shared.open(url)
+            }
         }
     }
 
