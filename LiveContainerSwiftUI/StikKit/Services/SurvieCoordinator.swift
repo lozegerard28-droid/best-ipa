@@ -22,7 +22,6 @@
 import Combine
 import CoreLocation
 import Foundation
-import Security
 import UIKit
 
 final class SurvieCoordinator: ObservableObject {
@@ -596,14 +595,28 @@ final class SurvieCoordinator: ObservableObject {
 
     // MARK: - Fichiers partagés (App Group)
 
+    /// App Groups autorisés pour cette app, lus dans le profil de provisionnement
+    /// embarqué (`embedded.mobileprovision`) — mêmes groupes pour toutes les variantes Note's.
+    private static func appGroupIdentifiers() -> [String] {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), options: .backwards),
+              start.lowerBound < end.upperBound else {
+            return []
+        }
+        let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
+        guard let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any],
+              let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
+            return []
+        }
+        return groups
+    }
+
     private var directoryURL: URL? {
         let fileManager = FileManager.default
-        var groupIDs: [String] = []
-        if let task = SecTaskCreateFromSelf(nil),
-           let value = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil),
-           let groups = value.takeRetainedValue() as? [String] {
-            groupIDs = groups
-        }
+        let groupIDs = Self.appGroupIdentifiers()
         for groupID in groupIDs {
             guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { continue }
             let directory = container.appendingPathComponent("Survie", isDirectory: true)
