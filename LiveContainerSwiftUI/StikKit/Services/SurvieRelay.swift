@@ -94,8 +94,9 @@ final class SurvieRelay {
                 switch state {
                 case .ready:
                     settled = true
+                    let boundPort = ports[index]
                     self.lock.notesLocked {
-                        self.readyPort = number
+                        self.readyPort = boundPort
                         self.listener = candidate
                     }
                     let callback = self.onReady
