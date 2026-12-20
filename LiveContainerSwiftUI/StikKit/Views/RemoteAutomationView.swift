@@ -16,6 +16,9 @@
 //  sur une ligne, plus de texte cassé verticalement) ; « Arrêter le serveur
 //  local » fiable (serveur à écouteur unique) ; « Ouvrir /remote » et
 //  « Installer le moteur iCTRL » attendent que le port écoute vraiment.
+//  3.4.0 : installation automatique (ICTRLAutoSetup) — au premier lancement
+//  Note's ouvre SideStore tout seul pour le runner embarqué, puis monte la
+//  DDI, démarre le moteur et lance l'association dès qu'il est installé.
 //
 
 import Combine
@@ -221,7 +224,7 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Moteur iCTRL (touchers, arbre, saisie)"),
-                footer: Text("Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », OpenMinis, Apache-2.0) est INCLUS dans Note's : rien à télécharger. iOS n'autorise les touchers, la saisie et l'arbre d'accessibilité que dans une app XCUITest signée et installée à part (même l'app iCTRL ne peut pas l'installer elle-même). 1) « Installer le moteur iCTRL » ouvre SideStore : appuie sur « Install », il signe et installe le runner. 2) « Monter la DDI » (LocalDevVPN connecté et fichier d'appairage importé dans Note's). 3) « Démarrer le moteur », puis « Associer » et « Autoriser » dans la notification. Note's relaie ensuite les commandes (ictrl.call, /remote, macros).")
+                footer: Text("Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », OpenMinis, Apache-2.0) est INCLUS dans Note's : rien à télécharger. iOS n'autorise les touchers, la saisie et l'arbre d'accessibilité que dans une app XCUITest signée et installée à part (même l'app iCTRL ne peut pas l'installer elle-même). Au premier lancement, Note's ouvre SideStore tout seul : appuie sur « Install », c'est le seul geste qu'iOS impose en plus de l'installation de Note's. Au retour, Note's monte la DDI (LocalDevVPN connecté et fichier d'appairage importé), démarre le moteur et lance l'association automatiquement : tire la notification iCTRL et appuie sur « Autoriser ». Les boutons ci-dessous restent là pour recommencer à la main.")
             ) {
                 HStack {
                     Text("Runner embarqué")

@@ -12,6 +12,10 @@ import Intents
         // Serveur local iCTRL (127.0.0.1, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables.
         AutomationServer.shared.start()
+        // Moteur iCTRL (3.4.0) : au premier lancement, Note's ouvre SideStore tout
+        // seul pour installer le runner embarqué ; au retour, il monte la DDI,
+        // démarre le moteur et lance l'association automatiquement.
+        ICTRLAutoSetup.shared.activate()
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             // Fix launching app if user opens JIT waiting dialog and kills the app. Won't trigger normally.

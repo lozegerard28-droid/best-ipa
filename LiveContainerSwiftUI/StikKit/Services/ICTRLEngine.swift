@@ -36,6 +36,8 @@
 //  raisons — voir son NOTICE.md : anisette impossible sur iOS, .xctest au même
 //  bundle id que le runner). Note's monte aussi la DDI (tunnel StikKit +
 //  MountingProgress) avant de démarrer le runner : tout se fait depuis Note's.
+//  3.4.0 : ICTRLAutoSetup enchaîne tout seul SideStore (1er lancement), la DDI,
+//  le démarrage et l'association ; setInstallMessage() publie ses messages.
 //
 
 import Combine
@@ -119,6 +121,12 @@ final class ICTRLEngine: ObservableObject {
     private func onMain<T>(_ work: () -> T) -> T {
         if Thread.isMainThread { return work() }
         return DispatchQueue.main.sync(execute: work)
+    }
+
+    /// Message d'installation / de statut affiché dans l'écran « Contrôle à
+    /// distance » et dans /remote (utilisé aussi par ICTRLAutoSetup, 3.4.0).
+    func setInstallMessage(_ message: String) {
+        publish { self.installMessage = message }
     }
 
     // MARK: - Clé d'association

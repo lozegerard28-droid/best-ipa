@@ -373,6 +373,11 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.3.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.3.0 OK — Contrôle à distance : tuiles refaites + serveur local à écouteur unique (arrêt fiable)")
+          # 3.4.0 : installation automatique du moteur iCTRL (SideStore ouvert au premier lancement, puis DDI + démarrage + association).
+          for marker in (b"notes.ictrl.autoSetup.offeredInstall", "Installation automatique du moteur iCTRL".encode(), "Démarrage automatique du moteur iCTRL".encode(), "association automatique en cours".encode(), "Moteur iCTRL : installation et démarrage automatiques".encode(), "SideStore va s'ouvrir".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.4.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.4.0 OK — moteur iCTRL : SideStore au premier lancement, puis DDI + démarrage + association automatiques")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

@@ -112,7 +112,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 
   <div class="card">
     <h2>iCTRL — touchers, arbre, saisie <span id="icPill" class="pill">…</span></h2>
-    <p class="mut">Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », projet iCTRL, OpenMinis) est maintenant INCLUS dans Note's : « Installer le moteur » ouvre SideStore qui le signe et l'installe ; « Monter la DDI » prépare testmanagerd (tunnel de Note's) ; « Démarrer le moteur iCTRL » puis « Associer » (appuie sur « Autoriser » dans la notification sur l'iPhone). iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
+    <p class="mut">Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », projet iCTRL, OpenMinis) est INCLUS dans Note's. Au premier lancement, Note's ouvre SideStore tout seul : appuie sur « Install » (iOS impose que le moteur soit une app XCUITest signée à part). Au retour, Note's monte la DDI, démarre le moteur iCTRL et lance l'association automatiquement (appuie sur « Autoriser » dans la notification sur l'iPhone). Les boutons ci-dessous restent là pour recommencer à la main : « Installer le moteur » (SideStore), « Monter la DDI » (tunnel de Note's), « Démarrer le moteur iCTRL », « Associer ». iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
     <div class="row" style="margin:8px 0">
       <button id="btnIcInstall" class="primary">Installer le moteur</button>
       <button id="btnIcMount">Monter la DDI</button>
