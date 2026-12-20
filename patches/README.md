@@ -16,7 +16,13 @@ Contenu (GPL-2.0-or-later, comme Husk ; sources modifiées distribuées ici pour
    (reprise de la PR amont Leviidev/Husk#316, non fusionnée dans Husk 3.4).
 3. `translation-layer-next/husk-tl-bionic-str.c` — `strerror_r` : les numéros d'erreur Linux
    inconnus de Darwin ne font plus échouer OpenSSL (reprise de la PR amont Leviidev/Husk#259).
+4. `translation-layer-next/husk-tl-dvm-android.c` — compositeur du moteur Java (Note's 2.10.1) :
+   `tl_javaapp_set_view(w, h)` (appelé par Note's à chaque passe de layout) donne la taille réelle
+   de la vue en pixels ; la frame de l'app (Flutter, WebView…) et le bitmap des vues Java sont
+   dessinés dans cette taille, mis à l'échelle de l'écran Java `A.cfg` s'il diffère. Avant, le
+   viewport restait celui du lancement : une taille de lancement périmée laissait une bande non
+   peinte au bord (barre blanche au lancement). Journal unique `notes.tl.view.v3` en cas d'écart.
 
 Pour mettre à jour : modifier une copie des sources Husk 3.4, régénérer le diff avec les chemins
-`a/translation-layer-next/...` `b/translation-layer-next/...`, et vérifier que le marqueur
-`notes.tl.text.v2` reste présent dans le framework (garde CI).
+`a/translation-layer-next/...` `b/translation-layer-next/...`, et vérifier que les marqueurs
+`notes.tl.text.v2` et `notes.tl.view.v3` restent présents dans le framework (garde CI).

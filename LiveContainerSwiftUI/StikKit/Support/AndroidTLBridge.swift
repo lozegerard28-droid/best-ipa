@@ -232,6 +232,10 @@ func husk_java_set_host(_ keyboard: TLJavaKeyboardHandler?, _ set_clipboard: TLT
 @_silgen_name("husk_java_set_insets")
 func husk_java_set_insets(_ left: Int32, _ top: Int32, _ right: Int32, _ bottom: Int32, _ keyboard: Int32)
 
+/// Note's 2.10.1 : taille réelle de la vue (pixels) pour le compositeur du moteur Java.
+@_silgen_name("tl_javaapp_set_view")
+func husk_java_set_view(_ width: Int32, _ height: Int32)
+
 @_silgen_name("husk_java_set_night_mode")
 func husk_java_set_night_mode(_ night: Int32)
 

@@ -329,3 +329,62 @@
      return r ? tl_errno_to_guest(r) : 0;
  }
  static const char *b_strsignal(int sig)
+
+--- a/translation-layer-next/husk-tl-dvm-android.c
++++ b/translation-layer-next/husk-tl-dvm-android.c
+@@ -31,6 +31,16 @@
+ void tl_nwindow_configure(int w, int h, void *layer);
+ void *tl_nwindow_get(void);
+ 
++/* Note's 2.10.1 : taille reelle de la vue de Note's (pixels). Le compositeur dessine dans cette taille et met la frame du guest
++ * a l'echelle s'il a ete lance avec une autre taille : aucune bande de la couche ne reste non peinte. */
++static atomic_int g_view_w, g_view_h;
++void tl_javaapp_set_view(int w, int h) { atomic_store(&g_view_w, w > 0 ? w : 0); atomic_store(&g_view_h, h > 0 ? h : 0); }
++static void tl_view_size(int *w, int *h, int fw, int fh)
++{
++    int vw = atomic_load(&g_view_w), vh = atomic_load(&g_view_h);
++    *w = vw > 0 ? vw : fw; *h = vh > 0 ? vh : fh;
++}
++
+ static struct {
+     tl_javaapp_config cfg;
+     char apk[1024], data[512], ext[512], pkg[200], activity[260], application[260], frame_dir[512], angle_egl[600], angle_gles[600];
+@@ -864,7 +874,11 @@
+     void (*enableAttr)(uint32_t) = gl_fn("glEnableVertexAttribArray");
+     void (*draw)(uint32_t, int32_t, int32_t) = gl_fn("glDrawArrays");
+     void (*activeTex)(uint32_t) = gl_fn("glActiveTexture");
+-    viewport(x, vh - y - h, w, h);
++    /* Note's 2.10.1 : la frame de l'app (rectangle dans l'ecran Java A.cfg) est mise a l'echelle de la vue (vw x vh). */
++    int sw = A.cfg.width > 0 ? A.cfg.width : vw, sh = A.cfg.height > 0 ? A.cfg.height : vh;
++    int dx = (int)((long long)x * vw / sw), dw = (int)((long long)w * vw / sw);
++    int dy = (int)((long long)y * vh / sh), dh = (int)((long long)h * vh / sh);
++    viewport(dx, vh - dy - dh, dw, dh);
+     disable(0x0B71); disable(0x0B44); disable(0x0C11); disable(0x0B90); disable(0x0BE2);
+     useProgram(o->prog);
+     activeTex(0x84C0);
+@@ -1006,10 +1020,15 @@
+         bool app_fresh = q != app_seq;
+         app_seq = q;
+         if (drew || fresh || app_fresh) {
++            int vw, vh; tl_view_size(&vw, &vh, A.cfg.width, A.cfg.height);
++            if (vw != A.cfg.width || vh != A.cfg.height) {
++                static int lw, lh;
++                if (lw != vw || lh != vh) { lw = vw; lh = vh; tl_log_line("notes.tl.view.v3 : Java screen %dx%d, view %dx%d: the compositor fits the frame to the view", A.cfg.width, A.cfg.height, vw, vh); }
++            }
+             makeCurrent(dpy, surf, surf, ui);
+             if (!app) { clearColor(0, 0, 0, tl_web_any_visible() && !app_frame_on() ? 0 : 1); clear(0x4000); }     /* web views show through from under the screen */
+-            if (!app) app_frame_draw(&appov, &appup, A.cfg.width, A.cfg.height);
+-            if (tl_ui_has_frame()) ov_draw(&ov, A.cfg.width, A.cfg.height);
++            if (!app) app_frame_draw(&appov, &appup, vw, vh);
++            if (tl_ui_has_frame()) ov_draw(&ov, vw, vh);
+             swapBuffers(dpy, surf);
+             atomic_fetch_add(&A.frames, 1);
+         }
+@@ -1223,6 +1242,7 @@
+     if (A.gl_thread_started) { pthread_join(A.gl_thread, NULL); A.gl_thread_started = false; }
+     A.gl_started = false;
+     A.gl_view = NULL; A.gl_renderer = NULL; A.content = NULL;
++    atomic_store(&g_view_w, 0); atomic_store(&g_view_h, 0);
+     pthread_mutex_lock(&A.q_lock); A.qn = 0; pthread_mutex_unlock(&A.q_lock);
+     jvalue r;
+     if (tl_dvm_defines_class("husk/AppRunner")) tl_dvm_call_static("husk/AppRunner", "resetSession", "()V", NULL, &r);

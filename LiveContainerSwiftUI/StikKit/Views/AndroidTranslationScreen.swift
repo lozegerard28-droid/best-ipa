@@ -214,7 +214,17 @@ final class AndroidTLView: UIView, UIKeyInput {
         let h = Int((bounds.height * contentScaleFactor).rounded())
         // Unreal (MoltenVK) dimensionne lui-même la couche sur son swapchain.
         if !(engine == .ue4 && launched) { (layer as? CAMetalLayer)?.drawableSize = CGSize(width: w, height: h) }
-        if engine == .java { husk_java_set_insets(Int32((window?.safeAreaInsets.left ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.top ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.right ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.bottom ?? 0) * contentScaleFactor), 0) }
+        if engine == .java {
+            husk_java_set_insets(Int32((window?.safeAreaInsets.left ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.top ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.right ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.bottom ?? 0) * contentScaleFactor), 0)
+            // Note's 2.10.1 : le compositeur du moteur Java dessine toujours dans la
+            // taille réelle de la vue (pixels). Si l'écran Java a été lancé avec une
+            // autre taille, le guest est mis à l'échelle de la vue au lieu de laisser
+            // une bande jamais peinte au bord.
+            husk_java_set_view(Int32(w), Int32(h))
+            if launched, w != launchWidth || h != launchHeight {
+                logViewSizeChange(w, h)
+            }
+        }
         // Un jeu paysage doit démarrer une fois l'écran tourné ; passé 2 s on démarre quand même.
         if firstLayout == nil, window != nil {
             firstLayout = Date()
@@ -225,10 +235,15 @@ final class AndroidTLView: UIView, UIKeyInput {
         // pas encore finalisées laissait une bande jamais peinte au bord droit
         // (le guest gardait la largeur d'avant), corrigeable seulement en
         // changeant d'écran. Le démarrage forcé à 2,1 s reste la garde anti-blocage.
+        // Note's 2.10.1 : la vue doit aussi remplir toute la fenêtre : une taille
+        // transitoire (présentation, rotation) peut être identique sur 2 passes
+        // sans être la taille finale. La 2.8.8 ne vérifiait que la stabilité.
+        let windowSize = window?.bounds.size
+        let fillsWindow = windowSize.map { abs($0.width - bounds.width) < 1 && abs($0.height - bounds.height) < 1 } ?? false
         if w == lastLayoutWidth, h == lastLayoutHeight { stableSizes += 1 } else { stableSizes = 0; lastLayoutWidth = w; lastLayoutHeight = h }
         let settled = stableSizes >= 1
         let waited = firstLayout.map { Date().timeIntervalSince($0) > 2 } ?? false
-        let ready = ((portrait ? h > w : w > h) && settled) || waited
+        let ready = ((portrait ? h > w : w > h) && settled && fillsWindow) || waited
         if !launched, window != nil, ready { launch(width: w, height: h) }
     }
 
@@ -239,6 +254,18 @@ final class AndroidTLView: UIView, UIKeyInput {
     private var lastLayoutWidth = -1
     private var lastLayoutHeight = -1
     private var stableSizes = 0
+
+    // Note's 2.10.1 : taille (pixels) du lancement du moteur Java + trace unique
+    // si la vue change de taille ensuite (diagnostic dans le journal).
+    private var launchWidth = -1
+    private var launchHeight = -1
+    private var loggedSizeChange = false
+
+    private func logViewSizeChange(_ w: Int, _ h: Int) {
+        guard !loggedSizeChange else { return }
+        loggedSizeChange = true
+        LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : taille de l'écran changée après le lancement (\(launchWidth)x\(launchHeight) → \(w)x\(h)) — le moteur adapte l'affichage (notes.tl.view.v3).")
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -270,7 +297,10 @@ final class AndroidTLView: UIView, UIKeyInput {
         if st != TLUnityState.idle {
             if loaded == apk, st == TLUnityState.running {
                 LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : \(apk) déjà lancé, reprise de l'écran.")
-                if engine == .java { attachWebHost(fresh: false) }
+                if engine == .java {
+                    attachWebHost(fresh: false)
+                    husk_java_set_view(Int32(width), Int32(height))
+                }
                 return
             }
             LogManager.shared.addErrorLog("\(AndroidTranslationEngine.logMarker) : \(loaded ?? "une autre app") est encore chargé dans ce processus — un seul moteur par processus, redémarre Note's.")
@@ -281,7 +311,10 @@ final class AndroidTLView: UIView, UIKeyInput {
             try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try? session.setActive(true)
         }
-        LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : lancement \(apk) en \(width)x\(height) — moteur \(engine.rawValue).")
+        launchWidth = width
+        launchHeight = height
+        let winPx = window.map { "\(Int(($0.bounds.width * contentScaleFactor).rounded()))x\(Int(($0.bounds.height * contentScaleFactor).rounded()))" } ?? "?"
+        LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : lancement à taille finale \(apk) en \(width)x\(height) (fenêtre \(winPx)) — moteur \(engine.rawValue).")
 
         // Splits et packs d'assets de la même app.
         for extra in extraApks.prefix(3) { extra.withCString { husk_native_add_package($0) } }
@@ -319,6 +352,7 @@ final class AndroidTLView: UIView, UIKeyInput {
                             (resources + "/java-runtime").withCString { husk_java_set_runtime($0, Float(k)) }
                             husk_java_set_night_mode(traitCollection.userInterfaceStyle == .dark ? 1 : 0)
                             husk_java_set_insets(Int32(inset.left * k), Int32(inset.top * k), Int32(inset.right * k), Int32(inset.bottom * k), 0)
+                            husk_java_set_view(Int32(width), Int32(height))
                             attachWebHost(fresh: true)
                             started = husk_java_launch(apkC, dataC, layerPtr, Int32(width), Int32(height), angleC, caC)
                         case .gamemaker:
@@ -344,9 +378,10 @@ final class AndroidTLView: UIView, UIKeyInput {
         // insets au guest et resynchronise la drawable + le hôte WebView. Le
         // guest repeint ainsi tout l'écran même s'il a démarré avec une largeur
         // périmée (bande blanche au bord droit, avant seulement corrigée en
-        // changeant d'écran).
+        // changeant d'écran). Note's 2.10.1 : aussi à +2,2 s (les apps Flutter
+        // traduites mettent plus longtemps à faire leur premier rendu).
         if engine == .java {
-            for delay in [0.5, 1.2] {
+            for delay in [0.5, 1.2, 2.2] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self, self.window != nil else { return }
                     self.setNeedsLayout()

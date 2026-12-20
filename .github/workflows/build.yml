@@ -280,10 +280,10 @@ jobs:
                   raise SystemExit("TRANSLATION LAYER : marqueur absent du framework : " + marker.decode())
           print("guard translation layer OK — runtime natif (C Husk 3.4) + android-system + java-runtime embarqués")
           # Correctifs Note's 2.8.8 appliqués au runtime Husk 3.4 (patch patches/husk-tl-3.4-notes.patch).
-          for marker in (b"notes.tl.text.v2", b"readdir_r", b"Unknown error %d"):
+          for marker in (b"notes.tl.text.v2", b"notes.tl.view.v3", b"readdir_r", b"Unknown error %d"):
               if marker not in fw_binary:
                   raise SystemExit("CORRECTIFS TL Note's absents du framework : " + marker.decode("utf-8", "replace"))
-          print("guard correctifs TL Note's OK — texte (graisses/italiques/letterSpacing), readdir_r, strerror_r")
+          print("guard correctifs TL Note's OK — texte (graisses/italiques/letterSpacing), compositeur à la taille de la vue, readdir_r, strerror_r")
           for marker in (b"PrismDownloader", b"notes.prism.download", b"RouteSpeedSimulator", b"notes.gps.routespeed", b"notes.gps.osrm", b"notes.gps.preview", b"notes.gps.previewData", b"notes.gps.liveSpeed", b"notes.gps.minDistanceScale", b"notes.android.translation.jit"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.8.5 absent du framework : " + marker.decode())
@@ -327,6 +327,11 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.10.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.10.0 OK — moteur iCTRL + serveur local 8200 + macros")
+          # 2.10.1 : barre blanche au lancement du TL (moteur Java) — lancement à la taille finale de la fenêtre, compositeur à la taille de la vue.
+          for marker in (b"notes.tl.view.v3", "lancement à taille finale".encode(), "taille de l'écran changée après le lancement".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 2.10.1 absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 2.10.1 OK — TL Java : lancement à la taille finale + compositeur à la taille de la vue")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
