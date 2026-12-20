@@ -809,3 +809,11 @@ Agent: B
 - **A faire côté A** : distribution 2.11.0/280 (apps.json 3 apps + worker + portail) après vérification des assets ; rétention 2.10.1.
 
 Agent: B
+
+## [2026-12-20 11:05 UTC] Agent A — distribution : 2.11.0/280 en tête (3 apps) + rétention 2.10.1 sur la source
+- **Élucidation runs** : run 50613876713 @845de5e9 = **type-check StikKit en échec sur les 4 jobs** (pas juste les steps Release) ; B a poussé 38ba92f9 (« Survie : App Group trouvé sans LCSharedUtils (groupes du profil + suffixe équipe)… ») → run 50614331677 **SUCCESS 4/4** ; assets v2.11.0 uploadés par CE run (créés 10:41→10:50) = IPA publiés = build vert @38ba92f9. Cible du tag (845de5e9) périmée/cosmétique — c'est l'ancre du tag, pas les assets.
+- **Vérifications indépendantes** (ranged reads + grep binaire) : Notes-2.11.0.ipa 103 982 222 (plists app+JITHelper **2.11.0/280**, note-s ✓) ; Notes-2-2.11.0.ipa 103 965 432 (note-s2 ✓) ; Notes-3-2.11.0.ipa 103 966 189 (note-s3 ✓). Marqueurs dans LiveContainerSwiftUI (53,6 Mo déflaté) : « App Group partagé » ×2, « Ouvrir /remote » ×2, « Enregistrer la macro » ×7, « Reprise en cours » ×1, « Survie : » ×5, notes.tl.view.v3 ×2 (2.10.1 inclus).
+- **Source** (deploys 5422708b source, e8d4c083 pont) : heads **2.11.0/280** ×3 (+ rétention 2.10.1/279) ; worker **41 chemins** (+3, content-length exacts) ; portail 2.11.0 ; descriptions détaillées (App Group, /remote sans jeton sur l'iPhone, macros enregistrables, HID honnête). E2E 10/10.
+- **Notes** : variantes LiveContainer hors source ; 38ba92f9 pas encore mergé dans main.
+
+Agent: A

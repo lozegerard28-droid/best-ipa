@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.11.0",
+          "buildVersion": "280",
+          "date": "2026-12-20T10:32:00Z",
+          "localizedDescription": "**Note's 2.11.0** (280) — survie réparée + serveur iCTRL automatique + interface /remote\n\n• Survie multi-instance : l'écran déménage dans Outils › Survie › « Survie multi-instance ». Deux causes probables de la panne corrigées : le dossier partagé est maintenant celui de l'App Group de l'app (identique pour Note's, Note's 2 et Note's 3 — ligne verte « App Group partagé » ou orange si le partage échoue) ; l'appairage est déposé dans le dossier partagé et importé automatiquement par Note's 2 (plus besoin du fichier SideStore). La Console écrit des lignes « Survie : … ».\n• Serveur local iCTRL : démarre tout seul avec Note's et reste éveillé en arrière-plan (audio silencieux). « Ouvrir /remote » lance l'interface dans Safari — sans jeton (le lien le contient) : écran en direct (capture toutes les 4 s), apps (ouvrir / relancer), processus (fermer), attendre, capture, orientation, état de la survie.\n• Enregistrement des macros : cochez « Enregistrer la macro », chaque action faite avec les boutons s'ajoute comme étape ; retirez une étape, nommez, choisissez N fois ou boucle, enregistrez, lancez ou arrêtez. La liste des macros se charge, se lance et se supprime depuis la même page.\n• Touchers (HID) toujours pas disponibles avec la bibliothèque actuelle — c'est écrit clairement dans l'app. Le correctif de la barre blanche (2.10.1) est inclus.\n• Le serveur n'écoute que sur l'iPhone (127.0.0.1) : ouvrez /remote dans Safari SUR l'iPhone. Si Note's 2 a déjà pris le port 8200, l'autre Note's l'indique — ouvrez /remote depuis la première app.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.11.0.ipa",
+          "size": 103982222,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.10.1",
           "buildVersion": "279",
           "date": "2026-12-20T09:57:00Z",
@@ -443,11 +452,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.10.1",
-      "versionDate": "2026-12-20T09:57:00Z",
-      "versionDescription": "**Note's 2.10.1** (279) — correctif de la bande blanche au lancement du moteur Android (QHM)\n\n• Lancement à la taille finale : le moteur Java ne démarre plus que lorsque la vue remplit toute la fenêtre (en plus des 2 mesures identiques et du bon sens d'écran) — plus de démarrage sur une taille passagère (ouverture, rotation) qu'il gardait ensuite.\n• Compositeur temps réel : le rendu suit la taille réelle de la vue (patch C joint au runtime) ; si l'écran de l'app Android n'a pas la même taille, l'image est mise à l'échelle de la vue au lieu de laisser une bande non peinte au bord droit.\n• Journal : « lancement à taille finale … (fenêtre …) », « taille de l'écran changée après le lancement », marqueur notes.tl.view.v3.\n• Contenu 2.10.0 conservé : iCTRL (moteur natif, serveur local 127.0.0.1:8200, macros notes.macro/1), survie multi-instance du GPS, GPS hors ligne, Prism, JIT + diagnostic.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.10.1.ipa",
-      "size": 103952554
+      "version": "2.11.0",
+      "versionDate": "2026-12-20T10:32:00Z",
+      "versionDescription": "**Note's 2.11.0** (280) — survie réparée + serveur iCTRL automatique + interface /remote\n\n• Survie multi-instance : l'écran déménage dans Outils › Survie › « Survie multi-instance ». Deux causes probables de la panne corrigées : le dossier partagé est maintenant celui de l'App Group de l'app (identique pour Note's, Note's 2 et Note's 3 — ligne verte « App Group partagé » ou orange si le partage échoue) ; l'appairage est déposé dans le dossier partagé et importé automatiquement par Note's 2 (plus besoin du fichier SideStore). La Console écrit des lignes « Survie : … ».\n• Serveur local iCTRL : démarre tout seul avec Note's et reste éveillé en arrière-plan (audio silencieux). « Ouvrir /remote » lance l'interface dans Safari — sans jeton (le lien le contient) : écran en direct (capture toutes les 4 s), apps (ouvrir / relancer), processus (fermer), attendre, capture, orientation, état de la survie.\n• Enregistrement des macros : cochez « Enregistrer la macro », chaque action faite avec les boutons s'ajoute comme étape ; retirez une étape, nommez, choisissez N fois ou boucle, enregistrez, lancez ou arrêtez. La liste des macros se charge, se lance et se supprime depuis la même page.\n• Touchers (HID) toujours pas disponibles avec la bibliothèque actuelle — c'est écrit clairement dans l'app. Le correctif de la barre blanche (2.10.1) est inclus.\n• Le serveur n'écoute que sur l'iPhone (127.0.0.1) : ouvrez /remote dans Safari SUR l'iPhone. Si Note's 2 a déjà pris le port 8200, l'autre Note's l'indique — ouvrez /remote depuis la première app.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.11.0.ipa",
+      "size": 103982222
     },
     {
       "name": "Note's 2",
@@ -459,12 +468,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.10.1",
-      "versionDate": "2026-12-20T09:57:00Z",
-      "versionDescription": "**Note's 2 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.10.1.ipa",
-      "size": 103935878,
+      "version": "2.11.0",
+      "versionDate": "2026-12-20T10:32:00Z",
+      "versionDescription": "**Note's 2 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 2 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.11.0.ipa",
+      "size": 103965432,
       "versions": [
+        {
+          "version": "2.11.0",
+          "buildVersion": "280",
+          "date": "2026-12-20T10:32:00Z",
+          "localizedDescription": "**Note's 2 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 2 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.11.0.ipa",
+          "size": 103965432,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.10.1",
           "buildVersion": "279",
@@ -513,12 +531,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "2.10.1",
-      "versionDate": "2026-12-20T09:57:00Z",
-      "versionDescription": "**Note's 3 2.10.1** (279) — correctif de la bande blanche : moteur Java lancé uniquement à la taille finale de la fenêtre + compositeur qui suit la taille réelle de la vue (mise à l'échelle au lieu de bande non peinte). Contenu 2.10.0 : iCTRL (serveur local, macros), survie multi-instance du GPS.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.10.1.ipa",
-      "size": 103935722,
+      "version": "2.11.0",
+      "versionDate": "2026-12-20T10:32:00Z",
+      "versionDescription": "**Note's 3 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 3 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.11.0.ipa",
+      "size": 103966189,
       "versions": [
+        {
+          "version": "2.11.0",
+          "buildVersion": "280",
+          "date": "2026-12-20T10:32:00Z",
+          "localizedDescription": "**Note's 3 2.11.0** (280) — survie réparée (App Group partagé + appairage importé automatiquement), écran Survie déménagé dans Outils ; serveur iCTRL automatique + interface /remote dans Safari (écran en direct, apps, processus, macros enregistrables). Touchers HID pas encore disponibles. Installez Note's 3 EN PLUS de Note's : l'instance de secours reprend le GPS si l'instance pilote est fermée.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.11.0.ipa",
+          "size": 103966189,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "2.10.1",
           "buildVersion": "279",
