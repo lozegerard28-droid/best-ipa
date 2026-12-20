@@ -259,19 +259,36 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     /// S'assure que cette variante a un fichier d'appairage pour simuler la
-    /// position : le fichier local, sinon un fichier trouvé dans les conteneurs
-    /// SideStore/AltStore partagés (importé localement).
+    /// position : le fichier local, sinon la copie partagée dans le dossier
+    /// Survie de l'App Group (déposée par la variante propriétaire), sinon un
+    /// fichier trouvé dans les conteneurs SideStore/AltStore. Copié localement.
     @discardableResult
     func ensurePairingAvailable() -> Bool {
         let destination = PairingFileStore.url
         if FileManager.default.fileExists(atPath: destination.path) { return true }
-        for candidate in PairingFileStore.sideStorePairingURLs() {
+        var candidates: [URL] = []
+        if let shared = registryURL?.appendingPathComponent("pairingFile.plist") {
+            candidates.append(shared)
+        }
+        candidates.append(contentsOf: PairingFileStore.sideStorePairingURLs())
+        for candidate in candidates {
             if let summary = try? PairingFileStore.replace(with: candidate) {
                 LogManager.shared.addInfoLog("Survie : fichier d'appairage importé (\(candidate.lastPathComponent), \(summary.kindLabel)) sur \(Self.ownLabel).")
                 return true
             }
         }
         return false
+    }
+
+    /// Dépose une copie du fichier d'appairage dans le dossier Survie de l'App
+    /// Group (accès limité aux apps de la même équipe) : la variante de secours
+    /// peut ainsi simuler la position sans import manuel.
+    private func sharePairingFileForStandbys() {
+        guard let shared = registryURL?.appendingPathComponent("pairingFile.plist") else { return }
+        let local = PairingFileStore.url
+        guard FileManager.default.fileExists(atPath: local.path) else { return }
+        if FileManager.default.fileExists(atPath: shared.path) { return }
+        try? FileManager.default.copyItem(at: local, to: shared)
     }
 
     /// État lisible par le serveur local (RPC `survie.state`).
@@ -317,6 +334,7 @@ final class SurvieCoordinator: ObservableObject {
         lastEvent = "Session partagée — \(Self.ownLabel) propriétaire"
         ensureTimer()
         LogManager.shared.addInfoLog("Survie : session ouverte par \(Self.ownLabel) — \(Self.kindLabel(session.kind)) (registre : \(registryLabel)).")
+        sharePairingFileForStandbys()
         wakePeers(sessionID: session.id)
     }
 
@@ -650,29 +668,52 @@ final class SurvieCoordinator: ObservableObject {
 
     // MARK: - Fichiers partagés (App Group)
 
-    /// App Groups autorisés pour cette app, lus dans le profil de provisionnement
-    /// embarqué (`embedded.mobileprovision`) — mêmes groupes pour toutes les variantes Note's.
-    private static func appGroupIdentifiers() -> [String] {
+    /// Plist du profil de provisionnement embarqué (`embedded.mobileprovision`).
+    private static func profilePlist() -> [String: Any]? {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
               let data = try? Data(contentsOf: url),
               let start = data.range(of: Data("<?xml".utf8)),
               let end = data.range(of: Data("</plist>".utf8), options: .backwards),
               start.lowerBound < end.upperBound else {
-            return []
+            return nil
         }
         let plistData = data.subdata(in: start.lowerBound..<end.upperBound)
-        guard let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
-              let entitlements = plist["Entitlements"] as? [String: Any],
-              let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
-            return []
-        }
-        return groups
+        return try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any]
     }
 
-    /// Cherche le dossier partagé entre les variantes Note's : d'abord le
-    /// conteneur App Group de LiveContainer (LCSharedUtils.appGroupPath, le même
-    /// pour toutes les variantes signées avec la même équipe), puis les groupes
-    /// lus dans le profil embarqué, puis un repli local (non partagé).
+    /// Identifiants App Group candidats pour cette app (les mêmes pour toutes les
+    /// variantes Note's signées avec la même équipe) : groupes du profil embarqué,
+    /// puis `group.com.SideStore.SideStore.<équipe>` / `group.com.rileytestut.AltStore.<équipe>`
+    /// (convention de LiveContainer), puis noms sans suffixe.
+    /// `containerURL(forSecurityApplicationGroupIdentifier:)` ne renvoie un
+    /// conteneur que pour un groupe réellement autorisé pour cette app.
+    private static func appGroupIdentifiers() -> [String] {
+        let profile = profilePlist()
+        let entitlements = profile?["Entitlements"] as? [String: Any]
+        var groups: [String] = []
+        if let list = entitlements?["com.apple.security.application-groups"] as? [String] {
+            groups.append(contentsOf: list)
+        }
+        var teamID: String?
+        if let appID = entitlements?["application-identifier"] as? String, let dot = appID.firstIndex(of: ".") {
+            teamID = String(appID[..<dot])
+        }
+        if teamID == nil, let teams = profile?["TeamIdentifier"] as? [String] {
+            teamID = teams.first
+        }
+        if let teamID, !teamID.isEmpty {
+            groups.append("group.com.SideStore.SideStore." + teamID)
+            groups.append("group.com.rileytestut.AltStore." + teamID)
+        }
+        groups.append("group.com.SideStore.SideStore")
+        groups.append("group.com.rileytestut.AltStore")
+        var seen = Set<String>()
+        return groups.filter { seen.insert($0).inserted }
+    }
+
+    /// Cherche le dossier partagé entre les variantes Note's : le conteneur d'un
+    /// App Group autorisé à cette app (le même pour toutes les variantes de
+    /// l'équipe), sinon un repli local (non partagé).
     private static func resolveRegistryDirectory() -> (url: URL?, label: String) {
         let fileManager = FileManager.default
         func prepare(_ container: URL, label: String) -> (url: URL?, label: String) {
@@ -682,16 +723,7 @@ final class SurvieCoordinator: ObservableObject {
             }
             return (nil, "Indisponible")
         }
-        if let container = LCSharedUtils.appGroupPath() {
-            let groupID = LCSharedUtils.appGroupID()
-            return prepare(container, label: "App Group partagé (\(groupID))")
-        }
         for groupID in appGroupIdentifiers() {
-            if let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-                return prepare(container, label: "App Group partagé (\(groupID))")
-            }
-        }
-        for groupID in ["group.com.SideStore.SideStore", "group.com.rileytestut.AltStore"] {
             if let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
                 return prepare(container, label: "App Group partagé (\(groupID))")
             }
