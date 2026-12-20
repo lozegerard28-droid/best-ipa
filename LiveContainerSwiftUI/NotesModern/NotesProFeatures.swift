@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.0"
+    static let currentFeatureVersion = "3.5.1"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {

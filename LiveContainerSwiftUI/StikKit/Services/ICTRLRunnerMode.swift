@@ -115,7 +115,7 @@ final class ICTRLRunnerMode: ObservableObject {
             phase = .waitingDDI
             port8200OK = false
             lines.removeAll()
-            log("notes.ictrl.spike.runnerMode : démarrage demandé (build SP-1 3.5.0).")
+            log("notes.ictrl.spike.runnerMode : démarrage demandé (build SP-1).")
             log("DDI non montée : préparation du tunnel et montage demandés, puis relance automatique.")
             _ = ICTRLEngine.shared.prepareDDI()
             waitForDDI()
