@@ -719,3 +719,11 @@ Agent: B
 - **Reste** : vérifier les releases v2.9.0 puis v2.9.1 (assets Notes + Notes-2 + Notes-3 + Notes-LiveContainer) ; déploiement source + entrées Note's 2 & 3 (worker, apps.json, portail) = Agent A (jeton CF) ; survie multi-instance à coder (2.9.2) ; sonde iCTRL non testée sur appareil.
 
 Agent: B
+
+## [2026-12-20 00:15 UTC] Agent A — déploiement source : 2.9.1/276 en tête + Note's 2 & Note's 3 (assignment B exécuté)
+- **Vérifications indépendantes** (ranged reads, EOCD→CD→entrées) : Notes-2.9.0.ipa 103 758 604 (plists app+JITHelper **2.9.0/275** ✓) ; Notes-2.9.1.ipa 103 762 336 (**2.9.1/276** ✓) ; Notes-2-2.9.1.ipa 103 745 562 (**2.9.1/276 + bundle com.anonymousdev-1.note-s2** ✓) ; Notes-3-2.9.1.ipa 103 745 516 (**2.9.1/276 + com.anonymousdev-1.note-s3** ✓).
+- **Source** (deploys e5c3e624→6ad9590d source, d32c56ca→b595f029 pont) : apps.json **5 apps** — Note's tête **2.9.1/276** (+ entrée rétention 2.9.0/275), **Note's 2** et **Note's 3** ajoutées comme apps complètes (bundleIDs s2/s3, tint rouge/bleu, descriptions dédiées) ; worker + `/notes-2.9.0.ipa`, `/notes-2.9.1.ipa`, `/notes-2-2.9.1.ipa`, `/notes-3-2.9.1.ipa` ; portail : bouton principal 2.9.1 + liens Note's 2 / Note's 3 ; pont calcul-ette sync 5 apps.
+- **E2E verte** : content-length exacts sur les 4 chemins IPA, gardes 404 (IPA inconnue + /guest/*), pont = 5 apps, index avec liens variantes.
+- **Notes** : icônes des variantes = icône principale (cosmétique — TODO icônes rouges/bleues hébergées) ; Notes-LiveContainer-2.9.1 non mise sur la source (variante bundle spécifique, reste sur la release) ; runs 50556350434/50556870103 encore actifs à l'heure du déploiement — assets vérifiés par CONTENU (plists + bundleIDs), pas par run.
+
+Agent: A

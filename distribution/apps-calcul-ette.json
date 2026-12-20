@@ -155,6 +155,42 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "2.9.1",
+          "buildVersion": "276",
+          "date": "2026-12-20T00:08:37Z",
+          "localizedDescription": "**Note's 2.9.1** (276) — sonde iCTRL + Note's 2 & Note's 3 disponibles\n\n• NOUVEAU — Outils › Automatisation › Contrôle à distance (iCTRL) : diagnostic complet sur l'appareil (tunnel, services natifs iOS 27, capture d'écran, AppService, orientation SpringBoard) — première étape du plan iCTRL validé ; le moteur complet arrive en 2.9.x, les macros (enregistrer/rejouer en boucle) en 2.10.\n• Cette version est publiée avec ses variantes : Note's 2 (chapeau rouge) et Note's 3 (chapeau bleu) — installez-en plusieurs pour que les tâches en cours (GPS, futur iCTRL) survivent quand une instance est fermée (bascule multi-instance en préparation).\n• Contenu 2.8.x conservé : translation layer texte net + qualité réglable, correction de la bande blanche au bord droit, GPS carte + hors ligne, Prism, JIT + diagnostic, appairage.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.9.1.ipa",
+          "size": 103762336,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.9.0",
+          "buildVersion": "275",
+          "date": "2026-12-20T00:08:37Z",
+          "localizedDescription": "**Note's 2.9.0** (275) — sonde « Contrôle à distance (iCTRL) »\n\n• Outils › Automatisation › Contrôle à distance : écran de diagnostic qui vérifie sur l'appareil le tunnel, les services natifs iOS 27 (accessibilité, touchers, capture, presse-papiers, écran, apps), une capture d'écran réelle et l'orientation — verdict vert/rouge par ligne.\n• Aucune action réseau risquée : la sonde ne lance aucun serveur. Sert à valider iOS 27.3 avant le moteur iCTRL complet.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.9.0.ipa",
+          "size": 103758604,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.8.8",
+          "buildVersion": "274",
+          "date": "2026-12-19T23:28:57Z",
+          "localizedDescription": "**Note's 2.8.8** (274) — Correction : bande blanche au bord droit du translation layer\n\n• CORRIGÉ (app Java comme QHM, portrait, certains écrans) : le premier rendu pouvait démarrer avec la largeur de l'écran d'avant l'installation plein écran — la bande droite restait jamais peinte (blanche) jusqu'à un changement d'écran. Désormais le rendu ne démarre qu'avec une taille confirmée stable, et une resynchronisation automatique peu après le lancement garantit que tout l'écran est repeint (plus besoin de changer d'écran).\n• Le contenu de la 2.8.7 est conservé : texte net (résolution native + qualité réglable), graisses/italique réelles, retours à la ligne propres, messages clairs pour les APK non pris en charge, GPS, Prism, JIT, appairage.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.8.ipa",
+          "size": 103735145,
+          "minOSVersion": "15.0"
+        },
+        {
+          "version": "2.8.7",
+          "buildVersion": "273",
+          "date": "2026-12-19T23:02:21Z",
+          "localizedDescription": "**Note's 2.8.7** (273) — renumérotation de la 2.8.6 canonique (texte net + patchs TL)\n\n• MÊME CONTENU que la 2.8.6 (272) de B : texte net (résolution native par défaut + qualité réglable), graisses/italique réelles des polices Roboto, retours à la ligne propres, readdir_r/strerror_r, messages clairs pour les APK non pris en charge (x86/web/sans code), apps Java et ARM 32-bit.\n• POURQUOI CETTE VERSION : la collision A/B du 19/12 a produit deux builds différents sous le même numéro 2.8.6/272 — les appareils qui ont installé le premier candidat ne voyaient aucune mise à jour. La 2.8.7/273 (même code exact) force la proposition de mise à jour pour tous.\n• Snapchat : non supporté (Play Integrity / attestation matérielle).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.7.ipa",
+          "size": 103732293,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "2.8.6",
           "buildVersion": "272",
           "date": "2026-12-19T22:20:00Z",
@@ -380,11 +416,65 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "2.8.6",
-      "versionDate": "2026-12-19T22:20:00Z",
-      "versionDescription": "**Note's 2.8.6** (272) — texte du translation layer net + qualité réglable, au-delà de Husk 3.4\n\n• Résolution native par défaut (3× sur iPhone Pro) : texte net. Menu « Qualité » dans la barre du TL + section « Résolution de rendu » dans Réglages › Android (Native, 2×, 1,5×, 1×).\n• Patchs C du runtime Husk 3.4 : polices variables Roboto (wght + ital), gras synthétique, letterSpacing dans les retours à la ligne, readdir_r/readdir64_r, strerror_r.\n• Messages clairs pour les APK non pris en charge ; ARM 32 bits traduit (« 32 bits traduit ») et apps Java prises en charge. Snapchat non supporté.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.8.6.ipa",
-      "size": 103732358
+      "version": "2.9.1",
+      "versionDate": "2026-12-20T00:08:37Z",
+      "versionDescription": "**Note's 2.9.1** (276) — sonde iCTRL + Note's 2 & Note's 3 disponibles\n\n• NOUVEAU — Outils › Automatisation › Contrôle à distance (iCTRL) : diagnostic complet sur l'appareil (tunnel, services natifs iOS 27, capture d'écran, AppService, orientation SpringBoard) — première étape du plan iCTRL validé ; le moteur complet arrive en 2.9.x, les macros (enregistrer/rejouer en boucle) en 2.10.\n• Cette version est publiée avec ses variantes : Note's 2 (chapeau rouge) et Note's 3 (chapeau bleu) — installez-en plusieurs pour que les tâches en cours (GPS, futur iCTRL) survivent quand une instance est fermée (bascule multi-instance en préparation).\n• Contenu 2.8.x conservé : translation layer texte net + qualité réglable, correction de la bande blanche au bord droit, GPS carte + hors ligne, Prism, JIT + diagnostic, appairage.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2.9.1.ipa",
+      "size": 103762336
+    },
+    {
+      "name": "Note's 2",
+      "bundleIdentifier": "com.anonymousdev-1.note-s2",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Variante de Note's — même app, autre bundle, pour la survie multi-instance.",
+      "localizedDescription": "**Note's 2 2.9.1** (276) — variante chapeau rouge du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 2 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : rouge. Bundle : com.anonymousdev-1.note-s2.",
+      "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
+      "tintColor": "#FF3B30",
+      "category": "utilities",
+      "website": "https://anonymousdev-1.pages.dev",
+      "version": "2.9.1",
+      "versionDate": "2026-12-20T00:13:04Z",
+      "versionDescription": "**Note's 2 2.9.1** (276) — variante chapeau rouge du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 2 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : rouge. Bundle : com.anonymousdev-1.note-s2.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.9.1.ipa",
+      "size": 103745562,
+      "versions": [
+        {
+          "version": "2.9.1",
+          "buildVersion": "276",
+          "date": "2026-12-20T00:13:04Z",
+          "localizedDescription": "**Note's 2 2.9.1** (276) — variante chapeau rouge du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 2 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : rouge. Bundle : com.anonymousdev-1.note-s2.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-2.9.1.ipa",
+          "size": 103745562,
+          "minOSVersion": "15.0"
+        }
+      ]
+    },
+    {
+      "name": "Note's 3",
+      "bundleIdentifier": "com.anonymousdev-1.note-s3",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Variante de Note's — même app, autre bundle, pour la survie multi-instance.",
+      "localizedDescription": "**Note's 3 2.9.1** (276) — variante chapeau bleu du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 3 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : bleu. Bundle : com.anonymousdev-1.note-s3.",
+      "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "website": "https://anonymousdev-1.pages.dev",
+      "version": "2.9.1",
+      "versionDate": "2026-12-20T00:13:04Z",
+      "versionDescription": "**Note's 3 2.9.1** (276) — variante chapeau bleu du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 3 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : bleu. Bundle : com.anonymousdev-1.note-s3.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.9.1.ipa",
+      "size": 103745516,
+      "versions": [
+        {
+          "version": "2.9.1",
+          "buildVersion": "276",
+          "date": "2026-12-20T00:13:04Z",
+          "localizedDescription": "**Note's 3 2.9.1** (276) — variante chapeau bleu du Note's principal\n\n• Identique à Note's 2.9.1 : translation layer texte net + qualité réglable, GPS, Prism, JIT + diagnostic, appairage, sonde iCTRL.\n• UTILITÉ : installez Note's 3 EN PLUS de Note's (et de la troisième variante) — les tâches en cours (GPS spoofer, futur iCTRL en boucle) pourront basculer sur une autre instance quand celle-ci est fermée (bascule multi-instance en préparation).\n• Icône : bleu. Bundle : com.anonymousdev-1.note-s3.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-2.9.1.ipa",
+          "size": 103745516,
+          "minOSVersion": "15.0"
+        }
+      ]
     }
   ]
 }
