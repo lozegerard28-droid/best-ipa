@@ -100,7 +100,7 @@ final class SurvieRelay {
                         self.listener = candidate
                     }
                     let callback = self.onReady
-                    DispatchQueue.main.async { callback?(number) }
+                    DispatchQueue.main.async { callback?(boundPort) }
                 case .failed, .cancelled:
                     candidate.cancel()
                     self.lock.notesLocked {
