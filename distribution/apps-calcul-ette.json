@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.0",
+          "buildVersion": "286",
+          "date": "2026-12-20T22:36:00Z",
+          "localizedDescription": "**Note's 3.5.0** (286) — BUILD D'ESSAI SP-1 : Note's héberge lui-même le moteur iCTRL\n\n• Le moteur (runner XCUITest officiel) est maintenant exécuté DANS Note's : plus de seconde app, plus d'install SideStore pour le moteur. Outils › Contrôle à distance › « Démarrer le mode runner (SP-1) » : sonde → session XCTest → code iOS si demandé → bannière « Automation Running » → puis /whoami sur 127.0.0.1:8200 doit répondre → tirez la notification iCTRL → « Autoriser » → toucher via /remote. Chaque étape s'affiche dans la section et dans Console › App ([Mode runner] …).\n• BUILD D'ESSAI non prouvée sur appareil (publiée à la demande de l'owner pour permettre le test) : si le mode runner échoue, collez les lignes [Mode runner] ; les boutons manuels 3.4.0 restent (Install dans SideStore) et le runner séparé est conservé en repli dans l'IPA.\n• Prérequis : LocalDevVPN connecté, fichier d'appairage importé, ancien moteur séparé arrêté (port 8200 libre).\n• Tout le reste est conservé : /remote, macros, survie en relais local, correctifs barre blanche.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.0.ipa",
+          "size": 107351327,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.4.0",
           "buildVersion": "285",
           "date": "2026-12-20T21:14:00Z",
@@ -497,11 +506,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.4.0",
-      "versionDate": "2026-12-20T21:14:00Z",
-      "versionDescription": "**Note's 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques\n\n• Ce qui change : au premier lancement, Note's ouvre SideStore TOUT SEUL sur l'installation du moteur (déjà inclus dans l'app) — tu appuies une seule fois sur « Install ». Au retour dans Note's, tout s'enchaîne sans bouton : montage de la DDI, démarrage du moteur, puis demande d'association — il ne reste qu'à tirer la notification iCTRL et appuyer sur « Autoriser ». Si le moteur est déjà installé, l'enchaînement démarre dès l'ouverture de Note's. Une seule tentative automatique (pas de boucle) ; les boutons manuels restent.\n• Toujours imposé par iOS : le moteur est un runner XCUITest — il doit être une app signée et installée à part, et SideStore n'installe qu'une app par appui sur « Install ». Rien dans Note's ne peut contourner cette règle.\n• Prérequis : SideStore récent, LocalDevVPN connecté + fichier d'appairage importé dans Note's, et une place libre (SideStore + Note's + moteur = 3 apps avec un compte gratuit).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.4.0.ipa",
-      "size": 105757399
+      "version": "3.5.0",
+      "versionDate": "2026-12-20T22:36:00Z",
+      "versionDescription": "**Note's 3.5.0** (286) — BUILD D'ESSAI SP-1 : Note's héberge lui-même le moteur iCTRL\n\n• Le moteur (runner XCUITest officiel) est maintenant exécuté DANS Note's : plus de seconde app, plus d'install SideStore pour le moteur. Outils › Contrôle à distance › « Démarrer le mode runner (SP-1) » : sonde → session XCTest → code iOS si demandé → bannière « Automation Running » → puis /whoami sur 127.0.0.1:8200 doit répondre → tirez la notification iCTRL → « Autoriser » → toucher via /remote. Chaque étape s'affiche dans la section et dans Console › App ([Mode runner] …).\n• BUILD D'ESSAI non prouvée sur appareil (publiée à la demande de l'owner pour permettre le test) : si le mode runner échoue, collez les lignes [Mode runner] ; les boutons manuels 3.4.0 restent (Install dans SideStore) et le runner séparé est conservé en repli dans l'IPA.\n• Prérequis : LocalDevVPN connecté, fichier d'appairage importé, ancien moteur séparé arrêté (port 8200 libre).\n• Tout le reste est conservé : /remote, macros, survie en relais local, correctifs barre blanche.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.0.ipa",
+      "size": 107351327
     },
     {
       "name": "Note's 2",
@@ -513,12 +522,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.4.0",
-      "versionDate": "2026-12-20T21:14:00Z",
-      "versionDescription": "**Note's 2 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.4.0.ipa",
-      "size": 105740714,
+      "version": "3.5.0",
+      "versionDate": "2026-12-20T22:36:00Z",
+      "versionDescription": "**Note's 2 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.0.ipa",
+      "size": 107334548,
       "versions": [
+        {
+          "version": "3.5.0",
+          "buildVersion": "286",
+          "date": "2026-12-20T22:36:00Z",
+          "localizedDescription": "**Note's 2 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.0.ipa",
+          "size": 107334548,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.4.0",
           "buildVersion": "285",
@@ -621,12 +639,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.4.0",
-      "versionDate": "2026-12-20T21:14:00Z",
-      "versionDescription": "**Note's 3 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.4.0.ipa",
-      "size": 105740558,
+      "version": "3.5.0",
+      "versionDate": "2026-12-20T22:36:00Z",
+      "versionDescription": "**Note's 3 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.0.ipa",
+      "size": 107334447,
       "versions": [
+        {
+          "version": "3.5.0",
+          "buildVersion": "286",
+          "date": "2026-12-20T22:36:00Z",
+          "localizedDescription": "**Note's 3 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.0.ipa",
+          "size": 107334447,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.4.0",
           "buildVersion": "285",

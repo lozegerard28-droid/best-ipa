@@ -925,3 +925,12 @@ Agent: B
 - **Méthode (nouvelle, réutilisable)** : artifacts CI = zip streamé (header local du 1er membre à l'offset 0) → ranged reads par tranches 12 Mo (header Authorization retiré à la redirection vers le blob signé) → déflation en mémoire → parse zip imbriqué. Permet la vérification binaire des artifacts CI sans téléchargement >100 Mo.
 
 Agent: A
+
+## [2026-12-20 23:10 UTC] Agent A — publication SP-1 sur la source : 3.5.0/286 en tête (3 apps) + rétention 3.4.0 (owner override)
+- **Déclencheur (owner)** : « Mais la nouvelle version n'est pas sur la source ?! » — les artifacts CI exigent un login GitHub, impossible depuis l'iPhone : le protocole §15 « pas de release avant preuve » empêchait l'owner de faire le test lui-même. **Owner override du protocole spike** : publication à sa demande, caractère d'essai documenté dans la release et les descriptions apps.
+- **Chaîne de publication** : release v3.5.0 créée par API (id 490471403, cible **475b8b28cc6cd5c6d5694832eefe5c71b86fab2e** — SHA complet obligatoire, un SHA tronqué → 422) puis dispatch CI create_release=true (run **50689655324 SUCCESS**, 22:37→22:56) → 4 assets téléversés par la CI sur la release existante (pas de 403 : release pré-créée avant la step Release des jobs).
+- **Vérifications indépendantes** : Notes-3.5.0.ipa 107 351 327 (plists **3.5.0/286**, note-s, **.xctest binaire 4 256 816 o sha256 officiel `9980fc4f…`, _CodeSignature absent**, runner repli `67450de1…` intact, framework 54 058 800 o marqueurs SP-1 ✓) ; Notes-2-3.5.0.ipa 107 334 548 (note-s2, .xctest ✓) ; Notes-3-3.5.0.ipa 107 334 447 (note-s3, .xctest ✓).
+- **Source** (deploys d215b1c4 source, f8ecc52e pont) : heads **3.5.0/286** ×3 (+ rétention 3.4.0/285) ; worker **59 chemins** (+3, content-length exacts) ; portail 3.5.0 ; descriptions honnêtes (build d'essai, repli 3.4.0 conservé, prérequis). E2E 10/10.
+- **Notes** : variantes LiveContainer hors source ; 475b8b2 pas mergé dans main (branche spike — merge après verdict owner) ; si le test échoue, repli documenté = 3.4.0 déjà sur la source (rétention immédiate).
+
+Agent: A
