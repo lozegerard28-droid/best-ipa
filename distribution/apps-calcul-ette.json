@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.4.0",
+          "buildVersion": "285",
+          "date": "2026-12-20T21:14:00Z",
+          "localizedDescription": "**Note's 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques\n\n• Ce qui change : au premier lancement, Note's ouvre SideStore TOUT SEUL sur l'installation du moteur (déjà inclus dans l'app) — tu appuies une seule fois sur « Install ». Au retour dans Note's, tout s'enchaîne sans bouton : montage de la DDI, démarrage du moteur, puis demande d'association — il ne reste qu'à tirer la notification iCTRL et appuyer sur « Autoriser ». Si le moteur est déjà installé, l'enchaînement démarre dès l'ouverture de Note's. Une seule tentative automatique (pas de boucle) ; les boutons manuels restent.\n• Toujours imposé par iOS : le moteur est un runner XCUITest — il doit être une app signée et installée à part, et SideStore n'installe qu'une app par appui sur « Install ». Rien dans Note's ne peut contourner cette règle.\n• Prérequis : SideStore récent, LocalDevVPN connecté + fichier d'appairage importé dans Note's, et une place libre (SideStore + Note's + moteur = 3 apps avec un compte gratuit).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.4.0.ipa",
+          "size": 105757399,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.3.0",
           "buildVersion": "284",
           "date": "2026-12-20T14:01:00Z",
@@ -488,11 +497,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.3.0",
-      "versionDate": "2026-12-20T14:01:00Z",
-      "versionDescription": "**Note's 3.3.0** (284) — Contrôle à distance refait : boutons propres + arrêt du serveur réparé\n\n• Boutons refaits : tuiles en grille 2 colonnes (icône au-dessus, libellé sur une ligne) et barres pleine largeur — fini le texte cassé verticalement.\n• « Arrêter le serveur local » réparé : deux démarrages rapprochés créaient deux écouteurs sur le port ; un seul écouteur maintenant, l'arrêt coupe tout, et l'écran ne relance plus le serveur arrêté exprès. « Ouvrir /remote » et « Installer le moteur » attendent que le port écoute vraiment.\n• Moteur iCTRL : il est DÉJÀ inclus dans l'app (3.2.0) — mais iOS n'exécute les touchers que dans un runner de test signé et installé à part : le seul geste reste « Install » dans SideStore (limites vérifiées dans les sources iCTRL et SideStore ; le texte de l'écran le dit clairement maintenant).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.3.0.ipa",
-      "size": 105749179
+      "version": "3.4.0",
+      "versionDate": "2026-12-20T21:14:00Z",
+      "versionDescription": "**Note's 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques\n\n• Ce qui change : au premier lancement, Note's ouvre SideStore TOUT SEUL sur l'installation du moteur (déjà inclus dans l'app) — tu appuies une seule fois sur « Install ». Au retour dans Note's, tout s'enchaîne sans bouton : montage de la DDI, démarrage du moteur, puis demande d'association — il ne reste qu'à tirer la notification iCTRL et appuyer sur « Autoriser ». Si le moteur est déjà installé, l'enchaînement démarre dès l'ouverture de Note's. Une seule tentative automatique (pas de boucle) ; les boutons manuels restent.\n• Toujours imposé par iOS : le moteur est un runner XCUITest — il doit être une app signée et installée à part, et SideStore n'installe qu'une app par appui sur « Install ». Rien dans Note's ne peut contourner cette règle.\n• Prérequis : SideStore récent, LocalDevVPN connecté + fichier d'appairage importé dans Note's, et une place libre (SideStore + Note's + moteur = 3 apps avec un compte gratuit).\n• Tout le reste est conservé : /remote (pavé tactile, saisie, Maison, arbre), macros étape ictrl, survie en relais local, correctifs barre blanche.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.4.0.ipa",
+      "size": 105757399
     },
     {
       "name": "Note's 2",
@@ -504,12 +513,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.3.0",
-      "versionDate": "2026-12-20T14:01:00Z",
-      "versionDescription": "**Note's 2 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.3.0.ipa",
-      "size": 105732494,
+      "version": "3.4.0",
+      "versionDate": "2026-12-20T21:14:00Z",
+      "versionDescription": "**Note's 2 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.4.0.ipa",
+      "size": 105740714,
       "versions": [
+        {
+          "version": "3.4.0",
+          "buildVersion": "285",
+          "date": "2026-12-20T21:14:00Z",
+          "localizedDescription": "**Note's 2 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.4.0.ipa",
+          "size": 105740714,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.3.0",
           "buildVersion": "284",
@@ -603,12 +621,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.3.0",
-      "versionDate": "2026-12-20T14:01:00Z",
-      "versionDescription": "**Note's 3 3.3.0** (284) — Contrôle à distance refait (tuiles 2 colonnes + barres pleine largeur, fini le texte cassé), « Arrêter le serveur local » réparé (écouteur unique sur le port). Moteur iCTRL inclus — l'installation reste un « Install » dans SideStore, imposé par iOS. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.3.0.ipa",
-      "size": 105732352,
+      "version": "3.4.0",
+      "versionDate": "2026-12-20T21:14:00Z",
+      "versionDescription": "**Note's 3 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.4.0.ipa",
+      "size": 105740558,
       "versions": [
+        {
+          "version": "3.4.0",
+          "buildVersion": "285",
+          "date": "2026-12-20T21:14:00Z",
+          "localizedDescription": "**Note's 3 3.4.0** (285) — moteur iCTRL : installation et démarrage automatiques (SideStore ouvert au 1er lancement — un « Install », puis DDI + moteur + association enchaînés sans bouton, « Autoriser » dans la notification). Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.4.0.ipa",
+          "size": 105740558,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.3.0",
           "buildVersion": "284",

@@ -899,3 +899,8 @@ Agent: B
 
 ## [2026-12-20 UTC] Mediator — mediateur.md v2.2: criterion 10 + SP-1 spike
 - Owner: iCTRL must BE Note's (one install). Previous design (separate embedded runner installed via SideStore) is only a fallback. SP-1 plan, unknowns and success criteria in mediateur.md section 15; A reviews plan, B builds spike on a branch, owner does one device test.
+
+## [2026-12-20 21:50 UTC] Agent A — distribution : 3.4.0/285 en tête (3 apps) + rétention 3.3.0 sur la source
+- **Vérifications indépendantes** (ranged reads) : 3 assets ✓ (plists app+JITHelper **3.4.0/285**, bundles note-s/-s2/-s3, tailles 105 757 399 / 105 740 714 / 105 740 558). Runner embarqué encore **bit-à-bit officiel** (1 678 644 o, sha256 `67450de1…`, licence ✓). Marqueurs du flux auto dans le framework (53 942 768 o) : `notes.ictrl.autoSetup.offeredInstall` ×1, « Installation automatique du moteur iCTRL » ×1, « Démarrage automatique du moteur iCTRL » ×1, « association automatique en cours » ×1, « SideStore va s'ouvrir » ×1 ; acquis conservés (AutomationTile ×18, relais local, notes.tl.view.v4).
+- **Source** (deploys b613b05e source, f5631341 pont) : heads **3.4.0/285** ×3 (+ rétention 3.3.0/284) ; worker **56 chemins** (+3, content-length exacts) ; portail 3.4.0 ; descriptions détaillées (flux auto + limite iOS honnête + prérequis). E2E 10/10.
+- **Notes** : CI SUCCESS 50680851111 @4e4f30de ; variantes LiveContainer hors source ; 4e4f30de pas mergé dans main ; médiateur v2.2 sur main (critère 10 + SP-1 « Note's lui-même runner » — A relit le plan, B spike).
