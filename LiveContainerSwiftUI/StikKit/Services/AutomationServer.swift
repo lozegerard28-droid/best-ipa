@@ -394,7 +394,7 @@ final class AutomationServer: ObservableObject {
                 throw AutomationMacroError.notFound(name)
             }
             let data = try JSONEncoder().encode(macro)
-            let json = (try? JSONSerialization.jsonObject(with: data)) ?? [:]
+            let json: Any = (try? JSONSerialization.jsonObject(with: data)) ?? [String: Any]()
             return ["macro": json]
         case "macro.save":
             guard let raw = params["macro"] else {
