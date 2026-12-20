@@ -134,6 +134,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       <button id="btnIcClearTree">Effacer</button>
     </div>
     <pre id="icTree"></pre>
+    <div class="row" style="margin-top:6px"><button id="btnCopyTree">Copier l'arbre</button></div>
   </div>
 
   <div class="card">
@@ -152,6 +153,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       <button id="btnStop" class="danger">Arrêter</button>
     </div>
     <pre id="log"></pre>
+    <div class="row" style="margin-top:6px"><button id="btnCopyLog">Copier le journal</button></div>
   </div>
 
   <div class="card">
@@ -163,6 +165,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   <div class="card">
     <h2>Survie multi-instance</h2>
     <pre id="survie"></pre>
+    <div class="row" style="margin-top:6px"><button id="btnCopySurvie">Copier l'état</button></div>
   </div>
 </main>
 <div id="toast" class="toast"></div>
@@ -570,6 +573,25 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   $("btnIcHome").onclick = icHome;
   $("btnIcTree").onclick = icTree;
   $("btnIcClearTree").onclick = function () { $("icTree").textContent = ""; };
+
+  /* ---- Copier : arbre, journal de macro, état de survie ---- */
+  function copyText(text, label) {
+    var value = (text || "").trim();
+    if (!value) { toast("Rien à copier"); return; }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = value; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); toast("Copié : " + label); } catch (e) { toast("Copie impossible"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(function () { toast("Copié : " + label); }).catch(fallback);
+    } else { fallback(); }
+  }
+  $("btnCopyTree").onclick = function () { copyText($("icTree").textContent, "arbre d'accessibilité"); };
+  $("btnCopyLog").onclick = function () { copyText($("log").textContent, "journal"); };
+  $("btnCopySurvie").onclick = function () { copyText($("survie").textContent, "état de survie"); };
 
   updateDraftUI();
   connect();

@@ -71,7 +71,9 @@ struct ConsoleLogsView: View {
                             Button("Copy Logs", systemImage: "doc.on.doc") {
                                 copyJITLogs()
                             }
-                            exportMenuOption
+                            Button("Export Logs", systemImage: "square.and.arrow.up") {
+                                exportJITLogs()
+                            }
                         } else {
                             Button(syslogControlLabel, systemImage: syslogControlIcon) {
                                 toggleSyslogPlayback()
@@ -81,6 +83,9 @@ struct ConsoleLogsView: View {
                             }
                             Button("Copy Logs", systemImage: "doc.on.doc") {
                                 copySyslogToClipboard()
+                            }
+                            Button("Export Logs", systemImage: "square.and.arrow.up") {
+                                exportSyslog()
                             }
                             Button("Adjust Speed", systemImage: "slider.horizontal.3") {
                                 showingSyslogSpeedSelector = true
@@ -250,7 +255,7 @@ struct ConsoleLogsView: View {
         }
     }
 
-    private func copyJITLogs() {
+    private func jitLogsText() -> String {
         var logsContent = "=== DEVICE INFORMATION ===\n"
         logsContent += "Version: \(UIDevice.current.systemVersion)\n"
         logsContent += "Name: \(UIDevice.current.name)\n"
@@ -260,24 +265,20 @@ struct ConsoleLogsView: View {
         logsContent += logManager.logs.map {
             "[\(formatTime(date: $0.timestamp))] [\($0.type.rawValue)] \($0.message)"
         }.joined(separator: "\n")
-        UIPasteboard.general.string = logsContent
+        return logsContent
+    }
+
+    private func copyJITLogs() {
+        UIPasteboard.general.string = jitLogsText()
         presentAlert(title: "Logs Copied", message: "Logs have been copied to clipboard.")
     }
 
-    @ViewBuilder
-    private var exportMenuOption: some View {
-        let logURL = IdeviceLogFileManager.logURL
-        if FileManager.default.fileExists(atPath: logURL.path) {
-            Button {
-                stikPresentShareSheet(items: [logURL])
-            } label: {
-                Label("Export Logs", systemImage: "square.and.arrow.up")
-            }
-        } else {
-            Button("Export Logs", systemImage: "square.and.arrow.up") {
-                presentAlert(title: "Export Failed", message: "No idevice logs found")
-            }
+    private func exportJITLogs() {
+        guard !logManager.logs.isEmpty else {
+            presentAlert(title: "Export Failed", message: "No app logs found")
+            return
         }
+        DiagnosticExport.share(jitLogsText(), name: "console-app")
     }
     
     private func formatTime(date: Date) -> String {
@@ -428,15 +429,27 @@ struct ConsoleLogsView: View {
             return
         }
 
-        let content = entries.map { entry in
-            "[\(DateFormatter.consoleLogsFormatter.string(from: entry.timestamp))] \(entry.raw)"
-        }.joined(separator: "\n")
-
+        let content = syslogText()
         UIPasteboard.general.string = content
         let message = syslogSearchText.isEmpty
             ? "Latest syslog entries copied to clipboard."
             : "\(entries.count) filtered syslog entries copied to clipboard."
         presentAlert(title: "Logs Copied", message: message)
+    }
+
+    private func syslogText() -> String {
+        filteredSyslogEntries.map { entry in
+            "[\(DateFormatter.consoleLogsFormatter.string(from: entry.timestamp))] \(entry.raw)"
+        }.joined(separator: "\n")
+    }
+
+    private func exportSyslog() {
+        let entries = filteredSyslogEntries
+        guard !entries.isEmpty else {
+            presentAlert(title: "Export Failed", message: syslogSearchText.isEmpty ? "No syslog entries to export." : "No matching syslog entries to export.")
+            return
+        }
+        DiagnosticExport.share(syslogText(), name: "console-system")
     }
 
     private var syslogControlIcon: String {

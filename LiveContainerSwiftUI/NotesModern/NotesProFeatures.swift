@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.1"
+    static let currentFeatureVersion = "3.5.2"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "doc.on.doc.fill", color: .blue, title: "Copier et exporter tous les journaux et diagnostics",
+                detail: "Chaque écran qui affiche un journal ou un diagnostic a maintenant des boutons « Copier » et « Exporter » : Console › App et Système, mode runner SP-1, diagnostic du socle natif, journal du translation layer Android, journal de macro, dernier essai JIT, Diagnostic JIT-Less, entitlements, journal des tentatives de déverrouillage, erreurs GPS et de connexion, diagnostic d'appairage, étapes de lancement Android et survie multi-instance. « Exporter » crée un fichier .txt daté et ouvre la feuille de partage (Fichiers, AirDrop, Mail…). Le mode runner SP-1 charge aussi les frameworks XCTest de la DDI grâce aux chemins de recherche @rpath (/System/Developer/usr/lib) et reconnaît le suffixe ajouté par SideStore au bundle id."),
         Feature(icon: "figure.run", color: .orange, title: "Mode runner (SP-1) : Note's héberge lui-même le moteur iCTRL",
                 detail: "Build d'essai SP-1 (sans publication) : dans Outils › Contrôle à distance, « Démarrer le mode runner (SP-1) » ouvre la session XCTest depuis Note's lui-même (DDI montée), charge le module iCTRL officiel embarqué dans PlugIns/iCTRLUITests.xctest et démarre le serveur 127.0.0.1:8200 dans le processus de Note's : aucune seconde app à installer, plus d'ouverture de SideStore. iOS demande le code de l'iPhone (ou « Automation Mode ») une fois ; quand le port 8200 répond, tire la notification iCTRL et appuie sur « Autoriser ». Les lignes de diagnostic (lanceur, session, frameworks, erreurs testmanagerd, sonde :8200) sont dans la section et dans Console › App."),
         Feature(icon: "wand.and.stars", color: .indigo, title: "Moteur iCTRL : installation et démarrage automatiques au premier lancement",
@@ -722,6 +724,7 @@ struct NotesAdvancedSecurityView: View {
                                 .font(.system(size: 14, design: .rounded))
                         }
                     }
+                    DiagnosticActionsRow(text: intrusionLogText, name: "journal-tentatives")
                     Button(role: .destructive) {
                         confirmClear = true
                     } label: {
@@ -745,6 +748,12 @@ struct NotesAdvancedSecurityView: View {
             Button("Effacer", role: .destructive) { security.clearIntrusionLog() }
             Button("Annuler", role: .cancel) {}
         }
+    }
+
+    private var intrusionLogText: String {
+        var lines = ["Journal des tentatives d'accès — Note's"]
+        lines.append(contentsOf: security.intrusionLog.map { Self.logFormatter.string(from: $0) })
+        return lines.joined(separator: "\n")
     }
 
     private func rowLabel(icon: String, color: Color, title: String) -> some View {

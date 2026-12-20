@@ -88,9 +88,7 @@ struct DeviceConnectionStatusView: View {
             Spacer(minLength: 0)
             if !isWorking, let detail = errorDetail {
                 Button {
-                    let diagnostics = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
-                    let detected = diagnosis?.detectedSummary.map { "Detected: \($0)\n" } ?? ""
-                    UIPasteboard.general.string = "Note's error:\n\(detail)\n\(detected)v\(diagnostics)"
+                    UIPasteboard.general.string = connectionDiagnosticText(detail)
                     didCopy = true
                 } label: {
                     Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
@@ -104,6 +102,14 @@ struct DeviceConnectionStatusView: View {
                     guard !Task.isCancelled else { return }
                     didCopy = false
                 }
+                Button {
+                    DiagnosticExport.share(connectionDiagnosticText(detail), name: "diagnostic-connexion")
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Exporter le diagnostic")
             }
         }
         .sheet(isPresented: $isShowingLoopbackVPNSetup) {
@@ -113,6 +119,12 @@ struct DeviceConnectionStatusView: View {
             tunnel.refreshDiagnosis()
         }
         .onChange(of: errorDetail) { _ in didCopy = false }
+    }
+
+    private func connectionDiagnosticText(_ detail: String) -> String {
+        let diagnostics = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
+        let detected = diagnosis?.detectedSummary.map { "Detected: \($0)\n" } ?? ""
+        return "Note's error:\n\(detail)\n\(detected)v\(diagnostics)"
     }
 
     private func openLoopbackVPN() {

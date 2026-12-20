@@ -51,6 +51,7 @@ struct AutomationMacrosView: View {
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        DiagnosticActionsRow(text: runner.log.joined(separator: "\n"), name: "journal-macro")
                     }
                 }
             }

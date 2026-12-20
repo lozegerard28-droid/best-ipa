@@ -933,8 +933,13 @@ struct AndroidTranslationScreen: View {
             .navigationTitle("Journal — \(plan.engineName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Copier") { UIPasteboard.general.string = model.logText }
+                ToolbarItemGroup(placement: .navigationBarLeading) {
+                    Button("Copier") { DiagnosticExport.copy(model.logText) }
+                        .disabled(model.logText.isEmpty)
+                    Button("Exporter") {
+                        DiagnosticExport.share(model.logText, name: "journal-\(plan.engineName)")
+                    }
+                    .disabled(model.logText.isEmpty)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("OK") { showLog = false }

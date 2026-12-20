@@ -34,6 +34,21 @@ final class RemoteAutomationProbe: ObservableObject {
 
     static let shared = RemoteAutomationProbe()
 
+    /// Texte complet du diagnostic (résumé + chaque contrôle), prêt à copier
+    /// ou exporter.
+    var diagnosticText: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        var text = "Note's — diagnostic du socle natif\n"
+        text += "Date : \(formatter.string(from: lastRun ?? Date())) · iOS \(UIDevice.current.systemVersion)\n\n"
+        if !summary.isEmpty { text += summary + "\n\n" }
+        for check in checks {
+            text += "[\(check.ok ? "OK" : "ÉCHEC")] \(check.title) : \(check.detail)\n"
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Services natifs (RSD / CoreDevice) requis par le moteur iCTRL de Note's.
     static let requiredServices: [(name: String, label: String)] = [
         ("com.apple.accessibility.axAuditDaemon.remoteAXService", "Arbre d'accessibilité (lecture de l'écran)"),

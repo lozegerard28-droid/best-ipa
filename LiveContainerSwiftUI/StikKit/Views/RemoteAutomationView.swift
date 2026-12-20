@@ -211,6 +211,7 @@ struct RemoteAutomationView: View {
                                 .foregroundColor(.primary.opacity(0.85))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        DiagnosticActionsRow(text: runnerMode.diagnosticText, name: "mode-runner")
                     }
                 }
             }
@@ -444,6 +445,9 @@ struct RemoteAutomationView: View {
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if !probe.summary.isEmpty || !probe.checks.isEmpty {
+                    DiagnosticActionsRow(text: probe.diagnosticText, name: "socle-natif")
                 }
             }
 

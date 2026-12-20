@@ -107,7 +107,23 @@ struct OnDevicePairingView: View {
                 Text(FileManager.default.fileExists(atPath: PairingFileStore.url.path) ? "Présent ✓" : "Absent")
                     .foregroundColor(FileManager.default.fileExists(atPath: PairingFileStore.url.path) ? .green : .secondary)
             }
+            DiagnosticActionsRow(text: pairingDiagnosticText, name: "diagnostic-appairage")
         }
+    }
+
+    private var pairingDiagnosticText: String {
+        let pairingExists = FileManager.default.fileExists(atPath: PairingFileStore.url.path)
+        var lines: [String] = []
+        lines.append("Note's — diagnostic d'appairage")
+        lines.append("Appareil : iOS \(osVersionText)")
+        lines.append("Fichier d'appairage : \(pairingExists ? "présent" : "absent")")
+        switch loopbackStatus {
+        case 0: lines.append("Boucle locale (10.7.0.1) : test en cours")
+        case 1: lines.append("Boucle locale (10.7.0.1) : ACTIVE")
+        case 2: lines.append("Boucle locale (10.7.0.1) : INACTIVE")
+        default: lines.append("Boucle locale (10.7.0.1) : non testée")
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// Vraie vérification de la boucle : TCP vers lockdownd (10.7.0.1:62078).

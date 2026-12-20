@@ -1782,6 +1782,12 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+					"/System/Developer/usr/lib",
+					"/System/Developer/Library/PrivateFrameworks",
+					"/System/Developer/Library/Frameworks",
+					"/Developer/usr/lib",
+					"/Developer/Library/PrivateFrameworks",
+					"/Developer/Library/Frameworks",
 				);
 				MARKETING_VERSION = 3.3.55;
 				NEW_SETTING = "";
@@ -1830,6 +1836,12 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+					"/System/Developer/usr/lib",
+					"/System/Developer/Library/PrivateFrameworks",
+					"/System/Developer/Library/Frameworks",
+					"/Developer/usr/lib",
+					"/Developer/Library/PrivateFrameworks",
+					"/Developer/Library/Frameworks",
 				);
 				MARKETING_VERSION = 3.3.55;
 				NEW_SETTING = "";

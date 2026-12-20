@@ -82,6 +82,20 @@ final class ICTRLRunnerMode: ObservableObject {
 
     var pidText: String { String(getpid()) }
 
+    /// Texte complet du diagnostic (en-tête + toutes les lignes conservées),
+    /// prêt à copier ou exporter.
+    var diagnosticText: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info["CFBundleVersion"] as? String ?? "?"
+        var header = "Note's — diagnostic du mode runner (SP-1)\n"
+        header += "Note's \(version) (\(build)) · iOS \(UIDevice.current.systemVersion) · PID \(getpid())\n"
+        header += "Bundle : \(Bundle.main.bundleIdentifier ?? "inconnu")\n"
+        header += "État : \(phase.title) · port 8200 : \(port8200OK ? "répond" : "en attente")"
+        if !sessionID.isEmpty { header += " · session \(sessionID)" }
+        return header + "\n\n" + lines.joined(separator: "\n")
+    }
+
     private let workQueue = DispatchQueue(label: "com.notes.ictrl.spike.runner", qos: .userInitiated)
     private let probeQueue = DispatchQueue(label: "com.notes.ictrl.spike.probe", qos: .utility)
     private var probeTimer: DispatchSourceTimer?
@@ -171,7 +185,12 @@ final class ICTRLRunnerMode: ObservableObject {
         let xtBundleID = (plist?["CFBundleIdentifier"] as? String) ?? "inconnu"
         log("module embarqué : PlugIns/iCTRLUITests.xctest · bundle id \(xtBundleID) · binaire \(size) octets")
         if xtBundleID != bundleID {
-            log("attention : bundle id du .xctest (\(xtBundleID)) ≠ bundle id de Note's (\(bundleID)) — SideStore peut refuser de le signer.", error: true)
+            if bundleID.hasPrefix(xtBundleID + ".") {
+                let suffix = String(bundleID.dropFirst(xtBundleID.count))
+                log("bundle id du .xctest = base de Note's (\(xtBundleID)) ; SideStore a ajouté le suffixe \(suffix) à l'installation — normal.")
+            } else {
+                log("attention : bundle id du .xctest (\(xtBundleID)) ≠ bundle id de Note's (\(bundleID)) — SideStore peut refuser de le signer.", error: true)
+            }
         } else {
             log("bundle id du .xctest aligné sur Note's (\(bundleID)) : OK")
         }
@@ -362,6 +381,7 @@ final class ICTRLRunnerMode: ObservableObject {
             "Library/PrivateFrameworks/libXCTestSwiftSupport.dylib",
             "Library/Frameworks/XCTest.framework/XCTest",
             "Library/PrivateFrameworks/XCTAutomationSupport.framework/XCTAutomationSupport",
+            "Library/PrivateFrameworks/XCAutomationSupport.framework/XCAutomationSupport",
             "Library/Frameworks/XCUIAutomation.framework/XCUIAutomation",
         ]
         var failures = 0

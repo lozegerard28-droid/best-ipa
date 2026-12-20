@@ -72,10 +72,17 @@ struct LCEntitlementView : View {
 
                 
                 Section {
-                    Button {
-                        UIPasteboard.general.string = entitlementContent
-                    } label: {
-                        Text("lc.common.copy".loc)
+                    HStack(spacing: 12) {
+                        Button {
+                            DiagnosticExport.copy(entitlementContent)
+                        } label: {
+                            Text("lc.common.copy".loc)
+                        }
+                        Button {
+                            DiagnosticExport.share(entitlementContent, name: isLiveProcess ? "entitlements-liveprocess" : "entitlements-livecontainer")
+                        } label: {
+                            Label("Exporter", systemImage: "square.and.arrow.up")
+                        }
                     }
                     Text(entitlementContent)
                         .font(.system(.subheadline, design: .monospaced))
@@ -299,6 +306,10 @@ struct LCJITLessDiagnoseView : View {
                 }
                                 
                 Section {
+                    DiagnosticActionsRow(text: diagnosticText, name: "diagnostic-jitless")
+                }
+
+                Section {
                     Button {
                         testJITLessMode()
                     } label: {
@@ -347,6 +358,18 @@ struct LCJITLessDiagnoseView : View {
 
     }
     
+    private var diagnosticText: String {
+        var lines: [String] = []
+        lines.append("Note's — diagnostic JIT-Less")
+        lines.append("Bundle id : \(Bundle.main.bundleIdentifier ?? "inconnu")")
+        lines.append("App Group : \(appGroupId) (accessible : \(appGroupAccessible ? "oui" : "non"))")
+        lines.append("Boutique : \(storeName)")
+        lines.append("Certificat présent : \(certificateDataFound ? "oui" : "non") · mot de passe : \(certificatePasswordFound ? "oui" : "non")")
+        lines.append("Certificat : \(certificateStatus == -1 ? "vérification…" : getStatusText(status: certificateStatus)) · valide jusqu'au : \(certificateValidateUntil ?? "?")")
+        lines.append("Équipe attendue : \(expectedTeamId ?? "?") · équipe certificat : \(certTeamId ?? "?")")
+        return lines.joined(separator: "\n")
+    }
+
     func onAppear() {
         
         let task = SecTaskCreateFromSelf(nil)

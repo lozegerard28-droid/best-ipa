@@ -2037,8 +2037,7 @@ struct LocationSimulationView: View {
             }
             Spacer(minLength: 0)
             Button {
-                let details = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
-                UIPasteboard.general.string = "Note's GPS:\n\(detail)\n\(details)"
+                UIPasteboard.general.string = gpsDiagnosticText(detail)
                 didCopyGPSDiagnostic = true
             } label: {
                 Image(systemName: didCopyGPSDiagnostic ? "checkmark" : "doc.on.doc")
@@ -2052,7 +2051,20 @@ struct LocationSimulationView: View {
                 guard !Task.isCancelled else { return }
                 didCopyGPSDiagnostic = false
             }
+            Button {
+                DiagnosticExport.share(gpsDiagnosticText(detail), name: "diagnostic-gps")
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Exporter le diagnostic")
         }
+    }
+
+    private func gpsDiagnosticText(_ detail: String) -> String {
+        let details = connectionDiagnosticDetails().components(separatedBy: "\n").joined(separator: ", ")
+        return "Note's GPS:\n\(detail)\n\(details)"
     }
 
     @ViewBuilder

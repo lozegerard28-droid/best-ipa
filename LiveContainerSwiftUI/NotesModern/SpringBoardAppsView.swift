@@ -1054,6 +1054,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                         .font(.system(size: 12, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if !jitLog.isEmpty {
+                        DiagnosticActionsRow(text: jitLog, name: "journal-jit")
+                    }
                 }
                 .padding()
             }

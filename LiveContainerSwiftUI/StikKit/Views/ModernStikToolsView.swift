@@ -167,6 +167,10 @@ struct ModernStikToolsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if !jitDiagnosticText.isEmpty {
+                DiagnosticActionsRow(text: jitDiagnosticText, name: "diagnostic-jit")
+            }
+
             NavigationLink(destination: ConsoleLogsView()) {
                 Label("Console", systemImage: "terminal")
                     .badge(logManager.errorCount > 0 ? String(logManager.errorCount) : "")
@@ -221,6 +225,13 @@ struct ModernStikToolsView: View {
                 Label("Profils & expirations", systemImage: "clock.badge.exclamationmark")
             }
         }
+    }
+
+    private var jitDiagnosticText: String {
+        var parts: [String] = []
+        if let lastLine = JITDiagnostics.lastLine { parts.append(lastLine) }
+        if !jitMessage.isEmpty { parts.append("Dernier résultat : \(jitMessage)") }
+        return parts.joined(separator: "\n\n")
     }
 
     // MARK: - Actions

@@ -348,6 +348,10 @@ final class RunJSViewModel: ObservableObject, Identifiable, @unchecked Sendable 
 struct RunJSView: View {
     @ObservedObject var model: RunJSViewModel
 
+    private var scriptLogText: String {
+        model.logs.joined(separator: "\n")
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             List {
@@ -366,6 +370,22 @@ struct RunJSView: View {
                 }
             }
             .navigationTitle("Running \(model.scriptName)")
+            .toolbar {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    Button {
+                        DiagnosticExport.copy(scriptLogText)
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                    }
+                    .disabled(scriptLogText.isEmpty)
+                    Button {
+                        DiagnosticExport.share(scriptLogText, name: "journal-script")
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .disabled(scriptLogText.isEmpty)
+                }
+            }
             .onChange(of: model.logs.count) { newCount in
                 guard newCount > 0 else { return }
                 withAnimation {

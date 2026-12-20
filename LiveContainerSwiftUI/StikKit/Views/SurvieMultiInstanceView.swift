@@ -74,6 +74,7 @@ struct SurvieMultiInstanceView: View {
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                DiagnosticActionsRow(text: diagnosticText, name: "survie-multi-instance")
             }
 
             Section(
@@ -106,6 +107,27 @@ struct SurvieMultiInstanceView: View {
             detectInstalledVariants()
             pairingReady = survie.ensurePairingAvailable()
         }
+    }
+
+    private var diagnosticText: String {
+        var lines: [String] = []
+        lines.append("Note's — survie multi-instance")
+        lines.append("Variante courante : \(SurvieCoordinator.ownLabel)")
+        lines.append("Registre partagé : \(survie.registryLabel)")
+        if survie.isSessionActive {
+            lines.append("Tâche en cours : \(SurvieCoordinator.kindLabel(survie.activeKind ?? ""))")
+            lines.append("Pilote : \(SurvieCoordinator.variantLabel(survie.ownerVariant ?? "—"))")
+            lines.append("Rôle de cette app : \(survie.isExecutingTask ? "Reprise en cours" : (survie.isOwner ? "Propriétaire" : "Secours"))")
+            if !survie.connectedPeers.isEmpty {
+                lines.append("Secours actifs : \(survie.connectedPeers.joined(separator: ", "))")
+            }
+        } else {
+            lines.append("Session : aucune")
+        }
+        if !survie.lastEvent.isEmpty { lines.append("Dernier événement : \(survie.lastEvent)") }
+        lines.append("Note's installés : \(detectedVariants.isEmpty ? "aucun détecté" : detectedVariants.joined(separator: ", "))")
+        lines.append("Fichier d'appairage : \(pairingReady ? "présent" : "absent")")
+        return lines.joined(separator: "\n")
     }
 
     private func detectInstalledVariants() {

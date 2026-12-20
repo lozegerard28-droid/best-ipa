@@ -241,6 +241,23 @@ struct AndroidLaunchView: View {
         _coordinator = StateObject(wrappedValue: AndroidLaunchCoordinator(entry: entry))
     }
 
+    private var launchDiagnosticText: String {
+        var lines = ["Note's — lancement Android · \(coordinator.entry.name)"]
+        lines.append("JIT : \(Self.stepText(coordinator.jitState))")
+        lines.append("Translation layer : \(Self.stepText(coordinator.engineState))")
+        lines.append("Démarrage : \(Self.stepText(coordinator.launchState))")
+        if let why = coordinator.unsupportedReason { lines.append("Non pris en charge : \(why)") }
+        return lines.joined(separator: "\n")
+    }
+
+    private static func stepText(_ state: AndroidLaunchCoordinator.StepState) -> String {
+        switch state {
+        case .pending: return "en attente"
+        case .running: return "en cours…"
+        case .ok(let message), .warning(let message), .failed(let message): return message
+        }
+    }
+
     var body: some View {
         NavigationView {
             List {
@@ -267,6 +284,10 @@ struct AndroidLaunchView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     stepRow("Démarrage de l'app", state: coordinator.launchState)
+                }
+
+                Section(header: Text("Diagnostic")) {
+                    DiagnosticActionsRow(text: launchDiagnosticText, name: "lancement-android")
                 }
 
                 if let why = coordinator.unsupportedReason {
