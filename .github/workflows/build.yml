@@ -177,6 +177,20 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist
           ls -lh Payload/LiveContainer.app/
 
+          # 3.5.0 (SP-1) : le moteur iCTRL vit dans Note's lui-même.
+          # Le .xctest officiel (extrait du runner embarqué, octet pour octet) est
+          # copié dans PlugIns/ et son CFBundleIdentifier est aligné sur celui de la
+          # variante Note's (iOS et SideStore exigent bundle id du .xctest == app hôte).
+          rm -rf /tmp/ictrl-xctest-src Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest
+          mkdir -p /tmp/ictrl-xctest-src
+          unzip -q Payload/LiveContainer.app/iCTRLUITests-Runner.ipa -d /tmp/ictrl-xctest-src
+          cp -R /tmp/ictrl-xctest-src/Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest Payload/LiveContainer.app/PlugIns/
+          rm -rf Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature
+          XC_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $XC_BUNDLE_ID" Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/Info.plist
+          echo "module iCTRL embarqué dans Note's : PlugIns/iCTRLUITests.xctest (bundle id $XC_BUNDLE_ID)"
+          ls -lh Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/
+
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
 
@@ -378,6 +392,28 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.4.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.4.0 OK — moteur iCTRL : SideStore au premier lancement, puis DDI + démarrage + association automatiques")
+          # 3.5.0 (SP-1) : le moteur iCTRL EST Note's — .xctest officiel dans PlugIns/, bundle id = variante, mode runner in-process.
+          xctest_dir = "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/"
+          for member in (xctest_dir + "Info.plist", xctest_dir + "iCTRLUITests", xctest_dir + "AppBundles.plist"):
+              if member not in names or len(z.read(member)) == 0:
+                  raise SystemExit("SP-1 : module iCTRL absent de Note's : " + member)
+          xt = plistlib.loads(z.read(xctest_dir + "Info.plist"))
+          if xt.get("CFBundleIdentifier") != bundle_id:
+              raise SystemExit("SP-1 : CFBundleIdentifier du .xctest (" + repr(xt.get("CFBundleIdentifier")) + ") != bundle id de Note's (" + bundle_id + ")")
+          if xt.get("CFBundleExecutable") != "iCTRLUITests":
+              raise SystemExit("SP-1 : CFBundleExecutable du .xctest inattendu : " + repr(xt.get("CFBundleExecutable")))
+          xt_bytes = z.read(xctest_dir + "iCTRLUITests")
+          if len(xt_bytes) != 4256816:
+              raise SystemExit("SP-1 : binaire iCTRLUITests modifié (taille " + str(len(xt_bytes)) + ")")
+          official_xt = rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/iCTRLUITests")
+          if hashlib.sha256(xt_bytes).hexdigest() != hashlib.sha256(official_xt).hexdigest():
+              raise SystemExit("SP-1 : binaire iCTRLUITests différent de l'officiel")
+          for marker in (b"notes.ictrl.spike.runnerMode", "Mode runner (SP-1)".encode(), "Démarrer le mode runner (SP-1)".encode(), "xctest chargé".encode(), "sonde :8200".encode(), "session XCTest ouverte".encode(), "automation activée".encode(), b"XCTRunnerDaemonSession", b"testSuiteForBundlePath:", b"sharedSessionPromiseAndImplicitlyInitiateSession:", b"enableAutomationModeWithError:"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR SP-1 (3.5.0) absent du framework : " + marker.decode("utf-8", "replace"))
+          if "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature" in names or any(n.startswith(xctest_dir + "_CodeSignature/") for n in names):
+              raise SystemExit("SP-1 : _CodeSignature d'origine encore présente dans le .xctest embarqué")
+          print("guard 3.5.0 SP-1 OK — module iCTRL officiel dans Note's (PlugIns/iCTRLUITests.xctest, bundle id = " + bundle_id + "), mode runner in-process")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []

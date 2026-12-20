@@ -19,6 +19,9 @@
 //  3.4.0 : installation automatique (ICTRLAutoSetup) — au premier lancement
 //  Note's ouvre SideStore tout seul pour le runner embarqué, puis monte la
 //  DDI, démarre le moteur et lance l'association dès qu'il est installé.
+//  3.5.0 (SP-1, essai sans publication) : « Mode runner (SP-1) » — Note's
+//  héberge lui-même le moteur iCTRL (session XCTest in-process + .xctest
+//  officiel dans PlugIns/iCTRLUITests.xctest), une seule installation.
 //
 
 import Combine
@@ -119,6 +122,17 @@ private let automationGridColumns = [
     GridItem(.flexible(), spacing: 10),
 ]
 
+private extension ICTRLRunnerMode.Phase {
+    var color: Color {
+        switch self {
+        case .running: return .green
+        case .failed: return .red
+        case .idle: return .gray
+        default: return .orange
+        }
+    }
+}
+
 // MARK: - Écran
 
 struct RemoteAutomationView: View {
@@ -126,6 +140,7 @@ struct RemoteAutomationView: View {
     @StateObject private var server = AutomationServer.shared
     @StateObject private var runner = AutomationMacroRunner.shared
     @StateObject private var ictrl = ICTRLEngine.shared
+    @StateObject private var runnerMode = ICTRLRunnerMode.shared
     @StateObject private var tunnel = TunnelManager.shared
     @StateObject private var mounting = MountingProgress.shared
     @State private var lastCapture: UIImage?
@@ -134,6 +149,72 @@ struct RemoteAutomationView: View {
 
     var body: some View {
         List {
+            Section(
+                header: Text("Mode runner (SP-1) — Note's est le moteur iCTRL"),
+                footer: Text("Expérience SP-1 (build d'essai, sans publication) : Note's ouvre lui-même la session XCTest (testmanagerd, DDI montée), charge le module iCTRL officiel embarqué (PlugIns/iCTRLUITests.xctest) et démarre le serveur 127.0.0.1:8200 dans son propre processus. Aucune seconde app à installer. iOS peut demander le code de l'iPhone et afficher la bannière « Automation Running » : c'est normal. Lis les lignes ci-dessous ou ouvre Console (onglet App) ; quand le port 8200 répond, l'association se lance toute seule : tire la notification iCTRL et appuie sur « Autoriser ». Si l'ancien moteur séparé tourne encore, arrête-le d'abord (il occupe le port 8200).")
+            ) {
+                HStack {
+                    Text("État")
+                    Spacer()
+                    Text(runnerMode.phase.title)
+                        .font(.caption)
+                        .foregroundColor(runnerMode.phase.color)
+                        .multilineTextAlignment(.trailing)
+                }
+                HStack {
+                    Text("Processus")
+                    Spacer()
+                    Text("Note's (cette app) · PID \(runnerMode.pidText)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                HStack {
+                    Text("Port 127.0.0.1:8200")
+                    Spacer()
+                    Text(runnerMode.port8200OK ? "Répond (GET /whoami)" : (runnerMode.phase == .failed ? "Pas de réponse" : "En attente"))
+                        .font(.caption)
+                        .foregroundColor(runnerMode.port8200OK ? .green : .secondary)
+                }
+                if !runnerMode.sessionID.isEmpty {
+                    HStack {
+                        Text("Session id")
+                        Spacer()
+                        Text(runnerMode.sessionID)
+                            .font(.caption2.monospaced())
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                AutomationBar(title: "Démarrer le mode runner (SP-1)", systemImage: "figure.run", prominent: true, disabled: runnerMode.isStarting) {
+                    runnerMode.start()
+                }
+                if runnerMode.isStarting {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Session XCTest / chargement du module iCTRL…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                NavigationLink(destination: ConsoleLogsView()) {
+                    Label("Ouvrir la console (diagnostic)", systemImage: "terminal")
+                }
+                if !runnerMode.lines.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Diagnostic du mode runner (mêmes lignes dans Console › App)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
+                        ForEach(Array(runnerMode.lines.suffix(14).enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundColor(.primary.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+
             Section(
                 header: Text("Serveur local et interface /remote"),
                 footer: Text("Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros.")

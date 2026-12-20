@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.4.0"
+    static let currentFeatureVersion = "3.5.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "figure.run", color: .orange, title: "Mode runner (SP-1) : Note's héberge lui-même le moteur iCTRL",
+                detail: "Build d'essai SP-1 (sans publication) : dans Outils › Contrôle à distance, « Démarrer le mode runner (SP-1) » ouvre la session XCTest depuis Note's lui-même (DDI montée), charge le module iCTRL officiel embarqué dans PlugIns/iCTRLUITests.xctest et démarre le serveur 127.0.0.1:8200 dans le processus de Note's : aucune seconde app à installer, plus d'ouverture de SideStore. iOS demande le code de l'iPhone (ou « Automation Mode ») une fois ; quand le port 8200 répond, tire la notification iCTRL et appuie sur « Autoriser ». Les lignes de diagnostic (lanceur, session, frameworks, erreurs testmanagerd, sonde :8200) sont dans la section et dans Console › App."),
         Feature(icon: "wand.and.stars", color: .indigo, title: "Moteur iCTRL : installation et démarrage automatiques au premier lancement",
                 detail: "Le moteur iCTRL est déjà inclus dans Note's ; au premier lancement, Note's ouvre maintenant SideStore tout seul sur l'installation du runner (« Install »). Au retour dans Note's, plus rien à chercher : Note's prépare la DDI, démarre le moteur et lance l'association automatiquement (tire la notification iCTRL puis « Autoriser »). iOS impose que le moteur soit une app XCUITest signée à part : l'appui sur « Install » dans SideStore reste le seul geste en plus de l'installation de Note's. Les boutons de Outils › Contrôle à distance restent disponibles pour recommencer à la main."),
         Feature(icon: "hand.tap.fill", color: .indigo, title: "Contrôle à distance : boutons refaits et arrêt du serveur local réparé",

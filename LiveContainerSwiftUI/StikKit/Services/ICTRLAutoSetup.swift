@@ -25,6 +25,11 @@ import UIKit
 final class ICTRLAutoSetup {
     static let shared = ICTRLAutoSetup()
 
+    /// 3.5.0 (SP-1) : le moteur iCTRL est dans Note's lui-même (ICTRLRunnerMode).
+    /// L'installation automatique d'un runner séparé (SideStore) n'est plus
+    /// lancée ; le code historique reste compilé (gardes CI) mais inactif.
+    static let engineLivesInNotes = true
+
     /// Mémorisé : Note's a déjà ouvert SideStore tout seul pour installer le moteur.
     private static let offeredInstallKey = "notes.ictrl.autoSetup.offeredInstall"
 
@@ -61,6 +66,10 @@ final class ICTRLAutoSetup {
     private func activateOnMain() {
         guard !activated else { return }
         activated = true
+        if Self.engineLivesInNotes {
+            // SP-1 (3.5.0) : plus d'ouverture de SideStore ni de runner séparé.
+            return
+        }
 
         // Chaque activation (lancement, retour de SideStore, retour du runner
         // par notes://ictrl…) relance l'aiguillage.
