@@ -186,7 +186,7 @@ struct ModernStikToolsView: View {
     }
 
     private var survieSection: some View {
-        Section(header: Text("Survie"), footer: Text("Le GPS simulé continue même si tu tues Note's : la tâche est partagée avec Note's 2 / Note's 3 installés (même position, ou itinéraire repris au dernier point atteint). Ouvre cet écran pour voir la variante, l'état de la session et les secours actifs.")) {
+        Section(header: Text("Survie"), footer: Text("Le GPS simulé continue même si tu tues Note's : la tâche est partagée avec Note's 2 / Note's 3 installés par le relais local (127.0.0.1 entre variantes, même position, ou itinéraire repris au dernier point atteint). Ouvre cet écran pour voir la variante, l'état de la session et les secours actifs.")) {
             NavigationLink(destination: SurvieMultiInstanceView()) {
                 HStack {
                     Label("Survie multi-instance", systemImage: "shield.checkered")
@@ -202,7 +202,7 @@ struct ModernStikToolsView: View {
     }
 
     private var automationSection: some View {
-        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local automatique 127.0.0.1:8200 avec jeton, interface /remote dans Safari et macros (enregistrées depuis l'app ou /remote).")) {
+        Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local automatique sur 127.0.0.1 (port 8201 pour Note's, 8211/8221/8231 pour les autres variantes) avec jeton, interface /remote dans Safari, macros, et touchers / glissements / saisie / arbre d'accessibilité via le moteur iCTRL (runner XCUITest).")) {
             NavigationLink(destination: RemoteAutomationView()) {
                 Label("Contrôle à distance (iCTRL)", systemImage: "dot.radiowaves.left.and.right")
             }

@@ -7,6 +7,8 @@
 //  Page autonome (HTML + CSS + JS, aucun fichier externe) :
 //  - capture d'écran en direct (GET /screenshot.png) ;
 //  - contrôle : ouvrir une app, fermer un processus, attendre, capture, orientation ;
+//  - iCTRL (3.1.0) : touchers, glissements, saisie et arbre d'accessibilité par
+//    le moteur iCTRL (runner XCUITest installé à côté), relayé par ictrl.call ;
 //  - enregistrement de macro : la case « Enregistrer la macro » ajoute chaque
 //    action au brouillon (notes.macro/1), puis « Enregistrer la macro » l'envoie
 //    au serveur (macro.save) ; lancer / arrêter (macro.run / macro.stop) ;
@@ -59,6 +61,9 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 .hidden { display:none !important; }
 .rec-on { color:var(--err); }
 #btnTerminate { margin-left:0; }
+/* 3.1.0 : pavé tactile iCTRL */
+.pad { touch-action:none; user-select:none; -webkit-user-select:none; height:220px; border:1.5px dashed var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--mut); font-size:13px; padding:8px; margin-top:8px; }
+.pad:active { border-color:var(--acc); }
 </style>
 </head>
 <body>
@@ -101,6 +106,28 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       <button id="btnShotStep">Prendre une capture</button>
       <button id="btnOrient">Orientation</button>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>iCTRL — touchers, arbre, saisie <span id="icPill" class="pill">…</span></h2>
+    <p class="mut">Les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », à installer une fois avec SideStore et à démarrer). iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Associe-le une fois (appuie sur « Autoriser » dans la notification sur l'iPhone), puis touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
+    <div class="row" style="margin:8px 0">
+      <button id="btnIcProbe">Chercher le moteur</button>
+      <button id="btnIcStart">Démarrer le moteur iCTRL</button>
+      <button id="btnIcPair" class="primary">Associer</button>
+    </div>
+    <p id="icInfo" class="mut"></p>
+    <div id="icPad" class="pad">Touchez ici : un toucher, ou glissez pour un glissement</div>
+    <div class="row" style="margin:8px 0">
+      <input id="icText" placeholder="Texte à écrire dans le champ actif" style="flex:1 1 140px" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <button id="btnIcType" class="primary">Écrire</button>
+      <button id="btnIcHome">Maison</button>
+    </div>
+    <div class="row">
+      <button id="btnIcTree">Lire l'arbre d'accessibilité</button>
+      <button id="btnIcClearTree">Effacer</button>
+    </div>
+    <pre id="icTree"></pre>
   </div>
 
   <div class="card">
@@ -184,6 +211,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     if (s.action === "terminate") return "Fermer le processus " + (s.pid || "?");
     if (s.action === "wait") return "Attendre " + (s.seconds != null ? s.seconds : "?") + " s";
     if (s.action === "screenshot") return "Capture d'écran";
+    if (s.action === "ictrl") return "iCTRL " + (s.method || "?") + (s.params && s.params !== "{}" ? " " + s.params : "");
     return String(s.action || "?");
   }
   function updateDraftUI() {
@@ -267,6 +295,106 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     rpc("orientation.get").then(function (r) { toast("Orientation : " + r.label); }).catch(fail);
   }
 
+  /* ---- iCTRL : touchers, saisie, arbre (relais vers le runner XCUITest) ---- */
+  var ic = { found:false, paired:false, pairing:false, port:0, version:"", installed:false, message:"" };
+  var icSize = { w:0, h:0 };
+  function icApply(st) {
+    if (!st) return;
+    ic = { found: !!st.runner_found, paired: !!st.paired, pairing: !!st.pairing, port: st.port || 0,
+           version: st.server_version || "", installed: !!st.runner_app_installed, message: st.message || "" };
+    var pill = $("icPill"), info = $("icInfo");
+    if (ic.pairing) { pill.textContent = "association…"; pill.className = "pill"; info.textContent = ic.message; return; }
+    if (ic.found && ic.paired) {
+      pill.textContent = "associé"; pill.className = "pill on";
+      info.textContent = "Moteur iCTRL trouvé sur 127.0.0.1:" + ic.port + (ic.version ? " (serveur " + ic.version + ")" : "") + " · associé. Touchers, saisie et arbre prêts.";
+      if (!icSize.w) icLoadSize();
+    } else if (ic.found) {
+      pill.textContent = "à associer"; pill.className = "pill off";
+      info.textContent = "Moteur iCTRL trouvé sur 127.0.0.1:" + ic.port + " — appuie sur « Associer » puis sur « Autoriser » dans la notification sur l'iPhone.";
+    } else {
+      pill.textContent = "introuvable"; pill.className = "pill off";
+      info.textContent = ic.installed ? "Runner iCTRL installé mais pas démarré : appuie sur « Démarrer le moteur iCTRL »."
+        : "Runner iCTRL absent : installe iCTRLUITests-Runner.ipa (iCTRL) avec SideStore, puis « Démarrer le moteur iCTRL ».";
+    }
+  }
+  function icLoadSize() {
+    if (!ic.found || !ic.paired) return;
+    rpc("ictrl.call", { method: "device_info", params: {} }).then(function (r) {
+      var d = (r && r.result) || {};
+      if (d.point_width && d.point_height) { icSize.w = d.point_width; icSize.h = d.point_height; }
+    }).catch(function () {});
+  }
+  function icCall(method, params) {
+    if (!ic.found || !ic.paired) {
+      toast(ic.found ? "Associe d'abord le moteur iCTRL" : "Moteur iCTRL introuvable");
+      return Promise.reject(new Error("moteur iCTRL non associé"));
+    }
+    return rpc("ictrl.call", { method: method, params: params || {} }).then(function (r) { return (r && r.result) || {}; });
+  }
+  function icRefresh() {
+    return rpc("ictrl.status").then(function (st) { icApply(st); return st; }).catch(function () {});
+  }
+  function icProbe() {
+    icRefresh().then(function (st) { if (st && st.runner_found) toast("Moteur iCTRL trouvé sur 127.0.0.1:" + st.port); else toast("Moteur iCTRL introuvable"); });
+  }
+  function icStart() {
+    rpc("ictrl.start").then(function () { toast("Ouverture du moteur iCTRL — reviens dans /remote après son démarrage"); })
+      .catch(function (e) { toast((e && e.message) || "Runner iCTRL absent"); });
+  }
+  function icPair() {
+    rpc("ictrl.pair", { client_name: "Note's /remote" }).then(function () { toast("Demande envoyée — autorise sur l'iPhone"); return icRefresh(); })
+      .catch(function (e) { toast((e && e.message) || "Association impossible"); });
+  }
+  function icScreenSize() {
+    var w = icSize.w, h = icSize.h;
+    if (!w || !h) { w = window.screen.width; h = window.screen.height; }
+    return { w: w, h: h };
+  }
+  function icPadEvent(ev) {
+    var r = $("icPad").getBoundingClientRect();
+    var fx = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+    var fy = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    var size = icScreenSize();
+    return { x: Math.round(fx * size.w), y: Math.round(fy * size.h), px: fx * r.width, py: fy * r.height };
+  }
+  function icSendGesture(start, end) {
+    var dist = Math.hypot(end.px - start.px, end.py - start.py);
+    if (dist < 10) {
+      var tp = { x: start.x, y: start.y };
+      icCall("tap", tp).then(function (r) {
+        toast("Toucher " + tp.x + "," + tp.y + (r.message ? " — " + r.message : ""));
+        record({ action: "ictrl", method: "tap", params: JSON.stringify(tp) });
+      }).catch(fail);
+    } else {
+      var dp = { from_x: start.x, from_y: start.y, to_x: end.x, to_y: end.y, duration: 0.4 };
+      icCall("drag", dp).then(function (r) {
+        toast("Glissement " + start.x + "," + start.y + " → " + end.x + "," + end.y + (r.message ? " — " + r.message : ""));
+        record({ action: "ictrl", method: "drag", params: JSON.stringify(dp) });
+      }).catch(fail);
+    }
+  }
+  function icType() {
+    var text = $("icText").value || "";
+    if (!text) { toast("Texte vide"); return; }
+    icCall("type", { text: text }).then(function (r) {
+      toast("Texte écrit" + (r.message ? " — " + r.message : "")); $("icText").value = "";
+      record({ action: "ictrl", method: "type", params: JSON.stringify({ text: text }) });
+    }).catch(fail);
+  }
+  function icHome() {
+    icCall("home", {}).then(function (r) {
+      toast("Maison" + (r.message ? " — " + r.message : ""));
+      record({ action: "ictrl", method: "home", params: "{}" });
+    }).catch(fail);
+  }
+  function icTree() {
+    $("icTree").textContent = "Lecture de l'arbre d'accessibilité…";
+    icCall("page_source", { max_elements: 400 }).then(function (r) {
+      $("icTree").textContent = r.source || JSON.stringify(r);
+      record({ action: "ictrl", method: "page_source", params: "{}" });
+    }).catch(function (e) { $("icTree").textContent = ""; fail(e); });
+  }
+
   /* ---- Macros ---- */
   function refreshSaved(select) {
     return rpc("macro.list").then(function (res) {
@@ -342,6 +470,9 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       if (sv.peers && sv.peers.length) lines.push("Secours actifs : " + sv.peers.join(", "));
       if (sv.last_event) lines.push(sv.last_event);
       $("survie").textContent = lines.join("\n");
+      return rpc("ictrl.status");
+    }).then(function (st) {
+      icApply(st);
     }).catch(function (e) { fail(e); });
   }
 
@@ -394,6 +525,27 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   $("btnLoad").onclick = loadSaved;
   $("btnRunSaved").onclick = function () { runNamed($("saved").value); };
   $("btnDeleteSaved").onclick = deleteSaved;
+
+  /* ---- iCTRL : pavé tactile + boutons ---- */
+  var icPadDown = null;
+  $("icPad").addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    icPadDown = icPadEvent(ev);
+    try { $("icPad").setPointerCapture(ev.pointerId); } catch (e) {}
+  });
+  $("icPad").addEventListener("pointerup", function (ev) {
+    if (!icPadDown) return;
+    var start = icPadDown; icPadDown = null;
+    icSendGesture(start, icPadEvent(ev));
+  });
+  $("icPad").addEventListener("pointercancel", function () { icPadDown = null; });
+  $("btnIcProbe").onclick = icProbe;
+  $("btnIcStart").onclick = icStart;
+  $("btnIcPair").onclick = icPair;
+  $("btnIcType").onclick = icType;
+  $("btnIcHome").onclick = icHome;
+  $("btnIcTree").onclick = icTree;
+  $("btnIcClearTree").onclick = function () { $("icTree").textContent = ""; };
 
   updateDraftUI();
   connect();

@@ -2,21 +2,31 @@
 //  SurvieCoordinator.swift
 //  Note's (StikKit)
 //
-//  Survie multi-instance (2.9.2) : le GPS simulé (position tenue ou
-//  itinéraire) continue si l'app qui le pilote est tuée.
+//  Survie multi-instance (2.9.2 ; relais local 3.1.0) : le GPS simulé (position
+//  tenue ou itinéraire) continue si l'app qui le pilote est tuée.
 //
 //  Principe :
-//  - toutes les variantes Note's (Note's, Note's 2, Note's 3) partagent un
-//    App Group ; une session active y est décrite dans
-//    `Survie/session.json` (type de tâche, propriétaire, lease, progression) ;
+//  - chaque variante Note's (Note's, Note's 2, Note's 3) expose sa session sur
+//    127.0.0.1 via `SurvieRelay` (port fixe par variante : 18300 / 18310 /
+//    18320 / 18330) : `GET /survie/session` renvoie la session détenue (JSON),
+//    `{"ended":true}` après un Stop explicite, ou 404 ; `GET /survie/who` dit
+//    quelle session la variante suit. Aucun App Group n'est nécessaire : la
+//    boucle locale du téléphone sert de canal entre les variantes, même si
+//    elles ont été signées séparément ;
 //  - l'instance propriétaire réécrit sa lease toutes les 2 s (durée 6 s) ;
 //  - les autres variantes sont réveillées par `notes2://survie?id=…` /
-//    `notes3://survie?id=…` (ou rejoignent au lancement), gardent l'audio
-//    silencieux actif et surveillent la lease ;
+//    `notes3://survie?id=…` (ou rejoignent au lancement / toutes les 2 s en
+//    interrogeant les relais des autres variantes), gardent l'audio silencieux
+//    actif et interrogent le relais du propriétaire chaque seconde ;
 //  - si la lease expire (> 6 s sans battement : app tuée), une variante de
 //    secours devient propriétaire et rejoue la tâche (même position, ou
 //    l'itinéraire à partir du dernier point atteint) ;
-//  - Stop explicite : le fichier de session est effacé, tout le monde s'arrête.
+//  - Stop explicite : le propriétaire répond `{"ended":true}` pendant 12 s et
+//    tout le monde s'arrête.
+//
+//  La session détenue par une variante est aussi écrite dans son dossier local
+//  (Application Support/Survie/session.json) : si l'app propriétaire est
+//  relancée, elle reprend la main immédiatement.
 //
 
 import Combine
@@ -50,12 +60,6 @@ final class SurvieCoordinator: ObservableObject {
         var ended: Bool?
     }
 
-    private struct Presence: Codable {
-        var variant: String
-        var sessionID: String
-        var at: Double
-    }
-
     private struct RouteProgress {
         var index: Int
         var latitude: Double
@@ -65,10 +69,15 @@ final class SurvieCoordinator: ObservableObject {
         var multiplier: Double
     }
 
+    private struct PeerTarget {
+        let port: UInt16
+        let base: URL
+    }
+
     private enum Mode {
         case idle
         case owner   // session lancée depuis l'écran GPS de cette instance
-        case joined  // secours (ou reprise) d'une session partagée
+        case joined  // secours (ou reprise : ownedSession non nil) d'une session partagée
     }
 
     // MARK: - Constantes
@@ -76,6 +85,8 @@ final class SurvieCoordinator: ObservableObject {
     static let leaseDuration: TimeInterval = 6
     static let heartbeatInterval: TimeInterval = 2
     static let staleGrace: TimeInterval = 600
+    /// Durée pendant laquelle le relais répond « ended » après un Stop explicite.
+    static let endedGrace: TimeInterval = 12
 
     static let holdKind = "gps-hold"
     static let routeKind = "gps-route"
@@ -90,16 +101,29 @@ final class SurvieCoordinator: ObservableObject {
     @Published private(set) var isExecutingTask = false
     @Published private(set) var connectedPeers: [String] = []
     @Published private(set) var lastEvent: String = ""
-    /// Où vit le registre partagé : App Group (partagé entre les Note's) ou local.
-    @Published private(set) var registryLabel: String = ""
+    /// Canal entre les variantes : « Relais local (127.0.0.1:<port>) ».
+    @Published private(set) var registryLabel: String = "Relais local (démarrage…)"
 
     // MARK: - État interne
 
-    private let registryURL: URL?
+    private let localURL: URL?
+    private let appGroupURL: URL?
+    private let relay = SurvieRelay.shared
+
     private var mode: Mode = .idle
     private var currentSessionID: String?
+    /// Session dont cette variante est propriétaire (servie par le relais).
+    private var ownedSession: Session?
+    /// Relais du propriétaire quand on est secours.
+    private var peerBaseURL: URL?
+    /// Dernière session vue chez le propriétaire (source de la reprise).
+    private var lastPolled: Session?
     private var nextHeartbeatAt: TimeInterval = 0
-    private var nextPresenceAt: TimeInterval = 0
+    private var nextPollAt: TimeInterval = 0
+    private var nextDiscoverAt: TimeInterval = 0
+    private var pollInFlight = false
+    private var presenceInFlight = false
+    private var endedUntil: TimeInterval = 0
     private var standbyAudioHeld = false
     private var executingSessionID: String?
     private var tickTimer: Timer?
@@ -115,9 +139,12 @@ final class SurvieCoordinator: ObservableObject {
     private var routeTotalDistance = 0.0
 
     private init() {
-        let resolved = Self.resolveRegistryDirectory()
-        registryURL = resolved.url
-        registryLabel = resolved.label
+        localURL = Self.prepareLocalDirectory()
+        appGroupURL = Self.sharedAppGroupDirectory()
+        relay.onReady = { [weak self] port in
+            self?.registryLabel = "Relais local (127.0.0.1:\(port))"
+        }
+        relay.start()
     }
 
     // MARK: - Variantes
@@ -161,15 +188,19 @@ final class SurvieCoordinator: ObservableObject {
         ensureTimer()
         ensurePairingAvailable()
         guard mode == .idle else { return }
-        guard let session = readSession() else { return }
         let now = Date().timeIntervalSince1970
-        if session.ended == true || now > session.leaseUntil + Self.staleGrace {
-            removeSessionFiles()
-            return
+        if let session = readLocalSession() {
+            if session.ended == true || now > session.leaseUntil + Self.staleGrace {
+                removeLocalSessionFile()
+            } else if now <= session.leaseUntil + 1.0 {
+                // Cette variante pilotait la session avant d'être relancée : elle reprend la main.
+                resumeOwned(session)
+                return
+            } else {
+                removeLocalSessionFile()
+            }
         }
-        if session.owner != Self.variantID || now > session.leaseUntil {
-            adopt(session)
-        }
+        discoverRemoteSession(sessionID: nil)
     }
 
     /// URLs `notes2://survie?id=…`, `notes3://survie?id=…`, `livecontainer://survie?id=…`.
@@ -186,12 +217,8 @@ final class SurvieCoordinator: ObservableObject {
     func join(sessionID: String?) {
         ensureTimer()
         guard mode != .owner else { return }
-        guard let session = readSession(), session.ended != true else { return }
-        let now = Date().timeIntervalSince1970
-        guard now <= session.leaseUntil + Self.staleGrace else { return }
-        if let sessionID, !sessionID.isEmpty, session.id != sessionID { return }
-        if mode == .joined, currentSessionID == session.id { return }
-        adopt(session)
+        guard ownedSession == nil else { return }
+        discoverRemoteSession(sessionID: sessionID)
     }
 
     // MARK: - Démarrage côté propriétaire (écrans GPS)
@@ -247,10 +274,11 @@ final class SurvieCoordinator: ObservableObject {
         )
     }
 
-    /// Stop explicite : efface la session partagée (toutes les variantes s'arrêtent).
+    /// Stop explicite : le relais répond « ended » 12 s (toutes les variantes s'arrêtent).
     func endLocalSession() {
         LogManager.shared.addInfoLog("Survie : session arrêtée par \(Self.ownLabel).")
-        removeSessionFiles()
+        endedUntil = Date().timeIntervalSince1970 + Self.endedGrace
+        removeLocalSessionFile()
         if executingSessionID != nil {
             stopExecuting()
         }
@@ -259,15 +287,15 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     /// S'assure que cette variante a un fichier d'appairage pour simuler la
-    /// position : le fichier local, sinon la copie partagée dans le dossier
-    /// Survie de l'App Group (déposée par la variante propriétaire), sinon un
-    /// fichier trouvé dans les conteneurs SideStore/AltStore. Copié localement.
+    /// position : le fichier local, sinon la copie partagée dans l'App Group
+    /// (si les variantes partagent un groupe), sinon un fichier trouvé dans les
+    /// conteneurs SideStore/AltStore. Copié localement.
     @discardableResult
     func ensurePairingAvailable() -> Bool {
         let destination = PairingFileStore.url
         if FileManager.default.fileExists(atPath: destination.path) { return true }
         var candidates: [URL] = []
-        if let shared = registryURL?.appendingPathComponent("pairingFile.plist") {
+        if let shared = appGroupURL?.appendingPathComponent("pairingFile.plist") {
             candidates.append(shared)
         }
         candidates.append(contentsOf: PairingFileStore.sideStorePairingURLs())
@@ -280,11 +308,11 @@ final class SurvieCoordinator: ObservableObject {
         return false
     }
 
-    /// Dépose une copie du fichier d'appairage dans le dossier Survie de l'App
-    /// Group (accès limité aux apps de la même équipe) : la variante de secours
-    /// peut ainsi simuler la position sans import manuel.
+    /// Dépose une copie du fichier d'appairage dans l'App Group (s'il existe) :
+    /// les variantes de la même équipe peuvent ainsi simuler la position sans
+    /// import manuel. Le relais local, lui, ne transporte jamais ce fichier.
     private func sharePairingFileForStandbys() {
-        guard let shared = registryURL?.appendingPathComponent("pairingFile.plist") else { return }
+        guard let shared = appGroupURL?.appendingPathComponent("pairingFile.plist") else { return }
         let local = PairingFileStore.url
         guard FileManager.default.fileExists(atPath: local.path) else { return }
         if FileManager.default.fileExists(atPath: shared.path) { return }
@@ -319,10 +347,11 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     private func startOwned(_ session: Session) {
-        removeSessionFiles()
-        writeSession(session)
+        removeLocalSessionFile()
         mode = .owner
         currentSessionID = session.id
+        ownedSession = session
+        endedUntil = 0
         let now = Date().timeIntervalSince1970
         nextHeartbeatAt = now + Self.heartbeatInterval
         isSessionActive = true
@@ -333,7 +362,8 @@ final class SurvieCoordinator: ObservableObject {
         connectedPeers = []
         lastEvent = "Session partagée — \(Self.ownLabel) propriétaire"
         ensureTimer()
-        LogManager.shared.addInfoLog("Survie : session ouverte par \(Self.ownLabel) — \(Self.kindLabel(session.kind)) (registre : \(registryLabel)).")
+        persistOwned(session)
+        LogManager.shared.addInfoLog("Survie : session ouverte par \(Self.ownLabel) — \(Self.kindLabel(session.kind)) (\(registryLabel)).")
         sharePairingFileForStandbys()
         wakePeers(sessionID: session.id)
     }
@@ -349,24 +379,35 @@ final class SurvieCoordinator: ObservableObject {
 
     // MARK: - Secours / reprise
 
-    private func adopt(_ session: Session) {
+    private func adoptRemote(session: Session, base: URL) {
         mode = .joined
         currentSessionID = session.id
+        peerBaseURL = base
+        lastPolled = session
+        ownedSession = nil
+        endedUntil = 0
         isSessionActive = true
         activeKind = session.kind
         ownerVariant = session.owner
         isOwner = session.owner == Self.variantID
         isStandby = true
-        nextPresenceAt = 0
+        nextPollAt = 0
         if !standbyAudioHeld {
             standbyAudioHeld = true
             BackgroundAudioManager.shared.requestStart()
         }
         ensureTimer()
-        lastEvent = isOwner
-            ? "Secours prêt — reprise de la tâche"
-            : "Secours actif — reprise automatique si \(Self.variantLabel(session.owner)) s'arrête"
-        LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) suit la session de \(Self.variantLabel(session.owner)) (\(Self.kindLabel(session.kind))).")
+        syncRelay()
+        lastEvent = "Secours actif — reprise automatique si \(Self.variantLabel(session.owner)) s'arrête"
+        LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) suit la session de \(Self.variantLabel(session.owner)) (\(base.absoluteString), \(Self.kindLabel(session.kind))).")
+    }
+
+    /// Variante propriétaire relancée : elle reprend la main sur sa session locale.
+    private func resumeOwned(_ session: Session) {
+        mode = .joined
+        currentSessionID = session.id
+        lastPolled = session
+        takeOver(session)
     }
 
     private func leaveJoined(event: String) {
@@ -381,6 +422,9 @@ final class SurvieCoordinator: ObservableObject {
     private func resetState(event: String) {
         mode = .idle
         currentSessionID = nil
+        ownedSession = nil
+        peerBaseURL = nil
+        lastPolled = nil
         isSessionActive = false
         activeKind = nil
         ownerVariant = nil
@@ -389,6 +433,7 @@ final class SurvieCoordinator: ObservableObject {
         isExecutingTask = false
         connectedPeers = []
         latestRouteProgress = nil
+        syncRelay()
         if !event.isEmpty {
             lastEvent = event
         }
@@ -424,13 +469,9 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     private func tickIdle(now: TimeInterval) {
-        guard let session = readSession() else { return }
-        if session.ended == true || now > session.leaseUntil + Self.staleGrace {
-            removeSessionFiles()
-            return
-        }
-        // Session vivante (ou très récemment orpheline) : on devient secours.
-        adopt(session)
+        guard now >= nextDiscoverAt else { return }
+        nextDiscoverAt = now + 2.0
+        discoverRemoteSession(sessionID: nil)
     }
 
     private func tickOwner(now: TimeInterval) {
@@ -438,19 +479,17 @@ final class SurvieCoordinator: ObservableObject {
             resetState(event: "")
             return
         }
-        guard let session = readSession(), session.id == id, session.ended != true else {
-            // Session effacée ailleurs : on ne touche pas au GPS de l'écran.
+        guard var mine = ownedSession, mine.id == id else {
             resetState(event: "Session terminée")
             return
         }
         guard now >= nextHeartbeatAt else { return }
         nextHeartbeatAt = now + Self.heartbeatInterval
-        var updated = session
-        updated.owner = Self.variantID
-        updated.leaseUntil = now + Self.leaseDuration
-        applyProgress(to: &updated)
-        writeSession(updated)
-        connectedPeers = peerLabels(sessionID: id, now: now)
+        mine.owner = Self.variantID
+        mine.leaseUntil = now + Self.leaseDuration
+        applyProgress(to: &mine)
+        persistOwned(mine)
+        probePresence(sessionID: id)
     }
 
     private func tickJoined(now: TimeInterval) {
@@ -458,34 +497,29 @@ final class SurvieCoordinator: ObservableObject {
             resetState(event: "")
             return
         }
-        guard let session = readSession(), session.id == id, session.ended != true else {
-            leaveJoined(event: "Session terminée")
-            return
-        }
-        if session.owner == Self.variantID {
+        if ownedSession != nil {
             // Nous sommes propriétaires (reprise) : on renouvelle la lease.
             guard now >= nextHeartbeatAt else { return }
             nextHeartbeatAt = now + Self.heartbeatInterval
-            var updated = session
+            var updated = ownedSession ?? Session(id: id, kind: Self.holdKind, owner: Self.variantID,
+                                                  createdAt: now, leaseUntil: now + Self.leaseDuration)
+            updated.owner = Self.variantID
             updated.leaseUntil = now + Self.leaseDuration
             applyProgress(to: &updated)
-            writeSession(updated)
+            persistOwned(updated)
             ownerVariant = Self.variantID
             isOwner = true
-            connectedPeers = peerLabels(sessionID: id, now: now)
+            probePresence(sessionID: id)
             return
         }
-        if now > session.leaseUntil + 1.0 {
-            takeOver(session)
+        if let last = lastPolled, last.id == id, now > last.leaseUntil + 1.0 {
+            takeOver(last)
             return
         }
-        ownerVariant = session.owner
-        isOwner = false
-        if now >= nextPresenceAt {
-            nextPresenceAt = now + Self.heartbeatInterval
-            writePresence(sessionID: id, now: now)
-            connectedPeers = peerLabels(sessionID: id, now: now)
-        }
+        guard let base = peerBaseURL, let basePort = base.port else { return }
+        guard now >= nextPollAt, !pollInFlight else { return }
+        nextPollAt = now + 1.0
+        pollOwner(port: UInt16(basePort), sessionID: id)
     }
 
     private func applyProgress(to session: inout Session) {
@@ -511,16 +545,18 @@ final class SurvieCoordinator: ObservableObject {
         var updated = session
         updated.owner = Self.variantID
         updated.leaseUntil = now + Self.leaseDuration
-        writeSession(updated)
         mode = .joined
         currentSessionID = session.id
         ownerVariant = Self.variantID
         isOwner = true
         isStandby = true
+        isSessionActive = true
+        activeKind = updated.kind
+        endedUntil = 0
         nextHeartbeatAt = now + Self.heartbeatInterval
         releaseStandbyAudio()
+        persistOwned(updated)
         startExecuting(updated)
-        connectedPeers = peerLabels(sessionID: session.id, now: now)
         lastEvent = "Reprise sur \(Self.ownLabel) — la tâche continue (\(Self.kindLabel(updated.kind)))"
         LogManager.shared.addInfoLog("Survie : reprise sur \(Self.ownLabel) — \(Self.kindLabel(updated.kind)).")
     }
@@ -666,7 +702,17 @@ final class SurvieCoordinator: ObservableObject {
         }
     }
 
-    // MARK: - Fichiers partagés (App Group)
+    // MARK: - Relais local (127.0.0.1) : publier, interroger, découvrir
+
+    private static func prepareLocalDirectory() -> URL? {
+        let fileManager = FileManager.default
+        let directory = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Survie", isDirectory: true)
+        if (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil {
+            return directory
+        }
+        return nil
+    }
 
     /// Plist du profil de provisionnement embarqué (`embedded.mobileprovision`).
     private static func profilePlist() -> [String: Any]? {
@@ -681,12 +727,8 @@ final class SurvieCoordinator: ObservableObject {
         return try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any]
     }
 
-    /// Identifiants App Group candidats pour cette app (les mêmes pour toutes les
-    /// variantes Note's signées avec la même équipe) : groupes du profil embarqué,
-    /// puis `group.com.SideStore.SideStore.<équipe>` / `group.com.rileytestut.AltStore.<équipe>`
-    /// (convention de LiveContainer), puis noms sans suffixe.
-    /// `containerURL(forSecurityApplicationGroupIdentifier:)` ne renvoie un
-    /// conteneur que pour un groupe réellement autorisé pour cette app.
+    /// Identifiants App Group candidats (groupes du profil embarqué, puis
+    /// conventions SideStore/AltStore avec l'équipe du profil, puis sans suffixe).
     private static func appGroupIdentifiers() -> [String] {
         let profile = profilePlist()
         let entitlements = profile?["Entitlements"] as? [String: Any]
@@ -711,78 +753,171 @@ final class SurvieCoordinator: ObservableObject {
         return groups.filter { seen.insert($0).inserted }
     }
 
-    /// Cherche le dossier partagé entre les variantes Note's : le conteneur d'un
-    /// App Group autorisé à cette app (le même pour toutes les variantes de
-    /// l'équipe), sinon un repli local (non partagé).
-    private static func resolveRegistryDirectory() -> (url: URL?, label: String) {
+    /// App Group éventuel (variantes signées par la même équipe) : sert
+    /// uniquement à partager le fichier d'appairage, jamais la session.
+    private static func sharedAppGroupDirectory() -> URL? {
         let fileManager = FileManager.default
-        func prepare(_ container: URL, label: String) -> (url: URL?, label: String) {
+        for groupID in appGroupIdentifiers() {
+            guard let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { continue }
             let directory = container.appendingPathComponent("Survie", isDirectory: true)
             if (try? fileManager.createDirectory(at: directory, withIntermediateDirectories: true)) != nil {
-                return (directory, label)
-            }
-            return (nil, "Indisponible")
-        }
-        for groupID in appGroupIdentifiers() {
-            if let container = fileManager.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-                return prepare(container, label: "App Group partagé (\(groupID))")
+                return directory
             }
         }
-        let fallback = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Survie", isDirectory: true)
-        if (try? fileManager.createDirectory(at: fallback, withIntermediateDirectories: true)) != nil {
-            return (fallback, "Local à cette variante (aucun App Group partagé)")
-        }
-        return (nil, "Indisponible")
+        return nil
     }
 
-    private var directoryURL: URL? { registryURL }
-
-    private var sessionFileURL: URL? {
-        directoryURL?.appendingPathComponent("session.json")
+    private var localSessionURL: URL? {
+        localURL?.appendingPathComponent("session.json")
     }
 
-    private func presenceFileURL(for variant: String) -> URL? {
-        directoryURL?.appendingPathComponent("presence-\(variant).json")
-    }
-
-    private func readSession() -> Session? {
-        guard let url = sessionFileURL, let data = try? Data(contentsOf: url) else { return nil }
+    private func readLocalSession() -> Session? {
+        guard let url = localSessionURL, let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Session.self, from: data)
     }
 
-    private func writeSession(_ session: Session) {
-        guard let url = sessionFileURL, let data = try? JSONEncoder().encode(session) else { return }
-        try? data.write(to: url, options: .atomic)
+    private func removeLocalSessionFile() {
+        guard let url = localSessionURL else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
-    private func writePresence(sessionID: String, now: TimeInterval) {
-        guard let url = presenceFileURL(for: Self.variantID) else { return }
-        let presence = Presence(variant: Self.variantID, sessionID: sessionID, at: now)
-        guard let data = try? JSONEncoder().encode(presence) else { return }
-        try? data.write(to: url, options: .atomic)
-    }
-
-    private func peerLabels(sessionID: String, now: TimeInterval) -> [String] {
-        var labels: [String] = []
-        for variant in ["notes", "notes2", "notes3", "livecontainer"] where variant != Self.variantID {
-            guard let url = presenceFileURL(for: variant),
-                  let data = try? Data(contentsOf: url),
-                  let presence = try? JSONDecoder().decode(Presence.self, from: data),
-                  presence.sessionID == sessionID,
-                  now - presence.at <= 8 else { continue }
-            labels.append(Self.variantLabel(variant))
+    /// Enregistre la session détenue (fichier local + réponse du relais).
+    private func persistOwned(_ session: Session) {
+        ownedSession = session
+        if let url = localSessionURL, let data = try? JSONEncoder().encode(session) {
+            try? data.write(to: url, options: .atomic)
         }
-        return labels
+        syncRelay()
     }
 
-    private func removeSessionFiles() {
-        let fileManager = FileManager.default
-        guard let directory = directoryURL else { return }
-        if let files = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-            for file in files where file.lastPathComponent == "session.json" || file.lastPathComponent.hasPrefix("presence-") {
-                try? fileManager.removeItem(at: file)
+    /// Recopie l'état courant vers le relais (session détenue, fin explicite, session suivie).
+    private func syncRelay() {
+        let now = Date().timeIntervalSince1970
+        let payload: Data? = ownedSession.flatMap { try? JSONEncoder().encode($0) }
+        relay.update(sessionPayload: payload,
+                     endedUntil: endedUntil > now ? endedUntil : 0,
+                     following: currentSessionID ?? "")
+    }
+
+    /// Relais des autres variantes (ports candidats de chacune).
+    private static func peerTargets() -> [PeerTarget] {
+        var targets: [PeerTarget] = []
+        for variant in ["notes", "notes2", "notes3", "livecontainer"] where variant != variantID {
+            for port in SurvieRelay.candidatePorts(for: variant) {
+                if let base = URL(string: "http://127.0.0.1:\(port)") {
+                    targets.append(PeerTarget(port: port, base: base))
+                }
             }
+        }
+        return targets
+    }
+
+    /// GET local (127.0.0.1) ; la réponse est toujours rendue sur le thread principal.
+    private func getPeer(port: UInt16, path: String, completion: @escaping (Int, Data?) -> Void) {
+        guard let url = URL(string: "http://127.0.0.1:\(port)\(path)") else {
+            completion(0, nil)
+            return
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 0.5
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            let code = error == nil ? ((response as? HTTPURLResponse)?.statusCode ?? 0) : 0
+            DispatchQueue.main.async { completion(code, data) }
+        }.resume()
+    }
+
+    /// Interroge le relais du propriétaire (une fois par seconde).
+    private func pollOwner(port: UInt16, sessionID: String) {
+        pollInFlight = true
+        getPeer(port: port, path: "/survie/session") { [weak self] code, data in
+            guard let self else { return }
+            self.pollInFlight = false
+            guard self.mode == .joined, self.currentSessionID == sessionID, self.ownedSession == nil else { return }
+            guard code == 200, let data else { return }
+            if let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               (object["ended"] as? Bool) == true {
+                self.leaveJoined(event: "Session arrêtée")
+                return
+            }
+            if let session = try? JSONDecoder().decode(Session.self, from: data),
+               session.id == sessionID, session.ended != true {
+                self.lastPolled = session
+                self.ownerVariant = session.owner
+            }
+        }
+    }
+
+    /// Cherche une session active chez les autres variantes et la rejoint
+    /// (au lancement, au réveil par URL, ou toutes les 2 s quand on est inactif).
+    private func discoverRemoteSession(sessionID: String?) {
+        guard mode != .owner, ownedSession == nil else { return }
+        let wanted = (sessionID?.isEmpty == false) ? sessionID : nil
+        scanPeers { [weak self] hits in
+            guard let self else { return }
+            guard self.mode != .owner, self.ownedSession == nil else { return }
+            let now = Date().timeIntervalSince1970
+            let live = hits.filter { hit in
+                hit.session.ended != true
+                    && now <= hit.session.leaseUntil + Self.staleGrace
+                    && (wanted == nil || hit.session.id == wanted)
+            }
+            guard let found = live.first else { return }
+            if self.mode == .joined, self.currentSessionID == found.session.id {
+                self.peerBaseURL = found.base
+                self.lastPolled = found.session
+                return
+            }
+            self.adoptRemote(session: found.session, base: found.base)
+        }
+    }
+
+    private func scanPeers(_ completion: @escaping ([(base: URL, session: Session)]) -> Void) {
+        let targets = Self.peerTargets()
+        guard !targets.isEmpty else {
+            completion([])
+            return
+        }
+        let group = DispatchGroup()
+        var hits: [(base: URL, session: Session)] = []
+        for target in targets {
+            group.enter()
+            getPeer(port: target.port, path: "/survie/session") { code, data in
+                defer { group.leave() }
+                guard code == 200, let data,
+                      let session = try? JSONDecoder().decode(Session.self, from: data),
+                      session.ended != true else { return }
+                // Les réponses arrivent sur le thread principal : pas de course sur `hits`.
+                hits.append((target.base, session))
+            }
+        }
+        group.notify(queue: .main) { completion(hits) }
+    }
+
+    /// Demande aux autres variantes ce qu'elles suivent (affichage « Secours actifs »).
+    private func probePresence(sessionID: String) {
+        guard !presenceInFlight else { return }
+        let targets = Self.peerTargets()
+        guard !targets.isEmpty else { return }
+        presenceInFlight = true
+        let group = DispatchGroup()
+        var variants: [String] = []
+        for target in targets {
+            group.enter()
+            getPeer(port: target.port, path: "/survie/who") { code, data in
+                defer { group.leave() }
+                guard code == 200, let data,
+                      let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                      (object["following"] as? String) == sessionID,
+                      let variant = object["variant"] as? String else { return }
+                if !variants.contains(variant) { variants.append(variant) }
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            guard let self else { return }
+            self.presenceInFlight = false
+            guard self.isOwner, self.currentSessionID == sessionID else { return }
+            self.connectedPeers = variants.map { Self.variantLabel($0) }.sorted()
         }
     }
 }

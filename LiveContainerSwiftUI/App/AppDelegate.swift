@@ -9,7 +9,7 @@ import Intents
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
         // Survie multi-instance : rejoint une session GPS active d'une autre variante Note's.
         SurvieCoordinator.shared.activate()
-        // Serveur local iCTRL (127.0.0.1:8200) : démarre tout seul avec Note's
+        // Serveur local iCTRL (127.0.0.1, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables.
         AutomationServer.shared.start()
         

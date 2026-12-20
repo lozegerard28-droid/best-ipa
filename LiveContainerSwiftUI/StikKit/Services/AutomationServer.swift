@@ -2,10 +2,14 @@
 //  AutomationServer.swift
 //  Note's (StikKit)
 //
-//  Serveur JSON-RPC local du moteur iCTRL — écoute UNIQUEMENT sur
-//  127.0.0.1:8200 (cet iPhone uniquement). Un jeton aléatoire est exigé
-//  sur toutes les routes sauf /, /remote, /favicon.ico et /health
-//  (en-tête X-Notes-Token ou ?token=…).
+//  Serveur JSON-RPC local du moteur iCTRL — écoute UNIQUEMENT sur 127.0.0.1
+//  (cet iPhone uniquement). Un jeton aléatoire est exigé sur toutes les routes
+//  sauf /, /remote, /favicon.ico et /health (en-tête X-Notes-Token ou ?token=…).
+//
+//  Port : 8201 par défaut (Note's), 8211 (Note's 2), 8221 (Note's 3), 8231
+//  (Note's bundle LiveContainer), +1…+7 si le port est déjà pris — 8200 reste
+//  libre pour le runner iCTRL, et chaque variante a son propre port pour que
+//  deux Note's lancés en même temps restent joignables.
 //
 //  Routes :
 //  - GET  /              → redirection vers /remote
@@ -18,6 +22,9 @@
 //  2.11.0 : démarre tout seul au lancement de Note's (AppDelegate) et garde
 //  Note's éveillé (audio silencieux) tant qu'il écoute, pour rester joignable
 //  quand tu passes dans Safari (/remote).
+//  3.1.0 : relais vers le moteur iCTRL (runner XCUITest installé à côté) :
+//  ictrl.status / ictrl.pair / ictrl.start / ictrl.call (touchers, glissements,
+//  saisie, arbre d'accessibilité, apps…).
 //
 
 import Combine
@@ -61,12 +68,22 @@ struct AutomationHTTPResponse {
 
 final class AutomationServer: ObservableObject {
     static let shared = AutomationServer()
-    static let defaultPort: UInt16 = 8200
     private static let tokenKey = "notes.automation.serverToken"
+    private static let portAttempts = 8
+
+    /// Port préféré de cette variante (8200 est laissé au runner iCTRL).
+    static var preferredPort: UInt16 {
+        switch SurvieCoordinator.variantID {
+        case "notes2": return 8211
+        case "notes3": return 8221
+        case "livecontainer": return 8231
+        default: return 8201
+        }
+    }
 
     @Published private(set) var isRunning = false
     @Published private(set) var lastError: String?
-    @Published private(set) var port: UInt16 = AutomationServer.defaultPort
+    @Published private(set) var port: UInt16 = AutomationServer.preferredPort
     @Published private(set) var requestCount = 0
 
     /// Jeton local (persisté) : à fournir dans `X-Notes-Token` ou `?token=`.
@@ -104,50 +121,83 @@ final class AutomationServer: ObservableObject {
 
     private func startLocked() {
         guard listener == nil else { return }
-        guard let portNumber = NWEndpoint.Port(rawValue: Self.defaultPort) else {
+        attemptStart(index: 0)
+    }
+
+    /// Essaie le port préféré puis les suivants (+1…+7) jusqu'à en trouver un libre.
+    private func attemptStart(index: Int) {
+        let base = Self.preferredPort
+        guard index < Self.portAttempts, let portNumber = NWEndpoint.Port(rawValue: base + UInt16(index)) else {
+            let last = base + UInt16(Self.portAttempts - 1)
             DispatchQueue.main.async { [weak self] in
-                self?.lastError = "Port \(Self.defaultPort) invalide."
+                self?.isRunning = false
+                self?.lastError = "Aucun port libre sur 127.0.0.1 entre \(base) et \(last)."
             }
+            setKeepAlive(false)
             return
         }
+        let candidatePort = base + UInt16(index)
         do {
             let parameters = NWParameters.tcp
             parameters.allowLocalEndpointReuse = true
             parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: portNumber)
-            let listener = try NWListener(using: parameters)
-            listener.stateUpdateHandler = { [weak self] state in
+            let candidate = try NWListener(using: parameters)
+            var settled = false
+            var retried = false
+            candidate.stateUpdateHandler = { [weak self] state in
+                guard let self else {
+                    candidate.cancel()
+                    return
+                }
                 switch state {
                 case .ready:
+                    settled = true
+                    self.listener = candidate
                     DispatchQueue.main.async {
-                        self?.isRunning = true
-                        self?.lastError = nil
-                        self?.port = Self.defaultPort
+                        self.isRunning = true
+                        self.lastError = nil
+                        self.port = candidatePort
                     }
-                    self?.setKeepAlive(true)
+                    self.setKeepAlive(true)
                 case .failed(let error):
-                    DispatchQueue.main.async {
-                        self?.isRunning = false
-                        self?.lastError = "Écoute impossible sur 127.0.0.1:\(Self.defaultPort) — \(error.localizedDescription)"
+                    candidate.cancel()
+                    if self.listener === candidate { self.listener = nil }
+                    if !settled {
+                        // Port déjà pris (runner iCTRL, autre app…) : on essaie le suivant.
+                        if !retried {
+                            retried = true
+                            self.attemptStart(index: index + 1)
+                        }
+                    } else {
+                        DispatchQueue.main.async {
+                            self.isRunning = false
+                            self.lastError = "Écoute impossible sur 127.0.0.1:\(candidatePort) — \(error.localizedDescription)"
+                        }
+                        self.setKeepAlive(false)
                     }
-                    self?.setKeepAlive(false)
-                    self?.queue.async { self?.stopLocked() }
                 case .cancelled:
-                    DispatchQueue.main.async { self?.isRunning = false }
-                    self?.setKeepAlive(false)
+                    if self.listener === candidate { self.listener = nil }
+                    if !settled {
+                        if !retried {
+                            retried = true
+                            self.attemptStart(index: index + 1)
+                        }
+                    } else {
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self, self.listener == nil else { return }
+                            self.isRunning = false
+                        }
+                    }
                 default:
                     break
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in
+            candidate.newConnectionHandler = { [weak self] connection in
                 self?.accept(connection)
             }
-            listener.start(queue: queue)
-            self.listener = listener
+            candidate.start(queue: queue)
         } catch {
-            DispatchQueue.main.async { [weak self] in
-                self?.isRunning = false
-                self?.lastError = "Écoute impossible sur 127.0.0.1:\(Self.defaultPort) — \(error.localizedDescription)"
-            }
+            attemptStart(index: index + 1)
         }
     }
 
@@ -340,6 +390,14 @@ final class AutomationServer: ObservableObject {
                 ["name": "macro.run", "params": ["name": "String"]],
                 ["name": "macro.stop", "params": [String: Any]()],
                 ["name": "macro.status", "params": [String: Any]()],
+                ["name": "ictrl.status", "params": [String: Any]()],
+                ["name": "ictrl.pair", "params": ["client_name": "String (optionnel)"]],
+                ["name": "ictrl.start", "params": [String: Any]()],
+                ["name": "ictrl.call", "params": ["method": "String (tap, drag, type, page_source, home, launch_app…)", "params": "objet de paramètres iCTRL"]],
+            ],
+            "ictrl": [
+                "runner": "iCTRLUITests-Runner (OpenMinis/iCTRL) sur 127.0.0.1:8200 (ou 8201…8205)",
+                "note": "Les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le runner XCUITest iCTRL : Note's le relaie par ictrl.call.",
             ],
         ]
     }
@@ -473,6 +531,28 @@ final class AutomationServer: ObservableObject {
             return ["stopping": true]
         case "macro.status":
             return AutomationMacroRunner.shared.statusSnapshot()
+        case "ictrl.status":
+            return ICTRLEngine.shared.status()
+        case "ictrl.pair":
+            let engine = ICTRLEngine.shared
+            let clientName = (params["client_name"] as? String) ?? "Note's"
+            guard let info = engine.probe() else { throw ICTRLError.runnerNotFound }
+            engine.beginPairing(clientName: clientName)
+            return [
+                "pairing": true,
+                "runner_port": Int(info.port),
+                "message": "Demande d'association envoyée — sur l'iPhone, tire la notification du moteur iCTRL et appuie sur « Autoriser ».",
+            ]
+        case "ictrl.start":
+            guard ICTRLEngine.shared.openRunner() else { throw ICTRLError.runnerNotFound }
+            return ["requested": true]
+        case "ictrl.call":
+            guard let subMethod = params["method"] as? String, !subMethod.isEmpty else {
+                throw AutomationFfiError(code: -32602, message: "Paramètre method requis (ex. « tap », « drag », « type », « page_source »).")
+            }
+            let subParams = params["params"] as? [String: Any] ?? [:]
+            let result = try ICTRLEngine.shared.call(method: subMethod, params: subParams)
+            return ["result": result]
         default:
             throw AutomationFfiError(code: -32601, message: "Méthode inconnue : \(method)")
         }

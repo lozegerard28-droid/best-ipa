@@ -20,7 +20,7 @@ struct SurvieMultiInstanceView: View {
         List {
             Section(
                 header: Text("Survie multi-instance"),
-                footer: Text("Dès que tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec les autres Note's installés. Chaque variante surveille la session : si celle qui pilote est tuée, une autre reprend au même endroit (même position, ou l'itinéraire depuis le dernier point atteint). Appuie sur « Arrêter » dans l'écran GPS pour tout arrêter.")
+                footer: Text("Dès que tu démarres le GPS simulé (position tenue ou itinéraire), Note's partage la tâche avec les autres Note's installés par le relais local (127.0.0.1, port fixe par variante : aucun App Group nécessaire, les variantes n'ont pas besoin d'avoir été signées ensemble). Chaque variante surveille la session : si celle qui pilote est tuée, une autre reprend au même endroit (même position, ou l'itinéraire depuis le dernier point atteint). Appuie sur « Arrêter » dans l'écran GPS pour tout arrêter.")
             ) {
                 HStack {
                     Text("Variante courante")
@@ -33,7 +33,7 @@ struct SurvieMultiInstanceView: View {
                     Spacer()
                     Text(survie.registryLabel)
                         .font(.caption)
-                        .foregroundColor(survie.registryLabel.hasPrefix("App Group") ? .green : .orange)
+                        .foregroundColor((survie.registryLabel.hasPrefix("App Group") || survie.registryLabel.hasPrefix("Relais")) ? .green : .orange)
                         .multilineTextAlignment(.trailing)
                 }
                 if survie.isSessionActive {
@@ -78,7 +78,7 @@ struct SurvieMultiInstanceView: View {
 
             Section(
                 header: Text("Note's installés"),
-                footer: Text("Pour que la tâche continue quand tu tues une app, lance au moins deux variantes (Note's + Note's 2 par exemple) : la variante qui démarre la session réveille les autres automatiquement. Si le fichier d'appairage manque sur une variante, Note's l'importe depuis SideStore quand il est présent.")
+                footer: Text("Pour que la tâche continue quand tu tues une app, installe au moins deux variantes (Note's + Note's 2 par exemple) : la variante qui démarre la session réveille les autres automatiquement (ouvre la variante de secours une fois, puis reviens dans Note's). Chaque variante a besoin du fichier d'appairage : Note's l'importe depuis SideStore quand il est présent, sinon importe-le une fois dans la variante de secours (Outils › Appairage).")
             ) {
                 if detectedVariants.isEmpty {
                     Text("Aucune variante détectée.")

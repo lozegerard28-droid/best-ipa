@@ -7,6 +7,9 @@
 //  2.9.2 : survie multi-instance — 2.10.0 : moteur, serveur local, macros.
 //  2.11.0 : serveur local automatique + interface /remote (Safari) ; la survie
 //  multi-instance a son propre écran dans le menu de base d'Outils.
+//  3.1.0 : relais vers le moteur iCTRL (runner XCUITest installé à côté) :
+//  touchers, glissements, saisie, arbre d'accessibilité ; port du serveur
+//  local par variante (8201, 8211, 8221, 8231).
 //
 
 import SwiftUI
@@ -16,6 +19,7 @@ struct RemoteAutomationView: View {
     @StateObject private var probe = RemoteAutomationProbe.shared
     @StateObject private var server = AutomationServer.shared
     @StateObject private var runner = AutomationMacroRunner.shared
+    @StateObject private var ictrl = ICTRLEngine.shared
     @State private var lastCapture: UIImage?
     @State private var actionMessage = ""
     @State private var isWorking = false
@@ -24,7 +28,7 @@ struct RemoteAutomationView: View {
         List {
             Section(
                 header: Text("Moteur iCTRL"),
-                footer: Text("Le moteur exécute des commandes natives sur cet iPhone via le tunnel de Note's : capture d'écran, liste des apps et des processus, lancement, arrêt, orientation. Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1:8200 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps et enregistrer les macros. Les touchers et glissements à distance ne sont pas encore disponibles (pas de client HID dans la bibliothèque utilisée).")
+                footer: Text("Le moteur exécute des commandes natives sur cet iPhone via le tunnel de Note's : capture d'écran, liste des apps et des processus, lancement, arrêt, orientation. Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros. Les touchers, glissements et l'arbre passent par le moteur iCTRL (section ci-dessous).")
             ) {
                 HStack(spacing: 10) {
                     Button {
@@ -51,7 +55,7 @@ struct RemoteAutomationView: View {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
-                    Text("Si une autre variante Note's tourne déjà, elle utilise le port 8200 : ouvre /remote depuis cette app-là.")
+                    Text("Chaque variante Note's a son port (8201 pour Note's, 8211 pour Note's 2, 8221 pour Note's 3, 8231 pour le bundle LiveContainer) et essaie les suivants si le port est pris ; 8200 reste libre pour le moteur iCTRL.")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -66,7 +70,7 @@ struct RemoteAutomationView: View {
                     Button {
                         server.start()
                     } label: {
-                        Label("Démarrer le serveur local (port 8200)", systemImage: "play.circle.fill")
+                        Label("Démarrer le serveur local (port \(server.port))", systemImage: "play.circle.fill")
                     }
                 }
                 HStack {
@@ -126,8 +130,69 @@ struct RemoteAutomationView: View {
             }
 
             Section(
+                header: Text("Moteur iCTRL (touchers, arbre, saisie)"),
+                footer: Text("Les touchers, les glissements, la saisie et l'arbre d'accessibilité sont exécutés par le moteur iCTRL : le runner XCUITest « iCTRLUITests-Runner » (projet iCTRL, OpenMinis), à installer une fois avec SideStore et à démarrer. iOS réserve ces droits au runner (lancé par testmanagerd, avec la DDI montée) : une app normale comme Note's ne peut pas les exécuter elle-même, elle relaie les commandes (ictrl.call, /remote, macros). Appuie sur « Associer » une fois, puis sur « Autoriser » dans la notification affichée sur l'iPhone.")
+            ) {
+                HStack {
+                    Text("Runner iCTRL")
+                    Spacer()
+                    Text(ictrl.runner.map { "127.0.0.1:\($0.port)" + ($0.serverVersion.isEmpty ? "" : " · serveur \($0.serverVersion)") } ?? "Introuvable")
+                        .font(.caption)
+                        .foregroundColor(ictrl.runner != nil ? .green : .secondary)
+                }
+                HStack {
+                    Text("Association")
+                    Spacer()
+                    Text(ictrl.isPairing ? "En attente d'autorisation…" : (ictrl.isPaired ? "Associé" : "Non associé"))
+                        .font(.caption)
+                        .foregroundColor(ictrl.isPaired ? .green : (ictrl.isPairing ? .orange : .secondary))
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        probeRunner()
+                    } label: {
+                        Label("Chercher", systemImage: "magnifyingglass")
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        startRunner()
+                    } label: {
+                        Label("Démarrer le moteur", systemImage: "play.circle.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    Button {
+                        pairRunner()
+                    } label: {
+                        Label("Associer", systemImage: "link")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(ictrl.isPairing)
+                }
+                if ictrl.isPairing {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Tire la notification du moteur iCTRL sur l'iPhone et appuie sur « Autoriser ».")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                if !ictrl.pairMessage.isEmpty {
+                    Text(ictrl.pairMessage)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let error = ictrl.lastError, !error.isEmpty {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Section(
                 header: Text("Macros"),
-                footer: Text("Les macros enchaînent des étapes natives (lancer une app, attendre, fermer un processus, capture) en boucle ou N fois, depuis l'app, depuis l'interface /remote (case « Enregistrer la macro ») ou via POST /rpc (macro.run).")
+                footer: Text("Les macros enchaînent des étapes natives (lancer une app, attendre, fermer un processus, capture, et depuis 3.1.0 les étapes iCTRL : toucher, glisser, écrire, maison, arbre) en boucle ou N fois, depuis l'app, depuis l'interface /remote (case « Enregistrer la macro ») ou via POST /rpc (macro.run).")
             ) {
                 NavigationLink(destination: AutomationMacrosView()) {
                     Label("Macros iCTRL", systemImage: "record.circle")
@@ -194,6 +259,47 @@ struct RemoteAutomationView: View {
             }
             if probe.checks.isEmpty && !probe.isRunning {
                 probe.run()
+            }
+            if ictrl.runner == nil && !ictrl.isPairing {
+                probeRunner()
+            }
+        }
+    }
+
+    // MARK: - Moteur iCTRL (runner XCUITest)
+
+    private func probeRunner() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = ICTRLEngine.shared.probe()
+            DispatchQueue.main.async {
+                if let found {
+                    actionMessage = "Moteur iCTRL trouvé sur 127.0.0.1:\(found.port) (serveur \(found.serverVersion.isEmpty ? "?" : found.serverVersion))."
+                } else {
+                    actionMessage = "Moteur iCTRL introuvable — installe iCTRLUITests-Runner (iCTRL) avec SideStore, démarre-le, puis « Chercher »."
+                }
+            }
+        }
+    }
+
+    private func startRunner() {
+        if ICTRLEngine.shared.openRunner() {
+            actionMessage = "Ouverture du moteur iCTRL… reviens dans Note's après son démarrage, puis « Chercher »."
+        } else {
+            actionMessage = "Runner iCTRL absent : installe iCTRLUITests-Runner.ipa (iCTRL) avec SideStore."
+        }
+    }
+
+    private func pairRunner() {
+        guard !ictrl.isPairing else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard ICTRLEngine.shared.probe() != nil else {
+                DispatchQueue.main.async {
+                    actionMessage = "Moteur iCTRL introuvable — démarre-le d'abord (bouton « Démarrer le moteur »)."
+                }
+                return
+            }
+            DispatchQueue.main.async {
+                ICTRLEngine.shared.beginPairing(clientName: "Note's")
             }
         }
     }

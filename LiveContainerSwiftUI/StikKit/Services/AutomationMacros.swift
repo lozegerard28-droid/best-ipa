@@ -18,6 +18,10 @@ struct AutomationMacroStep: Codable, Equatable {
     var pid: UInt32?
     var seconds: Double?
     var comment: String?
+    /// Étape « ictrl » (3.1.0) : méthode du moteur iCTRL (tap, drag, type, page_source, home…)…
+    var method: String?
+    /// …et ses paramètres, en JSON texte (ex. {"x":120,"y":400}).
+    var params: String?
 }
 
 struct AutomationMacro: Codable, Identifiable, Equatable {
@@ -74,6 +78,17 @@ struct AutomationMacro: Codable, Identifiable, Equatable {
                 }
             case "screenshot":
                 break
+            case "ictrl":
+                guard let method = step.method, !method.isEmpty else {
+                    throw AutomationMacroError.invalidStep(position, "method manquant pour « ictrl » (ex. tap, drag, type, page_source)")
+                }
+                if let raw = step.params, !raw.isEmpty {
+                    guard let data = raw.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data),
+                          object is [String: Any] else {
+                        throw AutomationMacroError.invalidStep(position, "params doit être un objet JSON texte (ex. {\"x\":120,\"y\":400})")
+                    }
+                }
             default:
                 throw AutomationMacroError.unknownAction(position, step.action)
             }
@@ -107,7 +122,7 @@ enum AutomationMacroError: LocalizedError {
         case .invalidStep(let position, let detail):
             return "Étape \(position) invalide : \(detail)."
         case .unknownAction(let position, let action):
-            return "Étape \(position) : action inconnue « \(action) » (launch, terminate, wait, screenshot)."
+            return "Étape \(position) : action inconnue « \(action) » (launch, terminate, wait, screenshot, ictrl)."
         case .alreadyRunning:
             return "Une macro est déjà en cours — arrête-la d'abord."
         case .notFound(let name):
@@ -293,6 +308,17 @@ final class AutomationMacroRunner: ObservableObject {
                     case "screenshot":
                         let data = try engine.screenshotPNG()
                         append("Capture d'écran : \(data.count) octets")
+                    case "ictrl":
+                        // Toucher / glissement / saisie / arbre : exécutés par le moteur iCTRL.
+                        let subMethod = step.method ?? ""
+                        var subParams: [String: Any] = [:]
+                        if let raw = step.params, !raw.isEmpty,
+                           let data = raw.data(using: .utf8),
+                           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                            subParams = object
+                        }
+                        let result = try ICTRLEngine.shared.call(method: subMethod, params: subParams)
+                        append("iCTRL \(subMethod) → \(describeICTRLResult(result))")
                     default:
                         break
                     }
@@ -309,6 +335,16 @@ final class AutomationMacroRunner: ObservableObject {
         lock.unlock()
         append("Macro terminée")
         publishState()
+    }
+
+    /// Résumé court d'un résultat iCTRL pour le journal de la macro.
+    private func describeICTRLResult(_ result: Any) -> String {
+        if let object = result as? [String: Any] {
+            if let message = object["message"] as? String, !message.isEmpty { return message }
+            if let source = object["source"] as? String { return "arbre d'accessibilité (\(source.count) caractères)" }
+            if let count = object["total_returned"] as? NSNumber { return "\(count.intValue) élément(s)" }
+        }
+        return "ok"
     }
 
     private func waitInterruptible(_ seconds: Double) {
