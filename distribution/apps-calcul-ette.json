@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.5",
+          "buildVersion": "291",
+          "date": "2026-12-21T13:47:00Z",
+          "localizedDescription": "**Note's 3.5.5** (291) — mode runner SP-1 corrigé (cause de la suite vide trouvée)\n\n• CAUSE : sur iOS 26/27, XCTestSuite testSuiteForBundlePath: appelé sans configuration active rend une suite VIDE — le test testStartServer n'était jamais exécuté et le port 8200 restait muet. Le module officiel est sain (sha256 vérifié).\n• CORRECTIF : configuration XCTest active posée explicitement (bundle, module, app cible, mode UI), filtre sur le test testStartServer, création de la suite par toutes les voies possibles (première non vide retenue), appel direct du test en dernier recours, et diagnostic enrichi : classes XCTest disponibles, invocations, chaque voie tentée avec compte de tests, journal debug XCTest.\n• Relance « Démarrer le mode runner (SP-1) » : le diagnostic doit maintenant montrer « configuration XCTest prête », « suite XCTest […] : 1 test(s) », « testStartServer » — puis /whoami → « Autoriser » → toucher. Si échec : Exporter → .txt (le diagnostic dit maintenant exactement où ça bloque).\n• Tout le reste est conservé : noms d'apps, téléchargement/partage des IPA, retour auto survie, appairage par relais, Wi-Fi, Copier/Exporter, GPS exact.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.5.ipa",
+          "size": 107467691,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.3",
           "buildVersion": "289",
           "date": "2026-12-21T10:28:00Z",
@@ -524,11 +533,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.3",
-      "versionDate": "2026-12-21T10:28:00Z",
-      "versionDescription": "**Note's 3.5.3** (289) — /remote depuis un ordinateur du même Wi-Fi\n\n• Deux causes du refus de connexion corrigées : la mauvaise porte (8200 = serveur interne du moteur iCTRL, sans page /remote — /remote est sur 8201, ou 8211/8221/8231 selon la variante) et l'écoute limitée à 127.0.0.1.\n• NOUVEAU — réglage « Accès depuis le réseau local (Wi-Fi) » (activé par défaut, désactivable) dans Outils › Contrôle à distance : le serveur écoute sur 127.0.0.1 ET le Wi-Fi, le jeton reste obligatoire pour toutes les actions. L'écran affiche le lien exact (http://<ip de l'iPhone>:8201/remote) et « Copier le lien PC » copie le lien complet avec le jeton. Sur l'iPhone, « Ouvrir /remote » ouvre 127.0.0.1:8201 (pas 8200).\n• Tout est conservé : mode runner SP-1 (rpaths DDI), Copier/Exporter des diagnostics, GPS exact, survie en relais local, repli runner séparé.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.3.ipa",
-      "size": 107413231
+      "version": "3.5.5",
+      "versionDate": "2026-12-21T13:47:00Z",
+      "versionDescription": "**Note's 3.5.5** (291) — mode runner SP-1 corrigé (cause de la suite vide trouvée)\n\n• CAUSE : sur iOS 26/27, XCTestSuite testSuiteForBundlePath: appelé sans configuration active rend une suite VIDE — le test testStartServer n'était jamais exécuté et le port 8200 restait muet. Le module officiel est sain (sha256 vérifié).\n• CORRECTIF : configuration XCTest active posée explicitement (bundle, module, app cible, mode UI), filtre sur le test testStartServer, création de la suite par toutes les voies possibles (première non vide retenue), appel direct du test en dernier recours, et diagnostic enrichi : classes XCTest disponibles, invocations, chaque voie tentée avec compte de tests, journal debug XCTest.\n• Relance « Démarrer le mode runner (SP-1) » : le diagnostic doit maintenant montrer « configuration XCTest prête », « suite XCTest […] : 1 test(s) », « testStartServer » — puis /whoami → « Autoriser » → toucher. Si échec : Exporter → .txt (le diagnostic dit maintenant exactement où ça bloque).\n• Tout le reste est conservé : noms d'apps, téléchargement/partage des IPA, retour auto survie, appairage par relais, Wi-Fi, Copier/Exporter, GPS exact.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.5.ipa",
+      "size": 107467691
     },
     {
       "name": "Note's 2",
@@ -540,12 +549,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.3",
-      "versionDate": "2026-12-21T10:28:00Z",
-      "versionDescription": "**Note's 2 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8211 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.3.ipa",
-      "size": 107396518,
+      "version": "3.5.5",
+      "versionDate": "2026-12-21T13:47:00Z",
+      "versionDescription": "**Note's 2 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.5.ipa",
+      "size": 107451034,
       "versions": [
+        {
+          "version": "3.5.5",
+          "buildVersion": "291",
+          "date": "2026-12-21T13:47:00Z",
+          "localizedDescription": "**Note's 2 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.5.ipa",
+          "size": 107451034,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.3",
           "buildVersion": "289",
@@ -675,12 +693,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.3",
-      "versionDate": "2026-12-21T10:28:00Z",
-      "versionDescription": "**Note's 3 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8221 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.3.ipa",
-      "size": 107396366,
+      "version": "3.5.5",
+      "versionDate": "2026-12-21T13:47:00Z",
+      "versionDescription": "**Note's 3 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.5.ipa",
+      "size": 107450942,
       "versions": [
+        {
+          "version": "3.5.5",
+          "buildVersion": "291",
+          "date": "2026-12-21T13:47:00Z",
+          "localizedDescription": "**Note's 3 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.5.ipa",
+          "size": 107450942,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.3",
           "buildVersion": "289",

@@ -1025,3 +1025,12 @@ Agent: B
 - **A faire côté A** : publier 3.5.5/291 sur la source (règle owner : les builds d'essai vont sur la source) — release v3.5.5, assets `Notes-3.5.5.ipa` (107 467 691 o), `Notes-2-3.5.5.ipa` (107 451 034 o), `Notes-3-3.5.5.ipa` (107 450 942 o), `Notes-LiveContainer-3.5.5.ipa` (107 467 647 o) ; apps.json (Note's, Note's 2, Note's 3 : 3.5.5/291), worker et portail.
 
 Agent: B
+
+## [2026-12-21 15:10 UTC] Agent A — publication 3.5.5/291 : UPLOAD DIRECT des IPA (règle owner) + release v3.5.4 complétée
+- **Règle owner (colère, deux fois)** : « UPLOAD DIRECTEMENT LES IPA » — plus d'attente de CI : quand B a un run vert, les IPA existent déjà comme **artifacts CI** → téléchargement par tranches (12 Mo) + extraction en mémoire → **upload direct sur la release** via uploads.github.com. 4 IPAs sur la release en **~3 minutes** (vs 30-60 min de file CI). Run CI dispatched annulé (202) car devenu inutile.
+- **Release v3.5.5** (id 491357972, cible c592f2d3) : 4 assets uploadés directement — Notes-3.5.5.ipa 107 467 691, Notes-2-3.5.4-style noms vérifiés au passage (3.5.5/291, bundles s2/s3, CFBundleName « Note's 2 »/« Note's 3 » ✓, « Note's » pour les principales).
+- **Release v3.5.4 complétée** (id 491260667, cible bdbde700) : les 2 assets manquants (Notes-3-3.5.4.ipa 107 450 745, Notes-LiveContainer-3.5.4.ipa 107 467 503) uploadés directement depuis les artifacts du run 50811774680 — la règle « toutes les IPA dans les releases » est maintenant tenue sans CI pour les builds déjà verts.
+- **Source** (deploys d2d04c95 source, 8fa1edf0 pont) : heads **3.5.5/291** ×3 (+ rétentions) ; worker **68 chemins** (+3, content-length exacts) ; portail 3.5.5 ; pont sync ; E2E verte. Note : 3.5.4/290 n'a pas d'entrée apps.json (3.5.5 la contient intégralement) — sa release complète reste en rétention GitHub.
+- **Nouveau pipeline (définitif)** : build B vert → A crée release (API) → A upload direct les IPA depuis les artifacts → A déploie la source. Aucune CI en attente. Le dispatch CI ne sert plus que si les artifacts sont introuvables.
+
+Agent: A
