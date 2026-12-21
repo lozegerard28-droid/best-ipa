@@ -20,7 +20,10 @@
 //   2. frameworks développeur de la DDI (/System/Developer/...) ;
 //   3. session XCTest (testmanagerd) : promesse partagée ou connexion propre ;
 //   4. Automation Mode (iOS demande le code / affiche « Automation Running ») ;
-//   5. chargement du .xctest officiel + XCTestSuite testSuiteForBundlePath: ;
+//   5. chargement du .xctest officiel + configuration XCTest active
+//      (XCTestConfiguration, XCTTestIdentifier) + suite XCTest
+//      (testSuiteForTestConfiguration:, testSuiteForBundlePath:, classe
+//      explicite ; repli : appel direct de testStartServerAndReturnError:) ;
 //   6. testStartServer sur le thread principal + sonde GET /whoami sur :8200,
 //      puis association automatique (notification iCTRL → « Autoriser »).
 //
@@ -105,6 +108,12 @@ final class ICTRLRunnerMode: ObservableObject {
     /// Session XCTRunnerDaemonSession retenue pour la vie du processus.
     private var daemonSession: AnyObject?
     private var openedWithOwnConnection = false
+    /// Configuration XCTest active, gardée en vie pendant toute l'exécution du test.
+    private var testConfiguration: AnyObject?
+    /// Journal de debug interne d'XCTest (XCTDefaultDebugLogHandler), 24 dernières lignes.
+    private let xtestDebugLock = NSLock()
+    private var xtestDebugLines: [String] = []
+    private var xtestDebugHookInstalled = false
 
     private init() {}
 
@@ -268,36 +277,100 @@ final class ICTRLRunnerMode: ObservableObject {
             return
         }
         log("xctest chargé (NSBundle) : \(bundle.bundleIdentifier ?? bundleID)")
-
-        guard let suite = makeTestSuite(bundlePath: xctestPath) else {
-            fail("XCTestSuite testSuiteForBundlePath: n'a pas pu créer de suite pour \(xctestPath).")
-            return
+        let xctestExecutablePath = xctestPath + "/" + ((bundle.executablePath as NSString?)?.lastPathComponent ?? "iCTRLUITests")
+        if dlopen(xctestExecutablePath, RTLD_NOW | RTLD_GLOBAL) != nil {
+            log("image du .xctest chargée (dlopen RTLD_GLOBAL) : \(xctestExecutablePath)")
+        } else {
+            let reason = dlerror().map { String(cString: $0) } ?? "dlopen a échoué"
+            log("dlopen du .xctest : \(reason) — le chargement NSBundle reste utilisé.", error: true)
         }
-        log("suite XCTest créée : \(suiteDescription(suite))")
+
+        // 5 bis) Classe de test, configuration XCTest active et suite.
+        installXCTestDebugLogHook()
+        let testClass = findTestClass()
+        if let testClass {
+            var chain: [String] = []
+            var current: AnyClass? = testClass.cls
+            while let cls = current, chain.count < 8 {
+                let name = NSStringFromClass(cls)
+                chain.append(name)
+                if name == "XCTestCase" || name == "XCTest" { break }
+                current = class_getSuperclass(cls)
+            }
+            log("classe de test : \(testClass.name) · runtime \(NSStringFromClass(testClass.cls)) · chaîne \(chain.joined(separator: " → "))")
+            if let invocations = callClassObject(testClass.cls, "testInvocations") {
+                log("+testInvocations : \(callCount(invocations, "count")) invocation(s)")
+            } else {
+                log("+testInvocations : sélecteur absent de la classe.")
+            }
+        } else {
+            log("classe de test introuvable (iCTRLUITests.iCTRLUITests) après chargement du .xctest.", error: true)
+        }
+        let suiteResult = makeTestSuite(xctestPath: xctestPath, bundleID: bundleID, moduleName: "iCTRLUITests", testClass: testClass)
+        dumpXCTestDebugLog()
+        let suite = suiteResult.suite
+        let suiteCount = suite.map { suiteTestCount($0) } ?? 0
+        if let suite {
+            log("suite XCTest retenue (\(suiteResult.label)) : \(suiteDescription(suite))")
+        } else {
+            log("aucune suite XCTest créée (testSuiteForTestConfiguration: / testSuiteForBundlePath: / classe) — repli sur l'appel direct.", error: true)
+        }
+        testConfiguration = suiteResult.config
 
         // 6) Sonde :8200 puis testStartServer sur le thread principal.
         startPortProbe()
         DispatchQueue.main.async { self.phase = .starting }
         log("démarrage du test iCTRL « testStartServer » dans le processus de Note's (PID \(pid), thread principal)…")
         DispatchQueue.main.async { [weak self] in
-            self?.runSuite(suite)
+            self?.runSuite(suiteCount > 0 ? suite : nil, testClass: testClass)
         }
     }
 
-    /// Exécute la suite XCTest. Le test iCTRL ne rend jamais la main (boucle
-    /// distante) : le thread principal reste dans le run loop et sert l'UI.
-    private func runSuite(_ suite: AnyObject) {
-        for name in ["run", "runTest", "performTestRun"] {
-            let sel = NSSelectorFromString(name)
-            guard let cls = object_getClass(suite), let method = class_getInstanceMethod(cls, sel) else { continue }
-            let imp = method_getImplementation(method)
-            typealias Fn = @convention(c) (AnyObject, Selector) -> Void
-            log("testStartServer : appel de XCTest « \(name) » (le test ne rend jamais la main : serveur 8200).")
-            unsafeBitCast(imp, to: Fn.self)(suite, sel)
-            log("testStartServer : « \(name) » a rendu la main (serveur arrêté).")
+    /// Exécute la suite XCTest (aucun test → repli sur l'appel direct de
+    /// testStartServerAndReturnError:). Le test iCTRL ne rend jamais la main
+    /// (boucle distante) : le thread principal reste dans le run loop et sert l'UI.
+    private func runSuite(_ suite: AnyObject?, testClass: (cls: AnyClass, name: String)?) {
+        if let suite, suiteTestCount(suite) > 0 {
+            for name in ["run", "runTest", "performTestRun"] {
+                let sel = NSSelectorFromString(name)
+                guard let cls = object_getClass(suite), let method = class_getInstanceMethod(cls, sel) else { continue }
+                let imp = method_getImplementation(method)
+                typealias Fn = @convention(c) (AnyObject, Selector) -> Void
+                log("testStartServer : appel de XCTest « \(name) » (le test ne rend jamais la main : serveur 8200).")
+                unsafeBitCast(imp, to: Fn.self)(suite, sel)
+                log("testStartServer : « \(name) » a rendu la main (serveur arrêté) — repli sur l'appel direct.")
+                break
+            }
+        } else {
+            log("suite XCTest vide ou absente — repli : appel direct du test « testStartServer ».")
+        }
+        invokeTestDirectly(testClass)
+    }
+
+    /// Dernier recours : appelle la méthode Objective-C du test
+    /// (testStartServerAndReturnError:, thunk Swift de testStartServer() throws)
+    /// sur une instance de la classe de test, sur le thread principal.
+    private func invokeTestDirectly(_ testClass: (cls: AnyClass, name: String)?) {
+        let selectorName = "testStartServerAndReturnError:"
+        guard let testClass else {
+            fail("aucune suite XCTest exploitable et classe de test introuvable (iCTRLUITests.iCTRLUITests) — voir les lignes ci-dessus.")
             return
         }
-        fail("aucun sélecteur d'exécution XCTest trouvé (run / runTest / performTestRun) sur la suite.")
+        let sel = NSSelectorFromString(selectorName)
+        guard let method = class_getInstanceMethod(testClass.cls, sel) else {
+            fail("méthode \(selectorName) absente de \(testClass.name).")
+            return
+        }
+        guard let instance = allocInit(testClass.cls) else {
+            fail("instanciation de \(testClass.name) impossible pour l'appel direct.")
+            return
+        }
+        typealias Fn = @convention(c) (AnyObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
+        var error: NSError?
+        log("testStartServer : appel direct du test sur le thread principal (le serveur 8200 ne rend jamais la main).")
+        let ok = unsafeBitCast(method_getImplementation(method), to: Fn.self)(instance, sel, &error)
+        let detail = error.map { "\($0.domain) \($0.code) : \($0.localizedDescription)" } ?? "aucune erreur"
+        log("testStartServer : appel direct rendu (ok=\(ok), \(detail)) — serveur arrêté.")
     }
 
     // MARK: - 1) Sonde minimale : 127.0.0.1:8200 dans Note's
@@ -508,26 +581,341 @@ final class ICTRLRunnerMode: ObservableObject {
         return (ok, error)
     }
 
-    // MARK: - 5) Suite XCTest du module iCTRL
+    // MARK: - 5) Configuration XCTest, classe de test et suite du module iCTRL
 
-    private func makeTestSuite(bundlePath: String) -> AnyObject? {
-        guard let cls = NSClassFromString("XCTestSuite") else { return nil }
-        let path = bundlePath as NSString
-        if let imp = classIMP(cls, "testSuiteForBundlePath:") {
-            let sel = NSSelectorFromString("testSuiteForBundlePath:")
-            typealias Fn = @convention(c) (AnyObject, Selector, NSString) -> Unmanaged<AnyObject>?
-            if let suite = unsafeBitCast(imp, to: Fn.self)(cls as AnyObject, sel, path)?.takeUnretainedValue() {
-                return suite
-            }
+    /// Candidats d'identifiants pour le filtre XCTest (XCTTestIdentifier) : la
+    /// classe qualifiée du module (Swift), la méthode avec et sans « () », et
+    /// les formes courtes sans préfixe de module.
+    private func testIdentifierCandidates() -> [String] {
+        let cls = "iCTRLUITests.iCTRLUITests"
+        return [
+            "\(cls)/testStartServer()",
+            "\(cls)/testStartServer",
+            "iCTRLUITests/testStartServer()",
+            "iCTRLUITests/testStartServer",
+            cls,
+            "iCTRLUITests",
+        ]
+    }
+
+    private func allocRaw(_ cls: AnyClass) -> AnyObject? {
+        let sel = NSSelectorFromString("alloc")
+        guard let imp = classIMP(cls, "alloc") else { return nil }
+        typealias Fn = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>?
+        return unsafeBitCast(imp, to: Fn.self)(cls as AnyObject, sel)?.takeRetainedValue()
+    }
+
+    /// [[cls alloc] init] par le pont Objective-C dynamique.
+    private func allocInit(_ cls: AnyClass) -> AnyObject? {
+        guard let raw = allocRaw(cls) else { return nil }
+        let sel = NSSelectorFromString("init")
+        guard let imp = instanceIMP(raw, "init") else { return raw }
+        typealias Fn = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>?
+        return unsafeBitCast(imp, to: Fn.self)(raw, sel)?.takeUnretainedValue() ?? raw
+    }
+
+    private func makeIdentifier(_ cls: AnyClass, _ text: String) -> AnyObject? {
+        guard let raw = allocRaw(cls) else { return nil }
+        let sel = NSSelectorFromString("initWithStringRepresentation:preserveModulePrefix:")
+        guard let imp = instanceIMP(raw, "initWithStringRepresentation:preserveModulePrefix:") else { return nil }
+        typealias Fn = @convention(c) (AnyObject, Selector, NSString, Bool) -> Unmanaged<AnyObject>?
+        return unsafeBitCast(imp, to: Fn.self)(raw, sel, text as NSString, true)?.takeUnretainedValue()
+    }
+
+    /// XCTTestIdentifierSet construit comme XCTest (XCTTestIdentifierSetBuilder).
+    private func makeTestIdentifierSet(_ strings: [String]) -> AnyObject? {
+        guard let builderCls = NSClassFromString("XCTTestIdentifierSetBuilder"),
+              let identifierCls = NSClassFromString("XCTTestIdentifier") else {
+            log("XCTTestIdentifierSetBuilder / XCTTestIdentifier absents — filtre testsToRun ignoré.")
+            return nil
         }
-        if let imp = classIMP(cls, "testSuiteForBundle:") {
-            let sel = NSSelectorFromString("testSuiteForBundle:")
-            typealias Fn = @convention(c) (AnyObject, Selector, NSString) -> Unmanaged<AnyObject>?
-            if let suite = unsafeBitCast(imp, to: Fn.self)(cls as AnyObject, sel, path)?.takeUnretainedValue() {
-                return suite
-            }
+        guard let builder = allocInit(builderCls) else {
+            log("XCTTestIdentifierSetBuilder : alloc/init impossible.")
+            return nil
+        }
+        let addSel = NSSelectorFromString("addTestIdentifier:")
+        guard let addIMP = instanceIMP(builder, "addTestIdentifier:") else {
+            log("XCTTestIdentifierSetBuilder : addTestIdentifier: absent.")
+            return nil
+        }
+        typealias AddFn = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        var added = 0
+        for text in strings {
+            guard let identifier = makeIdentifier(identifierCls, text) else { continue }
+            unsafeBitCast(addIMP, to: AddFn.self)(builder, addSel, identifier)
+            added += 1
+        }
+        guard added > 0 else {
+            log("XCTTestIdentifier : aucun identifiant construit.")
+            return nil
+        }
+        let sel = NSSelectorFromString("testIdentifierSet")
+        guard let imp = instanceIMP(builder, "testIdentifierSet") else { return nil }
+        typealias SetFn = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>?
+        let set = unsafeBitCast(imp, to: SetFn.self)(builder, sel)?.takeUnretainedValue()
+        log("filtre XCTest : \(added) identifiant(s) construit(s) (\(strings.prefix(6).joined(separator: " · ")))")
+        return set
+    }
+
+    /// setValue:forKey: seulement si le setter (ou l'ivar) existe : jamais de
+    /// NSUnknownKeyException si une clé privée change d'une version d'iOS.
+    @discardableResult
+    private func setConfigValue(_ object: AnyObject, _ key: String, _ value: AnyObject?) -> Bool {
+        guard let cls = object_getClass(object) else { return false }
+        let capitalized = key.prefix(1).uppercased() + String(key.dropFirst())
+        let lower = key.prefix(1).lowercased() + String(key.dropFirst())
+        let setter = NSSelectorFromString("set" + capitalized + ":")
+        let hasAccessor = class_getInstanceMethod(cls, setter) != nil
+            || class_getInstanceVariable(cls, "_" + key) != nil
+            || class_getInstanceVariable(cls, "_" + lower) != nil
+            || class_getInstanceVariable(cls, key) != nil
+            || class_getInstanceVariable(cls, lower) != nil
+        guard hasAccessor, let imp = instanceIMP(object, "setValue:forKey:") else { return false }
+        let sel = NSSelectorFromString("setValue:forKey:")
+        typealias Fn = @convention(c) (AnyObject, Selector, AnyObject?, NSString) -> Void
+        unsafeBitCast(imp, to: Fn.self)(object, sel, value, key as NSString)
+        return true
+    }
+
+    private func automationFrameworkPath() -> String? {
+        let fm = FileManager.default
+        for root in ["/System/Developer", "/Developer"] {
+            let path = root + "/Library/Frameworks/XCUIAutomation.framework"
+            if fm.fileExists(atPath: path + "/XCUIAutomation") { return path }
         }
         return nil
+    }
+
+    /// XCTTestSelection (Xcode 27 : IdentifiersToRun) à partir du même ensemble.
+    private func makeTestSelection(_ identifierSet: AnyObject) -> AnyObject? {
+        guard let cls = NSClassFromString("XCTTestSelection"), let selection = allocInit(cls) else { return nil }
+        var ok = setConfigValue(selection, "IdentifiersToRun", identifierSet)
+        if !ok { ok = setConfigValue(selection, "identifiersToRun", identifierSet) }
+        guard ok else { return nil }
+        _ = setConfigValue(selection, "IdentifiersToSkip", nil)
+        return selection
+    }
+
+    private func makeTestConfiguration(xctestPath: String, bundleID: String, moduleName: String, identifiers: [String]?) -> AnyObject? {
+        guard let cls = NSClassFromString("XCTestConfiguration") else {
+            log("XCTestConfiguration absent — configuration XCTest impossible.", error: true)
+            return nil
+        }
+        guard let config = allocInit(cls) else {
+            log("XCTestConfiguration : alloc/init impossible.", error: true)
+            return nil
+        }
+        let bundleURL = URL(fileURLWithPath: xctestPath, isDirectory: true)
+        let relativePath = "PlugIns/" + (xctestPath as NSString).lastPathComponent
+        let setup: [(String, AnyObject?)] = [
+            ("sessionIdentifier", nil),
+            ("testBundleURL", bundleURL as NSURL),
+            ("testBundleRelativePath", relativePath as NSString),
+            ("productModuleName", moduleName as NSString),
+            ("targetApplicationBundleID", bundleID as NSString),
+            ("targetApplicationPath", Bundle.main.bundlePath as NSString),
+            ("testsMustRunOnMainThread", NSNumber(value: true)),
+            ("initializeForUITesting", NSNumber(value: true)),
+            ("reportResultsToIDE", NSNumber(value: false)),
+            ("reportActivities", NSNumber(value: false)),
+            ("testsDrivenByIDE", NSNumber(value: false)),
+            ("inProcessParallelizationEnabled", NSNumber(value: false)),
+            ("initializeForMultiDevice", NSNumber(value: false)),
+            ("disablePerformanceMetrics", NSNumber(value: true)),
+            ("treatMissingBaselinesAsFailures", NSNumber(value: false)),
+            ("testTimeoutsEnabled", NSNumber(value: false)),
+            ("gatherLocalizableStringsData", NSNumber(value: false)),
+            ("emitOSLogs", NSNumber(value: false)),
+        ]
+        var applied = 0
+        var missing: [String] = []
+        for (key, value) in setup {
+            if setConfigValue(config, key, value) { applied += 1 } else { missing.append(key) }
+        }
+        if let automation = automationFrameworkPath() {
+            if setConfigValue(config, "automationFrameworkPath", automation as NSString) { applied += 1 }
+        }
+        var filterNote = "sans filtre"
+        if let identifiers, let set = makeTestIdentifierSet(identifiers) {
+            let legacy = setConfigValue(config, "testsToRun", set)
+            let modern = setConfigValue(config, "testIdentifiersToRun", set)
+            var selectionNote = "non"
+            if let selection = makeTestSelection(set) {
+                if setConfigValue(config, "testSelection", selection) { selectionNote = "oui" }
+            }
+            filterNote = "filtre testStartServer (testsToRun=\(legacy) · testIdentifiersToRun=\(modern) · testSelection=\(selectionNote))"
+        }
+        log("configuration XCTest prête : \(applied) propriétés posées · \(filterNote)" + (missing.isEmpty ? "" : " · ignorées : \(missing.joined(separator: ", "))"))
+        return config
+    }
+
+    /// Rend la configuration active pour XCTest (+setActiveTestConfiguration:) et
+    /// vide le cache de suites (+invalidateCache).
+    private func activateTestConfiguration(_ config: AnyObject) -> Bool {
+        guard let cfgCls = NSClassFromString("XCTestConfiguration") else { return false }
+        if let imp = classIMP(cfgCls, "setActiveTestConfiguration:") {
+            let sel = NSSelectorFromString("setActiveTestConfiguration:")
+            typealias Fn = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
+            unsafeBitCast(imp, to: Fn.self)(cfgCls as AnyObject, sel, config)
+        }
+        if let suiteCls = NSClassFromString("XCTestSuite"), let invalidate = classIMP(suiteCls, "invalidateCache") {
+            typealias VoidFn = @convention(c) (AnyObject, Selector) -> Void
+            unsafeBitCast(invalidate, to: VoidFn.self)(suiteCls as AnyObject, NSSelectorFromString("invalidateCache"))
+        }
+        return callClassObject(cfgCls, "activeTestConfiguration") != nil
+    }
+
+    private func classSuite(_ suiteCls: AnyClass, _ selectorName: String, _ argument: AnyObject) -> AnyObject? {
+        guard let imp = classIMP(suiteCls, selectorName) else { return nil }
+        let sel = NSSelectorFromString(selectorName)
+        typealias Fn = @convention(c) (AnyObject, Selector, AnyObject) -> Unmanaged<AnyObject>?
+        return unsafeBitCast(imp, to: Fn.self)(suiteCls as AnyObject, sel, argument)?.takeUnretainedValue()
+    }
+
+    private func suiteForBundlePath(_ suiteCls: AnyClass, _ xctestPath: String) -> AnyObject? {
+        classSuite(suiteCls, "testSuiteForBundlePath:", xctestPath as NSString)
+    }
+
+    private func suiteForTestConfiguration(_ suiteCls: AnyClass, _ config: AnyObject) -> AnyObject? {
+        guard classIMP(suiteCls, "testSuiteForTestConfiguration:") != nil else { return nil }
+        return classSuite(suiteCls, "testSuiteForTestConfiguration:", config)
+    }
+
+    /// Cherche la classe de test Swift : NSClassFromString (nom module.classe,
+    /// nom manglé), puis toutes les sous-classes XCTestCase enregistrées.
+    private func findTestClass() -> (cls: AnyClass, name: String)? {
+        for name in ["iCTRLUITests.iCTRLUITests", "_TtC12iCTRLUITests12iCTRLUITests", "iCTRLUITests"] {
+            if let cls = NSClassFromString(name) { return (cls, name) }
+        }
+        if let caseCls = NSClassFromString("XCTestCase"), let subclasses = callClassObject(caseCls, "allSubclassesOutsideXCTest") {
+            var list: [AnyObject] = []
+            if let set = subclasses as? NSSet { list = set.allObjects.map { $0 as AnyObject } }
+            else if let array = subclasses as? [AnyObject] { list = array }
+            var names: [String] = []
+            for item in list {
+                let cls: AnyClass = unsafeBitCast(item, to: AnyClass.self)
+                let name = NSStringFromClass(cls)
+                names.append(name)
+                if name.contains("iCTRLUITests") { return (cls, name) }
+            }
+            log("sous-classes XCTestCase enregistrées (\(names.count)) : \(names.prefix(10).joined(separator: ", "))")
+        }
+        return nil
+    }
+
+    /// Essaie toutes les voies de création de suite, dans l'ordre : configuration
+    /// sans filtre, configuration filtrée (testStartServer), puis classe explicite.
+    private func makeTestSuite(xctestPath: String, bundleID: String, moduleName: String, testClass: (cls: AnyClass, name: String)?) -> (suite: AnyObject?, label: String, config: AnyObject?) {
+        guard let suiteCls = NSClassFromString("XCTestSuite") else { return (nil, "XCTestSuite absent", nil) }
+        let classes = ["XCTestConfiguration", "XCTTestIdentifierSetBuilder", "XCTTestIdentifier", "XCTTestSelection", "XCTDefaultDebugLogHandler", "XCTestCase"]
+        let present = classes.filter { NSClassFromString($0) != nil }
+        log("classes XCTest disponibles : \(present.joined(separator: ", "))")
+
+        var fallbackSuite: AnyObject?
+        var fallbackLabel = "aucune"
+        var usedConfig: AnyObject?
+
+        func accept(_ candidate: AnyObject?, _ label: String) -> AnyObject? {
+            guard let candidate else { return nil }
+            let count = suiteTestCount(candidate)
+            log("suite XCTest [\(label)] : \(suiteDescription(candidate))")
+            if fallbackSuite == nil { fallbackSuite = candidate; fallbackLabel = label }
+            return count > 0 ? candidate : nil
+        }
+
+        // Voie A : configuration sans filtre → +testSuiteForTestConfiguration:, puis +testSuiteForBundlePath:.
+        if let config = makeTestConfiguration(xctestPath: xctestPath, bundleID: bundleID, moduleName: moduleName, identifiers: nil) {
+            usedConfig = config
+            let active = activateTestConfiguration(config)
+            log("configuration XCTest (sans filtre) active=\(active)")
+            if let suite = accept(suiteForTestConfiguration(suiteCls, config), "+testSuiteForTestConfiguration: sans filtre") {
+                return (suite, "+testSuiteForTestConfiguration: sans filtre", config)
+            }
+            if let suite = accept(suiteForBundlePath(suiteCls, xctestPath), "+testSuiteForBundlePath: avec configuration active") {
+                return (suite, "+testSuiteForBundlePath: avec configuration active", config)
+            }
+        }
+
+        // Voie B : configuration avec le filtre testStartServer (XCTTestIdentifier).
+        if let config = makeTestConfiguration(xctestPath: xctestPath, bundleID: bundleID, moduleName: moduleName, identifiers: testIdentifierCandidates()) {
+            usedConfig = config
+            let active = activateTestConfiguration(config)
+            log("configuration XCTest (filtre testStartServer) active=\(active)")
+            if let suite = accept(suiteForTestConfiguration(suiteCls, config), "+testSuiteForTestConfiguration: filtre") {
+                return (suite, "+testSuiteForTestConfiguration: filtre", config)
+            }
+            if let suite = accept(suiteForBundlePath(suiteCls, xctestPath), "+testSuiteForBundlePath: configuration filtrée") {
+                return (suite, "+testSuiteForBundlePath: configuration filtrée", config)
+            }
+        }
+
+        // Voie C : suites construites directement depuis la classe de test.
+        if let testClass {
+            let cls = testClass.cls
+            if let suite = accept(classSuite(suiteCls, "testSuiteForTestCaseClass:", cls as AnyObject), "+testSuiteForTestCaseClass:") {
+                return (suite, "+testSuiteForTestCaseClass:", usedConfig)
+            }
+            if let suite = accept(callClassObject(cls, "defaultTestSuite"), "+defaultTestSuite") {
+                return (suite, "+defaultTestSuite", usedConfig)
+            }
+            for name in ["iCTRLUITests.iCTRLUITests", "iCTRLUITests", "iCTRLUITests.iCTRLUITests/testStartServer"] {
+                if let suite = accept(classSuite(suiteCls, "testSuiteForTestCaseWithName:", name as NSString), "+testSuiteForTestCaseWithName: \(name)") {
+                    return (suite, "+testSuiteForTestCaseWithName: \(name)", usedConfig)
+                }
+            }
+        }
+        return (fallbackSuite, fallbackLabel, usedConfig)
+    }
+
+    private func callCount(_ target: AnyObject, _ name: String = "count") -> Int {
+        let sel = NSSelectorFromString(name)
+        guard let imp = instanceIMP(target, name) else { return 0 }
+        typealias Fn = @convention(c) (AnyObject, Selector) -> UInt
+        return Int(unsafeBitCast(imp, to: Fn.self)(target, sel))
+    }
+
+    private func suiteTestCount(_ suite: AnyObject) -> Int {
+        if let tests = callObject(suite, "tests") {
+            let count = callCount(tests)
+            if count > 0 { return count }
+        }
+        return callCount(suite, "testCaseCount")
+    }
+
+    // MARK: - 5 bis) Journal de debug interne d'XCTest
+
+    /// Capture -[XCTDefaultDebugLogHandler logDebugMessage:] : sans session IDE,
+    /// XCTest y explique la découverte (« faulted in », classes, identifiants).
+    private func installXCTestDebugLogHook() {
+        guard !xtestDebugHookInstalled else { return }
+        guard let cls = NSClassFromString("XCTDefaultDebugLogHandler") else { return }
+        let sel = NSSelectorFromString("logDebugMessage:")
+        guard let method = class_getInstanceMethod(cls, sel) else { return }
+        let block: @convention(block) (NSString) -> Void = { message in
+            ICTRLRunnerMode.shared.recordXCTestDebug(message as String)
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+        xtestDebugHookInstalled = true
+        log("journal de debug XCTest capturé (XCTDefaultDebugLogHandler).")
+    }
+
+    fileprivate func recordXCTestDebug(_ message: String) {
+        let clean = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        xtestDebugLock.lock()
+        xtestDebugLines.append(clean)
+        if xtestDebugLines.count > 24 { xtestDebugLines.removeFirst(xtestDebugLines.count - 24) }
+        xtestDebugLock.unlock()
+    }
+
+    private func dumpXCTestDebugLog() {
+        xtestDebugLock.lock()
+        let recent = Array(xtestDebugLines.suffix(12))
+        xtestDebugLock.unlock()
+        guard !recent.isEmpty else { return }
+        for line in recent {
+            log("XCTest debug : \(line.prefix(240))")
+        }
     }
 
     private func suiteDescription(_ suite: AnyObject) -> String {

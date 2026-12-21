@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.4"
+    static let currentFeatureVersion = "3.5.5"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "wrench.and.screwdriver.fill", color: .orange, title: "Mode runner (SP-1) : suite XCTest configurée et test iCTRL lancé sur iOS 26/27",
+                detail: "Le mode runner échouait sur iPhone récent : la suite XCTest du module iCTRL était créée avec 0 test, donc testStartServer n'était jamais exécuté et le port 8200 ne répondait pas. Note's pose maintenant une configuration XCTest active (module, bundle de test, application cible, mode UI, filtre XCTTestIdentifier « testStartServer ») puis construit la suite par toutes les voies d'XCTest (testSuiteForTestConfiguration:, testSuiteForBundlePath:, classe de test explicite) ; en dernier recours, il appelle directement la méthode testStartServer du module. Le diagnostic montre la classe trouvée, +testInvocations, la configuration posée, la voie retenue et le journal de debug interne d'XCTest."),
         Feature(icon: "square.and.arrow.down.on.square", color: .orange, title: "Multiples Note's : noms distincts, téléchargement direct et survie fiabilisée",
                 detail: "Les copies Note's 2 et Note's 3 s'appellent enfin « Note's 2 » et « Note's 3 » sur l'écran d'accueil : les 39 fichiers de langue InfoPlist.strings qui imposaient « Note's » sont réécrits pour chaque variante. Dans Multiples Note's, un appui sur Note's 2 ou Note's 3 lit le lien actuel dans la source (apps.json), télécharge l'IPA dans les données temporaires de Note's avec la progression, puis ouvre la feuille de partage iOS (Enregistrer dans Fichiers, SideStore…) sans navigateur externe. Quand la survie multi-instance réveille Note's 2 puis Note's 3, chaque variante revient toute seule sur Note's après ~2,5 s. Enfin, le secours récupère le fichier d'appairage de la variante qui pilote via le relais local (127.0.0.1, pendant la session) et relance la reprise dès qu'il l'a : l'itinéraire doit continuer quand Note's est tuée."),
         Feature(icon: "wifi", color: .teal, title: "Contrôle à distance depuis un PC du même Wi-Fi (/remote)",
