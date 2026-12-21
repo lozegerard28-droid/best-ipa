@@ -552,7 +552,7 @@ jobs:
           print("guard 3.5.4 OK — " + str(len(strings)) + " InfoPlist.strings = " + display_name + " ; telechargement apps.json + feuille de partage ; retour auto ; appairage du secours par relais")
           PYEOF
 
-      - name: Guard — 3.5.5 (mode runner : configuration XCTest active, découverte du test, repli appel direct)
+      - name: Guard — 3.5.5 (mode runner — configuration XCTest active, découverte du test, repli appel direct)
         run: |
           python3 - <<'PYEOF'
           import zipfile
