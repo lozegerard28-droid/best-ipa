@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.2",
+          "buildVersion": "288",
+          "date": "2026-12-21T09:23:00Z",
+          "localizedDescription": "**Note's 3.5.2** (288) — correctif du mode runner SP-1 (@rpath DDI) + Copier/Exporter partout + GPS exact\n\n• MODE RUNNER SP-1 CORRIGÉ : ton échec venait de chemins @rpath manquants vers les frameworks développeur (@rpath/lib_TestingInterop.dylib non résolu) — ils sont maintenant dans le binaire (comme dans la référence Poki), la variante XCAutomationSupport est chargée aussi. Relance « Démarrer le mode runner (SP-1) » : les lignes « framework » doivent toutes passer, puis session XCTest → code iOS → « Automation Running » → /whoami → « Autoriser » → toucher. Si ça échoue encore : bouton Exporter sur le diagnostic → envoie le .txt.\n• COPIER / EXPORTER sur tous les journaux et diagnostics (Console App/Système, iCTRL, TL Android, JIT, GPS, appairage, survie, /remote) : bouton Exporter = fichier .txt daté + feuille de partage (Fichiers, AirDrop, Mail…).\n• GPS : précision exacte demandée (le zoom de la Simulation GPS centre maintenant sur ta position réelle).\n• Le .xctest officiel reste embarqué et le repli runner séparé est conservé dans l'IPA. Contenu 3.5.0/3.4.0 conservé.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.2.ipa",
+          "size": 107398357,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.0",
           "buildVersion": "286",
           "date": "2026-12-20T22:36:00Z",
@@ -506,11 +515,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.0",
-      "versionDate": "2026-12-20T22:36:00Z",
-      "versionDescription": "**Note's 3.5.0** (286) — BUILD D'ESSAI SP-1 : Note's héberge lui-même le moteur iCTRL\n\n• Le moteur (runner XCUITest officiel) est maintenant exécuté DANS Note's : plus de seconde app, plus d'install SideStore pour le moteur. Outils › Contrôle à distance › « Démarrer le mode runner (SP-1) » : sonde → session XCTest → code iOS si demandé → bannière « Automation Running » → puis /whoami sur 127.0.0.1:8200 doit répondre → tirez la notification iCTRL → « Autoriser » → toucher via /remote. Chaque étape s'affiche dans la section et dans Console › App ([Mode runner] …).\n• BUILD D'ESSAI non prouvée sur appareil (publiée à la demande de l'owner pour permettre le test) : si le mode runner échoue, collez les lignes [Mode runner] ; les boutons manuels 3.4.0 restent (Install dans SideStore) et le runner séparé est conservé en repli dans l'IPA.\n• Prérequis : LocalDevVPN connecté, fichier d'appairage importé, ancien moteur séparé arrêté (port 8200 libre).\n• Tout le reste est conservé : /remote, macros, survie en relais local, correctifs barre blanche.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.0.ipa",
-      "size": 107351327
+      "version": "3.5.2",
+      "versionDate": "2026-12-21T09:23:00Z",
+      "versionDescription": "**Note's 3.5.2** (288) — correctif du mode runner SP-1 (@rpath DDI) + Copier/Exporter partout + GPS exact\n\n• MODE RUNNER SP-1 CORRIGÉ : ton échec venait de chemins @rpath manquants vers les frameworks développeur (@rpath/lib_TestingInterop.dylib non résolu) — ils sont maintenant dans le binaire (comme dans la référence Poki), la variante XCAutomationSupport est chargée aussi. Relance « Démarrer le mode runner (SP-1) » : les lignes « framework » doivent toutes passer, puis session XCTest → code iOS → « Automation Running » → /whoami → « Autoriser » → toucher. Si ça échoue encore : bouton Exporter sur le diagnostic → envoie le .txt.\n• COPIER / EXPORTER sur tous les journaux et diagnostics (Console App/Système, iCTRL, TL Android, JIT, GPS, appairage, survie, /remote) : bouton Exporter = fichier .txt daté + feuille de partage (Fichiers, AirDrop, Mail…).\n• GPS : précision exacte demandée (le zoom de la Simulation GPS centre maintenant sur ta position réelle).\n• Le .xctest officiel reste embarqué et le repli runner séparé est conservé dans l'IPA. Contenu 3.5.0/3.4.0 conservé.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.2.ipa",
+      "size": 107398357
     },
     {
       "name": "Note's 2",
@@ -522,12 +531,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.0",
-      "versionDate": "2026-12-20T22:36:00Z",
-      "versionDescription": "**Note's 2 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.0.ipa",
-      "size": 107334548,
+      "version": "3.5.2",
+      "versionDate": "2026-12-21T09:23:00Z",
+      "versionDescription": "**Note's 2 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.2.ipa",
+      "size": 107381673,
       "versions": [
+        {
+          "version": "3.5.2",
+          "buildVersion": "288",
+          "date": "2026-12-21T09:23:00Z",
+          "localizedDescription": "**Note's 2 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.2.ipa",
+          "size": 107381673,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.0",
           "buildVersion": "286",
@@ -639,12 +657,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.0",
-      "versionDate": "2026-12-20T22:36:00Z",
-      "versionDescription": "**Note's 3 3.5.0** (286) — BUILD D'ESSAI SP-1 : le moteur iCTRL s'exécute dans l'app elle-même (plus de seconde app ni d'install SideStore pour le moteur). Bouton « Démarrer le mode runner (SP-1) », étapes visibles dans Console › App ; si échec, boutons manuels 3.4.0 conservés en repli. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.0.ipa",
-      "size": 107334447,
+      "version": "3.5.2",
+      "versionDate": "2026-12-21T09:23:00Z",
+      "versionDescription": "**Note's 3 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.2.ipa",
+      "size": 107381526,
       "versions": [
+        {
+          "version": "3.5.2",
+          "buildVersion": "288",
+          "date": "2026-12-21T09:23:00Z",
+          "localizedDescription": "**Note's 3 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.2.ipa",
+          "size": 107381526,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.0",
           "buildVersion": "286",
