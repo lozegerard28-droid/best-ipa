@@ -170,6 +170,29 @@ jobs:
           rm -rf Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
 
           plutil -replace CFBundleDisplayName -string "${{ matrix.display_name }}" Payload/LiveContainer.app/Info.plist
+          plutil -replace CFBundleName -string "${{ matrix.display_name }}" Payload/LiveContainer.app/Info.plist
+          # 3.5.4 : les 39 *.lproj/InfoPlist.strings (plists binaires) contenaient
+          # CFBundleDisplayName/CFBundleName = « Note's » et écrasaient le nom de
+          # l'Info.plist : on les réécrit avec le nom de la variante (Note's 2,
+          # Note's 3, Note's) pour que l'écran d'accueil iOS affiche le bon nom.
+          python3 - "${{ matrix.display_name }}" <<'PYEOF'
+          import glob, plistlib, sys
+          display_name = sys.argv[1]
+          files = sorted(glob.glob("Payload/LiveContainer.app/*.lproj/InfoPlist.strings"))
+          if not files:
+              raise SystemExit("InfoPlist.strings introuvable dans Payload/LiveContainer.app")
+          for path in files:
+              with open(path, "rb") as fh:
+                  data = plistlib.load(fh)
+              if not isinstance(data, dict):
+                  raise SystemExit("InfoPlist.strings illisible : " + path)
+              if data.get("CFBundleDisplayName") != display_name or data.get("CFBundleName") != display_name:
+                  data["CFBundleDisplayName"] = display_name
+                  data["CFBundleName"] = display_name
+                  with open(path, "wb") as fh:
+                      plistlib.dump(data, fh, fmt=plistlib.FMT_BINARY)
+          print("InfoPlist.strings :", len(files), "langues ->", display_name)
+          PYEOF
           /usr/libexec/PlistBuddy -c "Set :CFBundleURLTypes:0:CFBundleURLSchemes:0 ${{ matrix.url_scheme }}" Payload/LiveContainer.app/Info.plist
 
           echo "=== Verifying Built Bundle Info.plist ==="
@@ -496,6 +519,37 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.5.3 (accès réseau local) absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.5.3 OK — /remote joignable depuis le Wi-Fi (réglage + lien + jeton), port 8201 distingué de 8200")
+          PYEOF
+
+      - name: Guard — 3.5.4 (noms d'apps, téléchargement + partage, retour auto, reprise du secours)
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile, plistlib
+          ipa = "${{ matrix.ipa }}"
+          display_name = "${{ matrix.display_name }}"
+          z = zipfile.ZipFile(ipa)
+          app = "Payload/LiveContainer.app/"
+          info = plistlib.loads(z.read(app + "Info.plist"))
+          if info.get("CFBundleDisplayName") != display_name or info.get("CFBundleName") != display_name:
+              raise SystemExit("NOM D'APP : Info.plist incohérent : " + repr(info.get("CFBundleDisplayName")) + " / " + repr(info.get("CFBundleName")) + " (attendu " + display_name + ")")
+          strings = [n for n in z.namelist() if n.startswith(app) and n.endswith(".lproj/InfoPlist.strings")]
+          if len(strings) < 39:
+              raise SystemExit("NOM D'APP : InfoPlist.strings localisés manquants (" + str(len(strings)) + "/39)")
+          bad = []
+          for member in strings:
+              d = plistlib.loads(z.read(member))
+              if d.get("CFBundleDisplayName") != display_name or d.get("CFBundleName") != display_name:
+                  bad.append(member.rsplit("/", 2)[-2] + "=" + repr(d.get("CFBundleDisplayName")))
+          if bad:
+              raise SystemExit("NOM D'APP : InfoPlist.strings non réécrits (nom identique pour tous les Note's) : " + ", ".join(bad[:5]))
+          fw_binary = z.read(app + "Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"survie/pairing", b"survie-retour", "Fichier d'appairage re\u00e7u \u2014 secours pr\u00eat".encode(), "retour automatique vers".encode(), b"https://anonymousdev-1.pages.dev/apps.json", "Recherche du lien actuel dans la source".encode(), "IPA pr\u00eat : ".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.4 absent du framework : " + marker.decode("utf-8", "replace"))
+          old_link = b"github.com/anonymousdev-1/Note-s/releases/latest/download/Notes-2.ipa"
+          if old_link in fw_binary or b"github.com/anonymousdev-1/Note-s/releases/latest/download/Notes-3.ipa" in fw_binary:
+              raise SystemExit("ANCIEN LIEN GITHUB ENCORE PRESENT dans le framework (liens morts)")
+          print("guard 3.5.4 OK — " + str(len(strings)) + " InfoPlist.strings = " + display_name + " ; telechargement apps.json + feuille de partage ; retour auto ; appairage du secours par relais")
           PYEOF
 
       - name: Upload Artifact

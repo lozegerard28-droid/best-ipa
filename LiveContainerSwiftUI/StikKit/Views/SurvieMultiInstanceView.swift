@@ -64,6 +64,14 @@ struct SurvieMultiInstanceView: View {
                                 .multilineTextAlignment(.trailing)
                         }
                     }
+                    if survie.isStandby && !survie.isOwner {
+                        HStack {
+                            Text("Dernier contact propriétaire")
+                            Spacer()
+                            Text(survie.lastContactAge >= 0 ? "il y a \(survie.lastContactAge) s" : "—")
+                                .foregroundColor(.secondary)
+                        }
+                    }
                 } else {
                     Text("Aucune session en cours.")
                         .foregroundColor(.secondary)
@@ -79,7 +87,7 @@ struct SurvieMultiInstanceView: View {
 
             Section(
                 header: Text("Note's installés"),
-                footer: Text("Pour que la tâche continue quand tu tues une app, installe au moins deux variantes (Note's + Note's 2 par exemple) : la variante qui démarre la session réveille les autres automatiquement (ouvre la variante de secours une fois, puis reviens dans Note's). Chaque variante a besoin du fichier d'appairage : Note's l'importe depuis SideStore quand il est présent, sinon importe-le une fois dans la variante de secours (Outils › Appairage).")
+                footer: Text("Pour que la tâche continue quand tu tues une app, installe au moins deux variantes (Note's + Note's 2 par exemple) : la variante qui démarre la session réveille les autres automatiquement (Note's 2 puis Note's 3, si installés) et chacune revient ensuite toute seule sur Note's au bout de ~2,5 s. Le fichier d'appairage nécessaire à la reprise est importé depuis SideStore s'il est présent, sinon reçu de la variante qui pilote par le relais local (127.0.0.1, uniquement pendant une session active).")
             ) {
                 if detectedVariants.isEmpty {
                     Text("Aucune variante détectée.")
@@ -120,6 +128,9 @@ struct SurvieMultiInstanceView: View {
             lines.append("Rôle de cette app : \(survie.isExecutingTask ? "Reprise en cours" : (survie.isOwner ? "Propriétaire" : "Secours"))")
             if !survie.connectedPeers.isEmpty {
                 lines.append("Secours actifs : \(survie.connectedPeers.joined(separator: ", "))")
+            }
+            if survie.isStandby && !survie.isOwner {
+                lines.append("Dernier contact propriétaire : \(survie.lastContactAge >= 0 ? "il y a \(survie.lastContactAge) s" : "aucun")")
             }
         } else {
             lines.append("Session : aucune")

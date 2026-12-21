@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.3"
+    static let currentFeatureVersion = "3.5.4"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "square.and.arrow.down.on.square", color: .orange, title: "Multiples Note's : noms distincts, téléchargement direct et survie fiabilisée",
+                detail: "Les copies Note's 2 et Note's 3 s'appellent enfin « Note's 2 » et « Note's 3 » sur l'écran d'accueil : les 39 fichiers de langue InfoPlist.strings qui imposaient « Note's » sont réécrits pour chaque variante. Dans Multiples Note's, un appui sur Note's 2 ou Note's 3 lit le lien actuel dans la source (apps.json), télécharge l'IPA dans les données temporaires de Note's avec la progression, puis ouvre la feuille de partage iOS (Enregistrer dans Fichiers, SideStore…) sans navigateur externe. Quand la survie multi-instance réveille Note's 2 puis Note's 3, chaque variante revient toute seule sur Note's après ~2,5 s. Enfin, le secours récupère le fichier d'appairage de la variante qui pilote via le relais local (127.0.0.1, pendant la session) et relance la reprise dès qu'il l'a : l'itinéraire doit continuer quand Note's est tuée."),
         Feature(icon: "wifi", color: .teal, title: "Contrôle à distance depuis un PC du même Wi-Fi (/remote)",
                 detail: "Le serveur local de Note's écoute maintenant aussi sur le Wi-Fi (réglage « Accès depuis le réseau local (Wi-Fi) », activé par défaut, désactivable) : depuis un PC ou un Mac du même réseau, ouvre http://<ip de l'iPhone>:8201/remote (le lien et le jeton sont affichés dans Outils › Contrôle à distance ; le bouton « Copier le lien PC » copie le lien complet avec le jeton). Le jeton reste exigé pour toutes les actions. L'interface /remote est sur le port 8201 pour Note's (8211, 8221, 8231 pour les autres variantes) ; le port 8200 est le serveur interne du moteur iCTRL (JSON-RPC), il n'a pas /remote."),
         Feature(icon: "doc.on.doc.fill", color: .blue, title: "Copier et exporter tous les journaux et diagnostics",

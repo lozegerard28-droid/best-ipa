@@ -14,10 +14,17 @@
 //    boucle locale du téléphone sert de canal entre les variantes, même si
 //    elles ont été signées séparément ;
 //  - l'instance propriétaire réécrit sa lease toutes les 2 s (durée 6 s) ;
-//  - les autres variantes sont réveillées par `notes2://survie?id=…` /
-//    `notes3://survie?id=…` (ou rejoignent au lancement / toutes les 2 s en
-//    interrogeant les relais des autres variantes), gardent l'audio silencieux
-//    actif et interrogent le relais du propriétaire chaque seconde ;
+//  - les autres variantes sont réveillées par `notes2://survie?id=…&ret=…` /
+//    `notes3://survie?id=…&ret=…` (ou rejoignent au lancement / toutes les 2 s
+//    en interrogeant les relais des autres variantes), gardent l'audio
+//    silencieux actif et interrogent le relais du propriétaire chaque seconde.
+//    Le paramètre `ret` (3.5.4) est le schéma de l'app appelante : après le
+//    réveil, la variante de secours rouvre `ret://survie-retour` pour ramener
+//    Note's au premier plan sans geste manuel ;
+//  - le secours récupère le fichier d'appairage de la variante qui pilote
+//    (copie App Group si elle existe, sinon `GET /survie/pairing` sur le relais
+//    127.0.0.1 du propriétaire, seulement pendant une session active) : il peut
+//    ainsi simuler la position après la reprise ;
 //  - si la lease expire (> 6 s sans battement : app tuée), une variante de
 //    secours devient propriétaire et rejoue la tâche (même position, ou
 //    l'itinéraire à partir du dernier point atteint) ;
@@ -123,6 +130,11 @@ final class SurvieCoordinator: ObservableObject {
     private var nextDiscoverAt: TimeInterval = 0
     private var pollInFlight = false
     private var presenceInFlight = false
+    private var lastPolledAt: TimeInterval = 0
+    private var pairingFetchInFlight = false
+    private var nextPairingAttemptAt: TimeInterval = 0
+    private var pendingReturnScheme: String?
+    private var returnTimer: Timer?
     private var endedUntil: TimeInterval = 0
     private var standbyAudioHeld = false
     private var executingSessionID: String?
@@ -169,6 +181,20 @@ final class SurvieCoordinator: ObservableObject {
 
     static var ownLabel: String { variantLabel(variantID) }
 
+    /// Schémas d'URL acceptés pour le retour automatique (jamais d'autre schéma).
+    static let knownReturnSchemes: Set<String> = ["livecontainer", "notes2", "notes3"]
+
+    /// Schéma d'URL qui rouvre cette variante (retour automatique après réveil) :
+    /// Note's répond à `livecontainer://` (1er schéma de l'IPA principale),
+    /// Note's 2 à `notes2://`, Note's 3 à `notes3://`.
+    static var returnScheme: String {
+        switch variantID {
+        case "notes2": return "notes2"
+        case "notes3": return "notes3"
+        default: return "livecontainer"
+        }
+    }
+
     /// Variantes à réveiller (schéma d'URL, nom) quand cette instance démarre une tâche.
     private static var wakeTargets: [(scheme: String, name: String)] {
         switch variantID {
@@ -203,14 +229,55 @@ final class SurvieCoordinator: ObservableObject {
         discoverRemoteSession(sessionID: nil)
     }
 
-    /// URLs `notes2://survie?id=…`, `notes3://survie?id=…`, `livecontainer://survie?id=…`.
+    /// URLs `notes2://survie?id=…&ret=…`, `notes3://survie?id=…&ret=…`,
+    /// `livecontainer://survie?id=…&ret=…`. Le retour automatique arrive sur
+    /// `<schéma>://survie-retour?from=…` et est ignoré (on est déjà revenu).
     @discardableResult
     func handleIncomingURL(_ url: URL) -> Bool {
         guard url.host?.lowercased() == "survie" else { return false }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let id = items.first(where: { $0.name.lowercased() == "id" })?.value
+        let ret = items.first(where: { $0.name.lowercased() == "ret" })?.value
         join(sessionID: id)
+        if let ret { scheduleReturn(to: ret) }
         return true
+    }
+
+    /// Réveillée par une autre variante Note's : après ~2,5 s (le temps de
+    /// rejoindre la session et d'activer l'audio de secours), rouvre l'app
+    /// appelante (`ret://survie-retour`) pour revenir sur Note's sans geste.
+    private func scheduleReturn(to rawScheme: String) {
+        let scheme = rawScheme.lowercased()
+        guard Self.knownReturnSchemes.contains(scheme) else { return }
+        pendingReturnScheme = scheme
+        returnTimer?.invalidate()
+        let timer = Timer(timeInterval: 2.5, repeats: false) { [weak self] _ in
+            self?.openReturn()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        returnTimer = timer
+        LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) réveillé — retour automatique vers \(scheme) dans 2,5 s.")
+    }
+
+    private func openReturn() {
+        guard let scheme = pendingReturnScheme,
+              let url = URL(string: scheme + "://survie-retour?from=" + Self.variantID) else { return }
+        var probe = URLComponents()
+        probe.scheme = scheme
+        probe.host = "survie-retour"
+        guard let probeURL = probe.url, UIApplication.shared.canOpenURL(probeURL) else { return }
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            DispatchQueue.main.async {
+                guard let self, !opened || UIApplication.shared.applicationState == .active,
+                      let retryScheme = self.pendingReturnScheme,
+                      let retry = URL(string: retryScheme + "://survie-retour?from=" + Self.variantID) else { return }
+                // Toujours au premier plan (retour refusé) : second essai unique.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    guard UIApplication.shared.applicationState == .active else { return }
+                    UIApplication.shared.open(retry, options: [:], completionHandler: nil)
+                }
+            }
+        }
     }
 
     /// Rejoint une session partagée (réveil par URL ou lancement manuel).
@@ -289,7 +356,8 @@ final class SurvieCoordinator: ObservableObject {
     /// S'assure que cette variante a un fichier d'appairage pour simuler la
     /// position : le fichier local, sinon la copie partagée dans l'App Group
     /// (si les variantes partagent un groupe), sinon un fichier trouvé dans les
-    /// conteneurs SideStore/AltStore. Copié localement.
+    /// conteneurs SideStore/AltStore. Copié localement. À défaut, le secours
+    /// reçoit la copie du propriétaire via `GET /survie/pairing` (127.0.0.1).
     @discardableResult
     func ensurePairingAvailable() -> Bool {
         let destination = PairingFileStore.url
@@ -310,13 +378,21 @@ final class SurvieCoordinator: ObservableObject {
 
     /// Dépose une copie du fichier d'appairage dans l'App Group (s'il existe) :
     /// les variantes de la même équipe peuvent ainsi simuler la position sans
-    /// import manuel. Le relais local, lui, ne transporte jamais ce fichier.
+    /// import manuel. Sans App Group (signatures séparées), le relais local
+    /// (`GET /survie/pairing`, 127.0.0.1, seulement pendant une session active)
+    /// sert cette copie au secours.
     private func sharePairingFileForStandbys() {
         guard let shared = appGroupURL?.appendingPathComponent("pairingFile.plist") else { return }
         let local = PairingFileStore.url
         guard FileManager.default.fileExists(atPath: local.path) else { return }
         if FileManager.default.fileExists(atPath: shared.path) { return }
         try? FileManager.default.copyItem(at: local, to: shared)
+    }
+
+    /// Ancienneté du dernier contact avec le propriétaire (secondes ; -1 si aucun).
+    var lastContactAge: Int {
+        guard lastPolledAt > 0 else { return -1 }
+        return max(0, Int(Date().timeIntervalSince1970 - lastPolledAt))
     }
 
     /// État lisible par le serveur local (RPC `survie.state`).
@@ -343,6 +419,8 @@ final class SurvieCoordinator: ObservableObject {
             "is_executing": isExecutingTask,
             "peers": connectedPeers,
             "last_event": lastEvent,
+            "last_contact_age_s": lastContactAge,
+            "pairing_present": FileManager.default.fileExists(atPath: PairingFileStore.url.path),
         ]
     }
 
@@ -369,11 +447,29 @@ final class SurvieCoordinator: ObservableObject {
     }
 
     private func wakePeers(sessionID: String) {
+        let back = Self.returnScheme
+        var delay = 0.0
         for target in Self.wakeTargets {
             guard let probe = URL(string: target.scheme + "://") else { continue }
             guard UIApplication.shared.canOpenURL(probe) else { continue }
-            guard let url = URL(string: target.scheme + "://survie?id=" + sessionID) else { continue }
-            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            var components = URLComponents()
+            components.scheme = target.scheme
+            components.host = "survie"
+            components.queryItems = [
+                URLQueryItem(name: "id", value: sessionID),
+                URLQueryItem(name: "ret", value: back)
+            ]
+            guard let url = components.url else { continue }
+            if delay <= 0 {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            } else {
+                // Décalage : chaque variante réveillée a le temps de traiter l'URL
+                // (et de programmer son retour) avant l'ouverture de la suivante.
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                }
+            }
+            delay += 1.2
         }
     }
 
@@ -384,6 +480,7 @@ final class SurvieCoordinator: ObservableObject {
         currentSessionID = session.id
         peerBaseURL = base
         lastPolled = session
+        lastPolledAt = Date().timeIntervalSince1970
         ownedSession = nil
         endedUntil = 0
         isSessionActive = true
@@ -400,6 +497,7 @@ final class SurvieCoordinator: ObservableObject {
         syncRelay()
         lastEvent = "Secours actif — reprise automatique si \(Self.variantLabel(session.owner)) s'arrête"
         LogManager.shared.addInfoLog("Survie : \(Self.ownLabel) suit la session de \(Self.variantLabel(session.owner)) (\(base.absoluteString), \(Self.kindLabel(session.kind))).")
+        syncPairingFromOwnerIfNeeded(port: base.port)
     }
 
     /// Variante propriétaire relancée : elle reprend la main sur sa session locale.
@@ -425,6 +523,7 @@ final class SurvieCoordinator: ObservableObject {
         ownedSession = nil
         peerBaseURL = nil
         lastPolled = nil
+        lastPolledAt = 0
         isSessionActive = false
         activeKind = nil
         ownerVariant = nil
@@ -513,7 +612,27 @@ final class SurvieCoordinator: ObservableObject {
             return
         }
         if let last = lastPolled, last.id == id, now > last.leaseUntil + 1.0 {
-            takeOver(last)
+            if ensurePairingAvailable() {
+                takeOver(last)
+            } else {
+                // Fichier d'appairage absent sur cette variante : on redemande la
+                // copie au relais du propriétaire (dernier port connu) puis on
+                // reprend la tâche dès qu'elle arrive.
+                lastEvent = "Secours prêt — fichier d'appairage absent sur \(Self.ownLabel), demande de la copie…"
+                guard let basePort = peerBaseURL?.port else { return }
+                let port = UInt16(basePort)
+                guard !pairingFetchInFlight, now >= nextPairingAttemptAt else { return }
+                nextPairingAttemptAt = now + 2.0
+                fetchPairingFromOwner(port: port) { [weak self] ok in
+                    guard let self else { return }
+                    if ok, self.mode == .joined, self.ownedSession == nil,
+                       let pending = self.lastPolled, pending.id == id {
+                        self.takeOver(pending)
+                    } else if !ok {
+                        self.lastEvent = "Secours prêt, mais fichier d'appairage absent sur \(Self.ownLabel) — propriétaire injoignable pour le recevoir"
+                    }
+                }
+            }
             return
         }
         guard let base = peerBaseURL, let basePort = base.port else { return }
@@ -556,6 +675,7 @@ final class SurvieCoordinator: ObservableObject {
         nextHeartbeatAt = now + Self.heartbeatInterval
         releaseStandbyAudio()
         persistOwned(updated)
+        lastPolledAt = now
         startExecuting(updated)
         lastEvent = "Reprise sur \(Self.ownLabel) — la tâche continue (\(Self.kindLabel(updated.kind)))"
         LogManager.shared.addInfoLog("Survie : reprise sur \(Self.ownLabel) — \(Self.kindLabel(updated.kind)).")
@@ -794,9 +914,52 @@ final class SurvieCoordinator: ObservableObject {
     private func syncRelay() {
         let now = Date().timeIntervalSince1970
         let payload: Data? = ownedSession.flatMap { try? JSONEncoder().encode($0) }
+        // Le fichier d'appairage n'est exposé que pendant une session détenue
+        // (et seulement sur 127.0.0.1) : le secours l'importe pour simuler.
+        var pairingData: Data?
+        if ownedSession != nil {
+            pairingData = try? Data(contentsOf: PairingFileStore.prepareURL())
+        }
         relay.update(sessionPayload: payload,
+                     pairing: pairingData,
                      endedUntil: endedUntil > now ? endedUntil : 0,
                      following: currentSessionID ?? "")
+    }
+
+    /// Sans fichier d'appairage local (ni App Group ni SideStore), importe la
+    /// copie servie par le relais du propriétaire (127.0.0.1, session active).
+    private func syncPairingFromOwnerIfNeeded(port: UInt16?) {
+        if ensurePairingAvailable() { return }
+        guard let port else { return }
+        let now = Date().timeIntervalSince1970
+        guard !pairingFetchInFlight, now >= nextPairingAttemptAt else { return }
+        nextPairingAttemptAt = now + 2.0
+        fetchPairingFromOwner(port: port)
+    }
+
+    private func fetchPairingFromOwner(port: UInt16, completion: ((Bool) -> Void)? = nil) {
+        guard !pairingFetchInFlight else {
+            completion?(false)
+            return
+        }
+        pairingFetchInFlight = true
+        getPeer(port: port, path: "/survie/pairing") { [weak self] code, data in
+            guard let self else { return }
+            self.pairingFetchInFlight = false
+            guard code == 200, let data, !data.isEmpty else {
+                completion?(false)
+                return
+            }
+            do {
+                let summary = try PairingFileStore.importData(data)
+                LogManager.shared.addInfoLog("Survie : fichier d'appairage reçu de \(Self.variantLabel(self.ownerVariant ?? "")) sur \(Self.ownLabel) (\(summary.kindLabel)).")
+                self.lastEvent = "Fichier d'appairage reçu — secours prêt"
+                completion?(true)
+            } catch {
+                LogManager.shared.addErrorLog("Survie : fichier d'appairage reçu refusé sur \(Self.ownLabel) : \(error.localizedDescription)")
+                completion?(false)
+            }
+        }
     }
 
     /// Relais des autres variantes (ports candidats de chacune).
@@ -843,7 +1006,11 @@ final class SurvieCoordinator: ObservableObject {
             if let session = try? JSONDecoder().decode(Session.self, from: data),
                session.id == sessionID, session.ended != true {
                 self.lastPolled = session
+                self.lastPolledAt = Date().timeIntervalSince1970
                 self.ownerVariant = session.owner
+                // Profite de la session du propriétaire pour récupérer son
+                // fichier d'appairage tant qu'il est vivant.
+                self.syncPairingFromOwnerIfNeeded(port: port)
             }
         }
     }

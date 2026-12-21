@@ -8,10 +8,14 @@
 //  pas d'App Group partagé (signatures différentes, outils différents) :
 //  la boucle locale du téléphone, elle, marche toujours.
 //
-//  Routes (JSON, sans jeton — aucun secret n'y transite) :
+//  Routes (JSON, sans jeton ; 127.0.0.1 uniquement) :
 //    GET /survie/session → session détenue par cette variante (JSON), ou
 //                          {"ended":true} pendant 12 s après un Stop explicite,
 //                          ou 404 ;
+//    GET /survie/pairing → copie du fichier d'appairage de la variante qui
+//                          pilote (brut), servie seulement pendant une session
+//                          active : le secours l'importe pour pouvoir simuler
+//                          la position à son tour (4 points) ;
 //    GET /survie/who     → {"variant":"notes2","following":"<id de session>"}.
 //
 //  Ports fixes par variante : Note's 18300, Note's 2 18310, Note's 3 18320,
@@ -30,6 +34,7 @@ final class SurvieRelay {
     private let lock = NSLock()
     private var listener: NWListener?
     private var payload: Data?
+    private var pairing: Data?
     private var endedUntil: TimeInterval = 0
     private var following: String = ""
     private var readyPort: UInt16 = 0
@@ -63,10 +68,11 @@ final class SurvieRelay {
         return true
     }
 
-    /// Met à jour ce que le relais répond (session détenue, fin explicite, session suivie).
-    func update(sessionPayload: Data?, endedUntil: TimeInterval, following: String) {
+    /// Met à jour ce que le relais répond (session détenue, appairage, fin explicite, session suivie).
+    func update(sessionPayload: Data?, pairing: Data?, endedUntil: TimeInterval, following: String) {
         lock.notesLocked {
             payload = sessionPayload
+            self.pairing = pairing
             self.endedUntil = endedUntil
             self.following = following
         }
@@ -163,6 +169,13 @@ final class SurvieRelay {
                 response = Self.json(object)
             } else {
                 response = Self.json(["error": "aucune session"], status: 404, reason: "Not Found")
+            }
+        } else if request.method == "GET", request.path == "/survie/pairing" {
+            let snapshot = lock.notesLocked { (payload: payload, pairing: pairing) }
+            if snapshot.payload != nil, let data = snapshot.pairing, !data.isEmpty {
+                response = AutomationHTTPResponse(status: 200, reason: "OK", contentType: "application/octet-stream", body: data)
+            } else {
+                response = Self.json(["error": "aucun appairage"], status: 404, reason: "Not Found")
             }
         } else if request.method == "GET", request.path == "/survie/who" {
             let current = lock.notesLocked { following }
