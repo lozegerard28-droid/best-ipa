@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.6"
+    static let currentFeatureVersion = "3.5.7"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "shield.lefthalf.filled", color: .blue, title: "Mode runner (SP-1) : Note's reste éveillé en arrière-plan comme le runner XCTest",
+                detail: "Le mode runner se figeait juste après « démarrage du test iCTRL testStartServer » : iCTRL met son application en arrière-plan (UIApplication suspend) dès le chargement du module, et iOS suspendait Note's — serveur 8200 et sonde gelés. Note's prend maintenant la même assertion anti-suspension que le runner XCTest officiel (BKSProcessAssertion PreventSuspend + tâche de fond UIKit, mode d'arrière-plan continu), n'autorise suspend() que si cette assertion est valide et redemande l'autorisation des notifications avant le test (nécessaire pour approuver l'association iCTRL). Le diagnostic recopie en direct le journal iCTRL persisté (Library/Logs/iCTRL/ictrl-AAAA-MM-JJ.log), garde toutes les lignes même quand le thread principal est occupé et prolonge la sonde du port 8200 jusqu'à 5 minutes."),
         Feature(icon: "map.fill", color: .green, title: "Simulation GPS hors ligne complète : carte + itinéraires + limitations",
                 detail: "Télécharger une carte dans Simulation GPS enregistre maintenant TOUT ce qu'il faut pour que l'itinéraire et la simulation de position marchent en mode avion : toutes les tuiles de la zone sur toute la plage de zoom (aucune troncature, zoom jusqu'à 17, sur-zoom automatique au-delà), le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, accès, limitations de vitesse) et les limitations de vitesse. Les itinéraires (voiture, à pied, détours de distance minimale) sont calculés hors ligne par un moteur A* intégré quand OSRM/MapKit sont injoignables ; un bouton « Compléter » ajoute le réseau routier aux zones déjà téléchargées. Le popup de localisation propose maintenant « Toujours autoriser » et « Autoriser quand l'app est active » (iOS confirme ensuite son propre choix)."),
         Feature(icon: "wrench.and.screwdriver.fill", color: .orange, title: "Mode runner (SP-1) : suite XCTest configurée et test iCTRL lancé sur iOS 26/27",

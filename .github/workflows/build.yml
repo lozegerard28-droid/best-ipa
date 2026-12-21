@@ -578,6 +578,25 @@ jobs:
           print("guard 3.5.6 OK — carte complète (tuiles + réseau routier + limitations), itinéraire hors ligne, popup localisation Toujours autoriser / Autoriser quand l'app est active")
           PYEOF
 
+      - name: Guard — 3.5.7 (mode runner — maintien en arrière-plan BKSProcessAssertion + garde de suspend(), notifications, journal iCTRL recopié)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("assertion anti-suspension active : BKSProcessAssertion".encode(), "garde de suspend() installée".encode(), "journal iCTRL recopié dans ce diagnostic".encode(), "notifications : autorisées — la demande".encode(), "tâche de fond UIKit : démarrée".encode(), "UIApplication suspend) : ignoré".encode(), "initWithPID:flags:reason:name:".encode(), "tâche de fond UIKit : délai écoulé".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.7 (maintien en arrière-plan) absent du framework : " + marker.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          modes = info.get("UIBackgroundModes", [])
+          if "continuous" not in modes:
+              raise SystemExit("MODE continuous absent de UIBackgroundModes : " + repr(modes))
+          if info.get("CFBundleShortVersionString") != "3.5.7" or str(info.get("CFBundleVersion")) != "293":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          print("guard 3.5.7 OK — assertion anti-suspension BKSProcessAssertion + garde de suspend() + mode continuous + notifications + journal iCTRL recopié")
+          PYEOF
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:

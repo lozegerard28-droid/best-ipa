@@ -34,6 +34,7 @@ import Foundation
 import Network
 import ObjectiveC
 import UIKit
+import UserNotifications
 
 /// Boîte protégée pour le résultat asynchrone de sessionWithConnection:completion:.
 private final class ICTRLSessionBox {
@@ -76,6 +77,30 @@ final class ICTRLRunnerMode: ObservableObject {
     @Published private(set) var port8200OK = false
     @Published private(set) var sessionID = ""
 
+    /// Journal complet protégé par verrou : le diagnostic copié ne perd aucune
+    /// ligne même quand le thread principal est occupé par iCTRL.
+    private let linesLock = NSLock()
+    private var storedLines: [String] = []
+
+    /// Maintien en arrière-plan (comme le runner XCTest) : assertion
+    /// anti-suspension BKSProcessAssertion + tâche de fond UIKit, et garde de
+    /// -[UIApplication suspend] (iCTRL met son app en arrière-plan).
+    private let assertionLock = NSLock()
+    private var processAssertion: AnyObject?
+    private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
+    private var originalSuspendIMP: IMP?
+    private var suspendGuardInstalled = false
+    private var backgroundAssertionLogged = false
+    private var lastAssertionAttempt = Date.distantPast
+    private var lifecycleObservers: [NSObjectProtocol] = []
+
+    /// Recopie du journal persisté d'iCTRL (Library/Logs/iCTRL/ictrl-*.log).
+    private let ictrlLogLock = NSLock()
+    private var ictrlLogOffset: UInt64 = 0
+    private var ictrlLogDay = ""
+    private var ictrlLogPartial = ""
+    private var logTimer: DispatchSourceTimer?
+
     var isStarting: Bool {
         switch phase {
         case .waitingDDI, .preparing, .session, .automation, .loading, .starting: return true
@@ -96,7 +121,7 @@ final class ICTRLRunnerMode: ObservableObject {
         header += "Bundle : \(Bundle.main.bundleIdentifier ?? "inconnu")\n"
         header += "État : \(phase.title) · port 8200 : \(port8200OK ? "répond" : "en attente")"
         if !sessionID.isEmpty { header += " · session \(sessionID)" }
-        return header + "\n\n" + lines.joined(separator: "\n")
+        return header + "\n\n" + storedLinesSnapshot().joined(separator: "\n")
     }
 
     private let workQueue = DispatchQueue(label: "com.notes.ictrl.spike.runner", qos: .userInitiated)
@@ -137,7 +162,7 @@ final class ICTRLRunnerMode: ObservableObject {
             mountRetries = 0
             phase = .waitingDDI
             port8200OK = false
-            lines.removeAll()
+            clearLog()
             log("notes.ictrl.spike.runnerMode : démarrage demandé (build SP-1).")
             log("DDI non montée : préparation du tunnel et montage demandés, puis relance automatique.")
             _ = ICTRLEngine.shared.prepareDDI()
@@ -173,7 +198,9 @@ final class ICTRLRunnerMode: ObservableObject {
         phase = .preparing
         port8200OK = false
         probeAttempts = 0
-        lines.removeAll()
+        clearLog()
+        resetICTRLLogMirror()
+        observeAppLifecycle()
 
         let pid = getpid()
         let bundleID = Bundle.main.bundleIdentifier ?? "inconnu"
@@ -210,6 +237,7 @@ final class ICTRLRunnerMode: ObservableObject {
     }
 
     private func fail(_ message: String) {
+        releaseBackgroundExecution()
         DispatchQueue.main.async {
             self.phase = .failed
             self.busy = false
@@ -220,6 +248,11 @@ final class ICTRLRunnerMode: ObservableObject {
     // MARK: - Déroulé (fil de travail : jamais le thread principal)
 
     private func prepareAndRun(xctestPath: String, bundleID: String, pid: Int32) {
+        // 0) Maintien en arrière-plan (assertion anti-suspension + garde de
+        // suspend()), autorisation des notifications, journal iCTRL recopié.
+        prepareBackgroundExecution()
+        requestNotificationAuthorizationIfNeeded()
+
         // 1) Sonde minimale : ouvre 127.0.0.1:8200 dans CE processus puis referme.
         let minimal = runMinimalProbe()
         log(minimal)
@@ -935,6 +968,8 @@ final class ICTRLRunnerMode: ObservableObject {
         probeQueue.async { [weak self] in
             guard let self else { return }
             self.probeTimer?.cancel()
+            self.logTimer?.cancel()
+            self.logTimer = nil
             let timer = DispatchSource.makeTimerSource(queue: self.probeQueue)
             timer.schedule(deadline: .now() + 2.0, repeating: 2.0)
             timer.setEventHandler { [weak self] in self?.probeOnce() }
@@ -945,6 +980,8 @@ final class ICTRLRunnerMode: ObservableObject {
 
     private func probeOnce() {
         probeAttempts += 1
+        refreshBackgroundAssertion()
+        mirrorICTRLLog()
         let result = httpGet("http://127.0.0.1:8200/whoami", timeout: 2.0)
         if let reply = result, reply.0 == 200 {
             let status = reply.0
@@ -958,6 +995,8 @@ final class ICTRLRunnerMode: ObservableObject {
                 self.busy = false
             }
             log("sonde :8200 → HTTP \(status) depuis le processus Note's (PID \(getpid())) : \(compact)")
+            startLogMirrorTimer()
+            mirrorICTRLLog()
             _ = ICTRLEngine.shared.probe()
             DispatchQueue.main.async {
                 if ICTRLEngine.shared.isPaired {
@@ -978,10 +1017,11 @@ final class ICTRLRunnerMode: ObservableObject {
         if probeAttempts == 1 || probeAttempts % 5 == 0 {
             log("sonde :8200 tentative \(probeAttempts) : pas encore de réponse (\(reason))")
         }
-        if probeAttempts >= 30 {
+        if probeAttempts >= 150 {
             probeTimer?.cancel()
             probeTimer = nil
-            log("sonde :8200 : aucune réponse après 60 s — lis les lignes ci-dessus (frameworks, session, Automation, testStartServer).", error: true)
+            log("sonde :8200 : aucune réponse après 300 s — lis les lignes ci-dessus (frameworks, session, Automation, testStartServer, iCTRL ›).", error: true)
+            releaseBackgroundExecution()
             DispatchQueue.main.async {
                 if self.phase != .running {
                     self.phase = .failed
@@ -1015,6 +1055,300 @@ final class ICTRLRunnerMode: ObservableObject {
         guard box.count >= 1, let status = box[0] as? Int else { return nil }
         let body = (box.count >= 2 ? box[1] as? String : nil) ?? ""
         return (status, body)
+    }
+
+    // MARK: - Maintien en arrière-plan (parité runner XCTest)
+
+    /// Le runner XCTest officiel survit en arrière-plan grâce à un
+    /// BKSProcessAssertion(flags=1 PreventSuspend, reason=4) et à une tâche de
+    /// fond ; iCTRL appelle -[UIApplication suspend] (EarlyURLHook + 
+    /// backgroundSelfNow). Sans cela, Note's est suspendu et le port 8200 gèle.
+    private func prepareBackgroundExecution() {
+        installSuspendGuard()
+        refreshBackgroundAssertion(force: true)
+        DispatchQueue.main.sync {
+            self.beginUIKitBackgroundTask()
+        }
+    }
+
+    private func installSuspendGuard() {
+        guard !suspendGuardInstalled else { return }
+        let sel = NSSelectorFromString("suspend")
+        guard let method = class_getInstanceMethod(UIApplication.self, sel) else {
+            log("garde de suspend() : sélecteur absent de UIApplication.", error: true)
+            return
+        }
+        originalSuspendIMP = method_getImplementation(method)
+        let block: @convention(block) (AnyObject) -> Void = { application in
+            let mode = ICTRLRunnerMode.shared
+            if mode.canSuspendSafely(), let imp = mode.originalSuspendIMP {
+                mode.log("iCTRL demande le passage en arrière-plan (UIApplication suspend) : autorisé — assertion anti-suspension active.")
+                typealias Fn = @convention(c) (AnyObject, Selector) -> Void
+                unsafeBitCast(imp, to: Fn.self)(application, NSSelectorFromString("suspend"))
+            } else {
+                mode.log("iCTRL demande le passage en arrière-plan (UIApplication suspend) : ignoré — Note's reste au premier plan pour garder le serveur 8200 en vie.")
+            }
+        }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+        suspendGuardInstalled = true
+        log("garde de suspend() installée : Note's n'est mis en arrière-plan que si l'assertion anti-suspension est active.")
+    }
+
+    private func canSuspendSafely() -> Bool {
+        assertionLock.lock()
+        defer { assertionLock.unlock() }
+        guard let assertion = processAssertion else { return false }
+        return callBool(assertion, "valid") ?? true
+    }
+
+    private func refreshBackgroundAssertion(force: Bool = false) {
+        assertionLock.lock()
+        defer { assertionLock.unlock() }
+        let valid = processAssertion.map { callBool($0, "valid") ?? true } ?? false
+        if valid {
+            if !backgroundAssertionLogged {
+                backgroundAssertionLogged = true
+                log("assertion anti-suspension active : BKSProcessAssertion(flags=1 PreventSuspend, reason=4) — le processus reste éveillé en arrière-plan comme le runner XCTest.")
+            }
+            return
+        }
+        guard force || Date().timeIntervalSince(lastAssertionAttempt) > 5 else { return }
+        lastAssertionAttempt = Date()
+        if let old = processAssertion {
+            processAssertion = nil
+            callVoid(old, "invalidate")
+        }
+        guard let assertion = makeProcessAssertion() else {
+            if backgroundAssertionLogged || force {
+                backgroundAssertionLogged = false
+                log("assertion anti-suspension : indisponible (BKSProcessAssertion refusée) — Note's restera au premier plan.", error: true)
+            }
+            return
+        }
+        processAssertion = assertion
+        let nowValid = callBool(assertion, "valid") ?? true
+        if nowValid {
+            backgroundAssertionLogged = true
+            log("assertion anti-suspension active : BKSProcessAssertion(flags=1 PreventSuspend, reason=4) — le processus reste éveillé en arrière-plan comme le runner XCTest.")
+        } else if force || backgroundAssertionLogged {
+            backgroundAssertionLogged = false
+            log("assertion anti-suspension : créée mais signalée non valide — Note's restera au premier plan.", error: true)
+        }
+    }
+
+    private func makeProcessAssertion() -> AnyObject? {
+        let framework = "/System/Library/PrivateFrameworks/AssertionServices.framework/AssertionServices"
+        _ = dlopen(framework, RTLD_NOW | RTLD_GLOBAL)
+        guard let cls = NSClassFromString("BKSProcessAssertion") else {
+            log("BKSProcessAssertion introuvable (AssertionServices).", error: true)
+            return nil
+        }
+        guard let raw = allocRaw(cls) else { return nil }
+        let pid = Int32(getpid())
+        let name = "Note's iCTRL runner" as NSString
+        let initSel = NSSelectorFromString("initWithPID:flags:reason:name:")
+        if let method = class_getInstanceMethod(cls, initSel) {
+            typealias Fn = @convention(c) (AnyObject, Selector, Int32, UInt, UInt, NSString) -> Unmanaged<AnyObject>?
+            let fn = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            if let obj = fn(raw, initSel, pid, 1, 4, name)?.takeRetainedValue() {
+                return obj
+            }
+        }
+        let handlerSel = NSSelectorFromString("initWithPID:flags:reason:name:withHandler:")
+        if let method = class_getInstanceMethod(cls, handlerSel) {
+            typealias Fn = @convention(c) (AnyObject, Selector, Int32, UInt, UInt, NSString, AnyObject?) -> Unmanaged<AnyObject>?
+            let fn = unsafeBitCast(method_getImplementation(method), to: Fn.self)
+            if let obj = fn(raw, handlerSel, pid, 1, 4, name, nil)?.takeRetainedValue() {
+                return obj
+            }
+        }
+        return nil
+    }
+
+    @discardableResult
+    private func callVoid(_ target: AnyObject, _ name: String) -> Bool {
+        let sel = NSSelectorFromString(name)
+        guard let imp = instanceIMP(target, name) else { return false }
+        typealias Fn = @convention(c) (AnyObject, Selector) -> Void
+        unsafeBitCast(imp, to: Fn.self)(target, sel)
+        return true
+    }
+
+    /// À appeler sur le thread principal.
+    private func beginUIKitBackgroundTask() {
+        guard backgroundTaskID == .invalid else { return }
+        backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "Note's iCTRL runner") { [weak self] in
+            guard let self else { return }
+            let id = self.backgroundTaskID
+            self.backgroundTaskID = .invalid
+            self.log("tâche de fond UIKit : délai écoulé (fin de la tâche) — l'assertion anti-suspension maintient le processus éveillé.")
+            if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
+        }
+        if backgroundTaskID == .invalid {
+            log("tâche de fond UIKit : refusée (beginBackgroundTask).", error: true)
+        } else {
+            log("tâche de fond UIKit : démarrée (beginBackgroundTask).")
+        }
+    }
+
+    private func releaseBackgroundExecution() {
+        assertionLock.lock()
+        let hadAssertion = processAssertion != nil
+        if let assertion = processAssertion {
+            processAssertion = nil
+            callVoid(assertion, "invalidate")
+        }
+        backgroundAssertionLogged = false
+        assertionLock.unlock()
+        if hadAssertion {
+            log("assertion anti-suspension : libérée.")
+        }
+        DispatchQueue.main.async {
+            guard self.backgroundTaskID != .invalid else { return }
+            let id = self.backgroundTaskID
+            self.backgroundTaskID = .invalid
+            UIApplication.shared.endBackgroundTask(id)
+        }
+    }
+
+    private func observeAppLifecycle() {
+        let center = NotificationCenter.default
+        lifecycleObservers.forEach { center.removeObserver($0) }
+        lifecycleObservers = [
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in
+                self?.log("Note's est passé en arrière-plan.")
+            },
+            center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in
+                self?.log("Note's est revenu au premier plan.")
+            },
+        ]
+    }
+
+    // MARK: - Notifications (l'association iCTRL s'approuve depuis une notification)
+
+    private func requestNotificationAuthorizationIfNeeded() {
+        let center = UNUserNotificationCenter.current()
+        let lock = NSLock()
+        var status = "inconnu"
+        let readSemaphore = DispatchSemaphore(value: 0)
+        center.getNotificationSettings { settings in
+            lock.lock()
+            switch settings.authorizationStatus {
+            case .notDetermined: status = "notDetermined"
+            case .denied: status = "denied"
+            case .authorized, .provisional, .ephemeral: status = "authorized"
+            @unknown default: status = "inconnu"
+            }
+            lock.unlock()
+            readSemaphore.signal()
+        }
+        if readSemaphore.wait(timeout: .now() + 3.0) == .timedOut {
+            log("notifications : état inconnu (pas de réponse de UNUserNotificationCenter).")
+            return
+        }
+        lock.lock()
+        let current = status
+        lock.unlock()
+        if current == "notDetermined" {
+            log("notifications : autorisation demandée — indispensable pour approuver l'association iCTRL depuis la notification « Autoriser ». Réponds à la demande système.")
+            let promptSemaphore = DispatchSemaphore(value: 0)
+            center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+                lock.lock()
+                status = granted ? "authorized" : "denied"
+                lock.unlock()
+                promptSemaphore.signal()
+            }
+            if promptSemaphore.wait(timeout: .now() + 120.0) == .timedOut {
+                log("notifications : pas de réponse après 120 s — la demande système reste affichée ; l'association iCTRL attendra ta réponse.", error: true)
+                return
+            }
+        }
+        lock.lock()
+        let final = status
+        lock.unlock()
+        switch final {
+        case "authorized":
+            log("notifications : autorisées — la demande d'association iCTRL pourra être approuvée depuis la notification.")
+        case "denied":
+            log("notifications : refusées — l'association iCTRL ne pourra pas être approuvée : autorise les notifications pour Note's dans Réglages.", error: true)
+        default:
+            log("notifications : état \(final).")
+        }
+    }
+
+    // MARK: - Recopie du journal persisté d'iCTRL (Library/Logs/iCTRL)
+
+    private func ictrlLogURL() -> URL? {
+        guard let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else { return nil }
+        let dir = base.appendingPathComponent("Logs/iCTRL", isDirectory: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return dir.appendingPathComponent("ictrl-\(formatter.string(from: Date())).log")
+    }
+
+    /// Positionne le curseur à la fin du fichier existant : seules les lignes
+    /// écrites par cette tentative sont recopiées dans le diagnostic.
+    private func resetICTRLLogMirror() {
+        ictrlLogLock.lock()
+        ictrlLogOffset = 0
+        ictrlLogDay = ""
+        ictrlLogPartial = ""
+        if let url = ictrlLogURL() {
+            ictrlLogDay = url.lastPathComponent
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+               let size = (attrs[.size] as? NSNumber)?.uint64Value {
+                ictrlLogOffset = size
+            }
+            log("journal iCTRL recopié dans ce diagnostic : Library/Logs/iCTRL/\(url.lastPathComponent)")
+        }
+        ictrlLogLock.unlock()
+    }
+
+    private func mirrorICTRLLog() {
+        guard let url = ictrlLogURL() else { return }
+        let name = url.lastPathComponent
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = (attrs[.size] as? NSNumber)?.uint64Value else { return }
+        ictrlLogLock.lock()
+        if ictrlLogDay != name || size < ictrlLogOffset {
+            ictrlLogDay = name
+            ictrlLogOffset = 0
+            ictrlLogPartial = ""
+        }
+        let start = ictrlLogOffset
+        ictrlLogLock.unlock()
+        guard size > start, let handle = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? handle.close() }
+        do { try handle.seek(toOffset: start) } catch { return }
+        guard let data = try? handle.readToEnd(), !data.isEmpty else { return }
+        ictrlLogLock.lock()
+        ictrlLogOffset = start + UInt64(data.count)
+        let combined = ictrlLogPartial + (String(data: data, encoding: .utf8) ?? "")
+        var parts = combined.components(separatedBy: "\n")
+        ictrlLogPartial = parts.removeLast()
+        ictrlLogLock.unlock()
+        for line in parts {
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                log("iCTRL › " + String(trimmed.prefix(240)))
+            }
+        }
+    }
+
+    private func startLogMirrorTimer() {
+        probeQueue.async { [weak self] in
+            guard let self else { return }
+            self.logTimer?.cancel()
+            let timer = DispatchSource.makeTimerSource(queue: self.probeQueue)
+            timer.schedule(deadline: .now() + 3.0, repeating: 3.0)
+            timer.setEventHandler { [weak self] in
+                self?.refreshBackgroundAssertion()
+                self?.mirrorICTRLLog()
+            }
+            self.logTimer = timer
+            timer.resume()
+        }
     }
 
     // MARK: - Pont Objective-C dynamique (XCTest n'est pas lié à la compilation)
@@ -1063,17 +1397,34 @@ final class ICTRLRunnerMode: ObservableObject {
 
     private func log(_ line: String, error: Bool = false) {
         let stamped = Self.timeStamp() + " " + line
+        linesLock.lock()
+        storedLines.append(stamped)
+        if storedLines.count > 400 {
+            storedLines.removeFirst(storedLines.count - 400)
+        }
+        linesLock.unlock()
         DispatchQueue.main.async {
-            self.lines.append(stamped)
-            if self.lines.count > 80 {
-                self.lines.removeFirst(self.lines.count - 80)
-            }
+            let latest = Array(self.storedLinesSnapshot().suffix(80))
+            if self.lines != latest { self.lines = latest }
         }
         if error {
             LogManager.shared.addErrorLog("[Mode runner] " + line)
         } else {
             LogManager.shared.addInfoLog("[Mode runner] " + line)
         }
+    }
+
+    private func storedLinesSnapshot() -> [String] {
+        linesLock.lock()
+        defer { linesLock.unlock() }
+        return storedLines
+    }
+
+    private func clearLog() {
+        linesLock.lock()
+        storedLines.removeAll()
+        linesLock.unlock()
+        lines = []
     }
 
     private static func timeStamp() -> String {
