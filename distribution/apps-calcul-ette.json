@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.8",
+          "buildVersion": "294",
+          "date": "2026-12-21T22:13:00Z",
+          "localizedDescription": "**Note's 3.5.8** (294) — survie multi-instance supprimée\n\n• La survie multi-instance entre Note's, Note's 2 et Note's 3 est retirée entièrement (elle ne fonctionnait pas de façon fiable et n'apportait pas d'intérêt) : plus de partage de session GPS entre variantes, plus de relais local (127.0.0.1:18300 à 18333), plus de réveil par URL « survie », plus de retour automatique vers Note's, plus d'écran « Survie multi-instance » dans Outils, plus de méthode survie.state dans /remote (ni d'état de survie dans device.status), et les hooks dans la simulation GPS sont retirés.\n• Le GPS simulé dans Note's fonctionne comme avant : position tenue, itinéraire, arrière-plan (audio silencieux / localisation).\n• Les applis Note's 2 et Note's 3 et la section « Multiples Note's » (téléchargement des variantes) sont conservées ; le serveur local garde ses ports par variante (8201 / 8211 / 8221 / 8231).\n• Contenu 3.5.7 conservé (mode runner SP-1 : maintien en arrière-plan, notifications, journal iCTRL recopié ; carte hors ligne complète).\n\nNon testé sur iPhone ; compilation et garde 3.5.8 vérifiées par la CI.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.8.ipa",
+          "size": 107488543,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.7",
           "buildVersion": "293",
           "date": "2026-12-21T20:25:00Z",
@@ -551,11 +560,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.7",
-      "versionDate": "2026-12-21T20:25:00Z",
-      "versionDescription": "**Note's 3.5.7** (293) — mode runner SP-1 : Note's reste éveillé en arrière-plan comme le runner XCTest officiel\n\n• Cause du blocage « Démarrage de testStartServer… · port 8200 : en attente » : iCTRL met son application en arrière-plan (UIApplication suspend) dès le chargement du module, et iOS suspendait Note's — serveur 8200, sonde et diagnostic gelés.\n• Note's prend maintenant la même assertion anti-suspension que le runner XCTest officiel : BKSProcessAssertion(flags=1 PreventSuspend, reason=4) pour son propre PID, tâche de fond UIKit (beginBackgroundTask, correctement terminée à l'expiration) et mode d'arrière-plan continu (UIBackgroundModes = continuous) dans l'Info.plist.\n• Garde de -[UIApplication suspend] : l'appel d'iCTRL est journalisé ; il n'est transmis que si l'assertion anti-suspension est valide, sinon Note's reste au premier plan pour garder le serveur 8200 en vie. L'assertion est recréée si elle devient invalide et libérée en cas d'échec.\n• Notifications : Note's demande l'autorisation avant le test (indispensable pour approuver l'association iCTRL depuis la notification « Autoriser ») et indique clairement si elle est refusée.\n• Diagnostic : toutes les lignes sont conservées même quand le thread principal est occupé ; le journal persisté d'iCTRL (Library/Logs/iCTRL/ictrl-AAAA-MM-JJ.log) est recopié en direct (préfixe « iCTRL › »), les passages arrière-plan/premier plan sont notés et la sonde du port 8200 attend jusqu'à 5 minutes.\n• Contenu 3.5.6 conservé (carte hors ligne complète, itinéraires hors ligne, popup localisation).\n\nNon testé sur iPhone (pas d'iPhone ni de Xcode dans l'environnement de build) ; compilation et garde 3.5.7 vérifiées par la CI.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.7.ipa",
-      "size": 107602467
+      "version": "3.5.8",
+      "versionDate": "2026-12-21T22:13:00Z",
+      "versionDescription": "**Note's 3.5.8** (294) — survie multi-instance supprimée\n\n• La survie multi-instance entre Note's, Note's 2 et Note's 3 est retirée entièrement (elle ne fonctionnait pas de façon fiable et n'apportait pas d'intérêt) : plus de partage de session GPS entre variantes, plus de relais local (127.0.0.1:18300 à 18333), plus de réveil par URL « survie », plus de retour automatique vers Note's, plus d'écran « Survie multi-instance » dans Outils, plus de méthode survie.state dans /remote (ni d'état de survie dans device.status), et les hooks dans la simulation GPS sont retirés.\n• Le GPS simulé dans Note's fonctionne comme avant : position tenue, itinéraire, arrière-plan (audio silencieux / localisation).\n• Les applis Note's 2 et Note's 3 et la section « Multiples Note's » (téléchargement des variantes) sont conservées ; le serveur local garde ses ports par variante (8201 / 8211 / 8221 / 8231).\n• Contenu 3.5.7 conservé (mode runner SP-1 : maintien en arrière-plan, notifications, journal iCTRL recopié ; carte hors ligne complète).\n\nNon testé sur iPhone ; compilation et garde 3.5.8 vérifiées par la CI.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.8.ipa",
+      "size": 107488543
     },
     {
       "name": "Note's 2",
@@ -567,12 +576,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.7",
-      "versionDate": "2026-12-21T20:25:00Z",
-      "versionDescription": "**Note's 2 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.7.ipa",
-      "size": 107585858,
+      "version": "3.5.8",
+      "versionDate": "2026-12-21T22:13:00Z",
+      "versionDescription": "**Note's 2 3.5.8** (294) — survie multi-instance supprimée : plus de partage de session GPS entre variantes, plus de relais local, plus de réveil par URL « survie », plus d'écran Survie dans Outils, plus de RPC survie.state dans /remote. Le GPS simulé et le reste de Note's fonctionnent comme avant. Contenu 3.5.7 conservé. Installez Note's 2 EN PLUS de Note's si tu veux les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.8.ipa",
+      "size": 107471835,
       "versions": [
+        {
+          "version": "3.5.8",
+          "buildVersion": "294",
+          "date": "2026-12-21T22:13:00Z",
+          "localizedDescription": "**Note's 2 3.5.8** (294) — survie multi-instance supprimée : plus de partage de session GPS entre variantes, plus de relais local, plus de réveil par URL « survie », plus d'écran Survie dans Outils, plus de RPC survie.state dans /remote. Le GPS simulé et le reste de Note's fonctionnent comme avant. Contenu 3.5.7 conservé. Installez Note's 2 EN PLUS de Note's si tu veux les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.8.ipa",
+          "size": 107471835,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.7",
           "buildVersion": "293",
@@ -729,12 +747,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.7",
-      "versionDate": "2026-12-21T20:25:00Z",
-      "versionDescription": "**Note's 3 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.7.ipa",
-      "size": 107585711,
+      "version": "3.5.8",
+      "versionDate": "2026-12-21T22:13:00Z",
+      "versionDescription": "**Note's 3 3.5.8** (294) — survie multi-instance supprimée : plus de partage de session GPS entre variantes, plus de relais local, plus de réveil par URL « survie », plus d'écran Survie dans Outils, plus de RPC survie.state dans /remote. Le GPS simulé et le reste de Note's fonctionnent comme avant. Contenu 3.5.7 conservé. Installez Note's 3 EN PLUS de Note's si tu veux les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.8.ipa",
+      "size": 107471790,
       "versions": [
+        {
+          "version": "3.5.8",
+          "buildVersion": "294",
+          "date": "2026-12-21T22:13:00Z",
+          "localizedDescription": "**Note's 3 3.5.8** (294) — survie multi-instance supprimée : plus de partage de session GPS entre variantes, plus de relais local, plus de réveil par URL « survie », plus d'écran Survie dans Outils, plus de RPC survie.state dans /remote. Le GPS simulé et le reste de Note's fonctionnent comme avant. Contenu 3.5.7 conservé. Installez Note's 3 EN PLUS de Note's si tu veux les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.8.ipa",
+          "size": 107471790,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.7",
           "buildVersion": "293",
