@@ -485,6 +485,19 @@ jobs:
           print("guard 3.5.2 OK — rpaths DDI du mode runner dans le binaire + boutons Copier/Exporter sur les journaux et diagnostics")
           PYEOF
 
+      - name: Guard — 3.5.3 (accès /remote depuis le réseau local)
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"notes.automation.allowLAN", "Accès depuis le réseau local (Wi-Fi)".encode(), "Copier le lien PC".encode(), "Lien /remote depuis un ordinateur du même Wi-Fi".encode(), "Wi-Fi introuvable — connecte l'iPhone au même Wi-Fi que l'ordinateur.".encode(), "8200 est le serveur interne du moteur iCTRL, pas /remote.".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.3 (accès réseau local) absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.5.3 OK — /remote joignable depuis le Wi-Fi (réglage + lien + jeton), port 8201 distingué de 8200")
+          PYEOF
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:

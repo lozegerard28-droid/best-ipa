@@ -212,7 +212,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>3.5.2</string>
+	<string>3.5.3</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -228,7 +228,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>288</string>
+	<string>289</string>
 	<key>GCSupportedGameControllers</key>
 	<array>
 		<dict>
@@ -357,7 +357,7 @@
 	<key>NSIdentityUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>The guest app is requesting for this permission.</string>
+	<string>Note's se connecte aux appareils du réseau local (appairage, tunnel, contrôle à distance /remote depuis un ordinateur du même Wi-Fi).</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>

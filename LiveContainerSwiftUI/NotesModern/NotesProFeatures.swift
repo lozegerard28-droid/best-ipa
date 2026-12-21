@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.2"
+    static let currentFeatureVersion = "3.5.3"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "wifi", color: .teal, title: "Contrôle à distance depuis un PC du même Wi-Fi (/remote)",
+                detail: "Le serveur local de Note's écoute maintenant aussi sur le Wi-Fi (réglage « Accès depuis le réseau local (Wi-Fi) », activé par défaut, désactivable) : depuis un PC ou un Mac du même réseau, ouvre http://<ip de l'iPhone>:8201/remote (le lien et le jeton sont affichés dans Outils › Contrôle à distance ; le bouton « Copier le lien PC » copie le lien complet avec le jeton). Le jeton reste exigé pour toutes les actions. L'interface /remote est sur le port 8201 pour Note's (8211, 8221, 8231 pour les autres variantes) ; le port 8200 est le serveur interne du moteur iCTRL (JSON-RPC), il n'a pas /remote."),
         Feature(icon: "doc.on.doc.fill", color: .blue, title: "Copier et exporter tous les journaux et diagnostics",
                 detail: "Chaque écran qui affiche un journal ou un diagnostic a maintenant des boutons « Copier » et « Exporter » : Console › App et Système, mode runner SP-1, diagnostic du socle natif, journal du translation layer Android, journal de macro, dernier essai JIT, Diagnostic JIT-Less, entitlements, journal des tentatives de déverrouillage, erreurs GPS et de connexion, diagnostic d'appairage, étapes de lancement Android et survie multi-instance. « Exporter » crée un fichier .txt daté et ouvre la feuille de partage (Fichiers, AirDrop, Mail…). Le mode runner SP-1 charge aussi les frameworks XCTest de la DDI grâce aux chemins de recherche @rpath (/System/Developer/usr/lib) et reconnaît le suffixe ajouté par SideStore au bundle id."),
         Feature(icon: "figure.run", color: .orange, title: "Mode runner (SP-1) : Note's héberge lui-même le moteur iCTRL",

@@ -22,6 +22,9 @@
 //  3.5.0 (SP-1, essai sans publication) : « Mode runner (SP-1) » — Note's
 //  héberge lui-même le moteur iCTRL (session XCTest in-process + .xctest
 //  officiel dans PlugIns/iCTRLUITests.xctest), une seule installation.
+//  3.5.3 : accès depuis le réseau local (Wi-Fi) — /remote joignable depuis un
+//  ordinateur du même réseau (lien affiché + « Copier le lien PC ») ; le port
+//  de /remote (8201 pour Note's) est distingué de 8200 (moteur iCTRL).
 //
 
 import Combine
@@ -151,7 +154,7 @@ struct RemoteAutomationView: View {
         List {
             Section(
                 header: Text("Mode runner (SP-1) — Note's est le moteur iCTRL"),
-                footer: Text("Expérience SP-1 (build d'essai, sans publication) : Note's ouvre lui-même la session XCTest (testmanagerd, DDI montée), charge le module iCTRL officiel embarqué (PlugIns/iCTRLUITests.xctest) et démarre le serveur 127.0.0.1:8200 dans son propre processus. Aucune seconde app à installer. iOS peut demander le code de l'iPhone et afficher la bannière « Automation Running » : c'est normal. Lis les lignes ci-dessous ou ouvre Console (onglet App) ; quand le port 8200 répond, l'association se lance toute seule : tire la notification iCTRL et appuie sur « Autoriser ». Si l'ancien moteur séparé tourne encore, arrête-le d'abord (il occupe le port 8200).")
+                footer: Text("Expérience SP-1 (build d'essai, sans publication) : Note's ouvre lui-même la session XCTest (testmanagerd, DDI montée), charge le module iCTRL officiel embarqué (PlugIns/iCTRLUITests.xctest) et démarre le serveur 127.0.0.1:8200 dans son propre processus. Aucune seconde app à installer. iOS peut demander le code de l'iPhone et afficher la bannière « Automation Running » : c'est normal. Lis les lignes ci-dessous ou ouvre Console (onglet App) ; quand le port 8200 répond, l'association se lance toute seule : tire la notification iCTRL et appuie sur « Autoriser ». Si l'ancien moteur séparé tourne encore, arrête-le d'abord (il occupe le port 8200). Le port 8200 est le serveur interne du moteur iCTRL : l'interface /remote, elle, est sur le port 8201 pour Note's (section « Serveur local et interface /remote » ci-dessous).")
             ) {
                 HStack {
                     Text("État")
@@ -218,30 +221,62 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Serveur local et interface /remote"),
-                footer: Text("Le serveur local démarre tout seul avec Note's, écoute uniquement sur 127.0.0.1 (cet iPhone lui-même, pas depuis un ordinateur) et demande un jeton. Il reste joignable quand tu passes dans Safari (audio silencieux) : l'interface /remote sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros.")
+                footer: Text("Le serveur local démarre tout seul avec Note's et demande un jeton pour agir. L'interface /remote est sur le port 8201 pour Note's (8211, 8221, 8231 pour les autres variantes) : 8200 est le serveur interne du moteur iCTRL, pas /remote. Sur l'iPhone, « Ouvrir /remote » lance Safari sur 127.0.0.1:<port>/remote. Depuis un ordinateur du même Wi-Fi, active « Accès depuis le réseau local » puis ouvre le lien affiché (http://<ip de l'iPhone>:8201/remote) : le jeton est exigé pour toutes les actions. L'audio silencieux garde Note's joignable quand tu passes dans Safari ; l'interface sert à voir l'écran, piloter les apps, toucher, écrire, lire l'arbre d'accessibilité et enregistrer les macros.")
             ) {
                 LazyVGrid(columns: automationGridColumns, spacing: 10) {
                     AutomationTile(title: "Ouvrir /remote", systemImage: "safari.fill", prominent: true) {
                         openRemote()
                     }
-                    AutomationTile(title: "Copier le lien", systemImage: "doc.on.doc") {
+                    AutomationTile(title: server.lanEnabled && server.lanAddress != nil ? "Copier le lien PC" : "Copier le lien", systemImage: "doc.on.doc") {
                         copyRemoteLink()
+                    }
+                }
+                Toggle(isOn: Binding(get: { server.lanEnabled }, set: { server.setLANEnabled($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Accès depuis le réseau local (Wi-Fi)")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Ouvre /remote depuis un ordinateur du même Wi-Fi (jeton exigé).")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
                 }
                 HStack {
                     Text("Serveur")
                     Spacer()
-                    Text(server.isRunning ? "En écoute sur 127.0.0.1:\(server.port) · \(server.requestCount) requête(s)" : "Arrêté")
+                    Text(serverStatusText)
                         .font(.caption)
                         .foregroundColor(server.isRunning ? .green : .secondary)
                         .multilineTextAlignment(.trailing)
+                }
+                if server.isRunning {
+                    if server.lanEnabled {
+                        if let ip = server.lanAddress {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Lien /remote depuis un ordinateur du même Wi-Fi")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                Text("http://\(ip):\(server.port)/remote")
+                                    .font(.caption.monospaced())
+                                    .textSelection(.enabled)
+                                Text("Jeton : celui ci-dessous, ou « Copier le lien PC » (lien complet avec le jeton).")
+                                    .font(.caption2)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        } else {
+                            Text("Wi-Fi introuvable — connecte l'iPhone au même Wi-Fi que l'ordinateur.")
+                                .font(.caption)
+                                .foregroundColor(.orange)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
                 if let error = server.lastError {
                     Text(error)
                         .font(.caption)
                         .foregroundColor(.red)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Chaque variante Note's a son port (8201 pour Note's, 8211 pour Note's 2, 8221 pour Note's 3, 8231 pour le bundle LiveContainer) et essaie les suivants si le port est pris ; 8200 reste libre pour le moteur iCTRL.")
+                    Text("Chaque variante Note's a son port (8201 pour Note's, 8211 pour Note's 2, 8221 pour Note's 3, 8231 pour le bundle LiveContainer) et essaie les suivants si le port est pris ; 8200 reste le serveur interne du moteur iCTRL.")
                         .font(.caption2)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -489,11 +524,23 @@ struct RemoteAutomationView: View {
 
     // MARK: - Serveur local
 
+    private var serverStatusText: String {
+        guard server.isRunning else { return "Arrêté" }
+        if server.lanEnabled {
+            return "En écoute sur 127.0.0.1:\(server.port) et le Wi-Fi · \(server.requestCount) requête(s)"
+        }
+        return "En écoute sur 127.0.0.1:\(server.port) (Wi-Fi coupé) · \(server.requestCount) requête(s)"
+    }
+
     private func startServer() {
         actionMessage = "Démarrage du serveur local…"
         server.start { ok in
             if ok {
-                actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port)."
+                if server.lanEnabled, let ip = server.lanAddress {
+                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port) et http://\(ip):\(server.port)/remote."
+                } else {
+                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port)."
+                }
             } else {
                 actionMessage = server.lastError ?? "Impossible de démarrer le serveur local."
             }
@@ -606,6 +653,11 @@ struct RemoteAutomationView: View {
     }
 
     private func copyRemoteLink() {
+        if server.lanEnabled, let url = server.lanRemoteURL {
+            UIPasteboard.general.string = url.absoluteString
+            actionMessage = "Lien /remote pour l'ordinateur copié (http://\(url.host ?? ""):\(server.port)/remote avec le jeton) — colle-le dans le navigateur du PC sur le même Wi-Fi."
+            return
+        }
         guard let url = remoteURL else { return }
         UIPasteboard.general.string = url.absoluteString
         actionMessage = "Lien /remote copié — à ouvrir dans Safari sur cet iPhone."

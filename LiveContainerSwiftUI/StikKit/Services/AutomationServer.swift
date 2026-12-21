@@ -2,9 +2,11 @@
 //  AutomationServer.swift
 //  Note's (StikKit)
 //
-//  Serveur JSON-RPC local du moteur iCTRL — écoute UNIQUEMENT sur 127.0.0.1
-//  (cet iPhone uniquement). Un jeton aléatoire est exigé sur toutes les routes
-//  sauf /, /remote, /favicon.ico et /health (en-tête X-Notes-Token ou ?token=…).
+//  Serveur JSON-RPC local du moteur iCTRL — écoute sur 127.0.0.1 (cet iPhone)
+//  et, avec « Accès depuis le réseau local (Wi-Fi) » (3.5.3, activé par
+//  défaut), sur le Wi-Fi pour un ordinateur du même réseau. Un jeton aléatoire
+//  est exigé sur toutes les routes sauf /, /remote, /favicon.ico et /health
+//  (en-tête X-Notes-Token ou ?token=…).
 //
 //  Port : 8201 par défaut (Note's), 8211 (Note's 2), 8221 (Note's 3), 8231
 //  (Note's bundle LiveContainer), +1…+7 si le port est déjà pris — 8200 reste
@@ -36,9 +38,13 @@
 //  AppDelegate + l'écran Outils qui laissait le serveur répondre après
 //  « Arrêter le serveur local ». stop() annule l'essai en cours et les
 //  connexions ouvertes ; start(completion:) prévient quand le port écoute.
+//  3.5.3 : accès depuis le réseau local (Wi-Fi) — /remote joignable depuis un
+//  ordinateur du même réseau (http://<ip de l'iPhone>:<port>/remote) ; écouteur
+//  recréé au changement du réglage ; jeton toujours exigé pour les actions.
 //
 
 import Combine
+import Darwin
 import Foundation
 import Network
 import Security
@@ -80,6 +86,7 @@ struct AutomationHTTPResponse {
 final class AutomationServer: ObservableObject {
     static let shared = AutomationServer()
     private static let tokenKey = "notes.automation.serverToken"
+    private static let lanDefaultsKey = "notes.automation.allowLAN"
     private static let portAttempts = 8
 
     /// Port préféré de cette variante (8200 est laissé au runner iCTRL).
@@ -96,6 +103,10 @@ final class AutomationServer: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var port: UInt16 = AutomationServer.preferredPort
     @Published private(set) var requestCount = 0
+    /// Accès depuis le réseau local (Wi-Fi) : l'écouteur accepte alors aussi
+    /// les connexions des autres appareils du même réseau (le jeton reste
+    /// exigé pour agir). Activé par défaut ; réglable dans Contrôle à distance.
+    @Published private(set) var lanEnabled: Bool = true
 
     /// Jeton local (persisté) : à fournir dans `X-Notes-Token` ou `?token=`.
     let token: String
@@ -111,8 +122,15 @@ final class AutomationServer: ObservableObject {
     /// Appelants de start(completion:) en attente du résultat.
     private var startWaiters: [(Bool) -> Void] = []
     private var holdsKeepAlive = false
+    /// Miroir de `lanEnabled`, lu uniquement sur `queue`.
+    private var allowLAN = true
+    /// Génération d'écoute : annule un redémarrage différé devenu caduc.
+    private var restartGeneration = 0
 
     private init() {
+        let lan = (UserDefaults.standard.object(forKey: Self.lanDefaultsKey) as? Bool) ?? true
+        lanEnabled = lan
+        allowLAN = lan
         if let stored = UserDefaults.standard.string(forKey: Self.tokenKey), stored.count >= 16 {
             token = stored
         } else {
@@ -125,6 +143,45 @@ final class AutomationServer: ObservableObject {
     }
 
     var baseURL: String { "http://127.0.0.1:\(port)" }
+
+    /// Première adresse IPv4 Wi-Fi / Ethernet de cet iPhone (ex. 192.168.1.87).
+    var lanAddress: String? { Self.lanIPv4Addresses().first }
+
+    /// Lien /remote complet (avec jeton) à ouvrir depuis un ordinateur du même
+    /// réseau, ou nil si l'iPhone n'a pas d'adresse locale.
+    var lanRemoteURL: URL? {
+        guard let ip = lanAddress else { return nil }
+        return URL(string: "http://\(ip):\(port)/remote?token=\(token)")
+    }
+
+    /// Adresses IPv4 du Wi-Fi / Ethernet (en0 en premier), hors loopback,
+    /// cellulaire (pdp_ip) et tunnels VPN (utun).
+    static func lanIPv4Addresses() -> [String] {
+        var addresses: [String] = []
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return addresses }
+        defer { freeifaddrs(first) }
+        var cursor: UnsafeMutablePointer<ifaddrs>? = first
+        while let entry = cursor {
+            defer { cursor = entry.pointee.ifa_next }
+            let flags = Int32(bitPattern: entry.pointee.ifa_flags)
+            guard (flags & IFF_UP) != 0, (flags & IFF_LOOPBACK) == 0,
+                  let sock = entry.pointee.ifa_addr,
+                  sock.pointee.sa_family == sa_family_t(AF_INET) else { continue }
+            let name = String(cString: entry.pointee.ifa_name)
+            guard name.hasPrefix("en") || name.hasPrefix("bridge") else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(sock, socklen_t(sock.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            let ip = String(cString: host)
+            guard !ip.isEmpty, !addresses.contains(ip) else { continue }
+            if name == "en0" {
+                addresses.insert(ip, at: 0)
+            } else {
+                addresses.append(ip)
+            }
+        }
+        return addresses
+    }
 
     /// Démarre le serveur (sans effet s'il écoute déjà ou s'il démarre).
     /// `completion` est appelé sur le fil principal avec true quand le port
@@ -147,6 +204,22 @@ final class AutomationServer: ObservableObject {
         }
     }
 
+    /// Active ou coupe l'accès depuis le réseau local (Wi-Fi). L'écouteur est
+    /// recréé sur le même port s'il tournait déjà.
+    func setLANEnabled(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: Self.lanDefaultsKey)
+        DispatchQueue.main.async { [weak self] in
+            self?.lanEnabled = enabled
+        }
+        queue.async { [weak self] in
+            guard let self, self.allowLAN != enabled else { return }
+            self.allowLAN = enabled
+            if self.listener != nil || self.pending != nil {
+                self.restartLocked()
+            }
+        }
+    }
+
     private func startLocked() {
         if listener != nil {
             flushStartWaiters(true)
@@ -154,6 +227,7 @@ final class AutomationServer: ObservableObject {
         }
         // Un essai est déjà en cours : ses appelants sont dans startWaiters.
         guard pending == nil else { return }
+        restartGeneration += 1
         attemptStart(index: 0)
     }
 
@@ -171,10 +245,11 @@ final class AutomationServer: ObservableObject {
         let base = Self.preferredPort
         guard index < Self.portAttempts, let portNumber = NWEndpoint.Port(rawValue: base + UInt16(index)) else {
             let last = base + UInt16(Self.portAttempts - 1)
+            let scope = allowLAN ? "127.0.0.1 et réseau local" : "127.0.0.1"
             pending = nil
             DispatchQueue.main.async { [weak self] in
                 self?.isRunning = false
-                self?.lastError = "Aucun port libre sur 127.0.0.1 entre \(base) et \(last)."
+                self?.lastError = "Aucun port libre entre \(base) et \(last) (\(scope))."
             }
             setKeepAlive(false)
             flushStartWaiters(false)
@@ -184,8 +259,15 @@ final class AutomationServer: ObservableObject {
         do {
             let parameters = NWParameters.tcp
             parameters.allowLocalEndpointReuse = true
-            parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: portNumber)
-            let candidate = try NWListener(using: parameters)
+            let candidate: NWListener
+            if allowLAN {
+                // Toutes les interfaces (Wi-Fi + 127.0.0.1) : un ordinateur du
+                // même réseau ouvre /remote ; le jeton reste exigé pour agir.
+                candidate = try NWListener(using: parameters, on: portNumber)
+            } else {
+                parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: portNumber)
+                candidate = try NWListener(using: parameters)
+            }
             pending = candidate
             candidate.stateUpdateHandler = { [weak self, weak candidate] state in
                 guard let self, let candidate, self.pending === candidate else {
@@ -211,9 +293,10 @@ final class AutomationServer: ObservableObject {
                         // Port déjà pris (runner iCTRL, autre app…) : on essaie le suivant.
                         self.attemptStart(index: index + 1)
                     } else {
+                        let scope = self.allowLAN ? "le réseau local (0.0.0.0)" : "127.0.0.1"
                         DispatchQueue.main.async {
                             self.isRunning = false
-                            self.lastError = "Écoute impossible sur 127.0.0.1:\(candidatePort) — \(error.localizedDescription)"
+                            self.lastError = "Écoute impossible sur \(scope):\(candidatePort) — \(error.localizedDescription)"
                         }
                         self.setKeepAlive(false)
                         self.flushStartWaiters(false)
@@ -236,6 +319,7 @@ final class AutomationServer: ObservableObject {
     }
 
     private func stopLocked() {
+        restartGeneration += 1
         pending?.cancel()
         pending = nil
         listener?.cancel()
@@ -251,6 +335,28 @@ final class AutomationServer: ObservableObject {
         }
         setKeepAlive(false)
         flushStartWaiters(false)
+    }
+
+    /// Recrée l'écouteur (changement d'accès réseau local) sur le même port,
+    /// sans couper l'audio de fond. L'ancien écouteur peut mettre un instant à
+    /// libérer le port : le nouvel essai est différé de 0,4 s.
+    private func restartLocked() {
+        restartGeneration += 1
+        let generation = restartGeneration
+        pending?.cancel()
+        pending = nil
+        listener?.cancel()
+        listener = nil
+        let open = Array(connections.values)
+        connections.removeAll()
+        for connection in open {
+            connection.cancel()
+        }
+        queue.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self, self.restartGeneration == generation else { return }
+            guard self.listener == nil, self.pending == nil else { return }
+            self.attemptStart(index: 0)
+        }
     }
 
     /// Garde Note's éveillé (audio silencieux) tant que le serveur écoute : il
@@ -380,6 +486,7 @@ final class AutomationServer: ObservableObject {
                 "variant": SurvieCoordinator.variantID,
                 "server_port": Int(port),
                 "remote": "/remote",
+                "lan_enabled": allowLAN,
             ])
         case ("GET", "/schema"):
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
@@ -430,7 +537,7 @@ final class AutomationServer: ObservableObject {
             "name": "notes-ictrl",
             "app": "Note's",
             "variant": SurvieCoordinator.variantID,
-            "transport": "HTTP local 127.0.0.1:\(port) (cet iPhone uniquement) — interface /remote",
+            "transport": "HTTP local 127.0.0.1:\(port) et réseau local (Wi-Fi, si activé) — interface /remote",
             "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /, /remote, /favicon.ico, /health, /ictrl/runner.ipa)",
             "endpoints": ["GET /", "GET /remote", "GET /health", "GET /schema", "GET /screenshot.png", "GET /ictrl/runner.ipa", "POST /rpc"],
             "methods": [
