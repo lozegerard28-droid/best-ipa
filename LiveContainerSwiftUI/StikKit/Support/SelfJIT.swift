@@ -107,6 +107,8 @@ private func stikJITSize() -> UInt64
 private func stikJITLastStatus() -> UnsafePointer<CChar>?
 @_silgen_name("stik_jit_legacy_roundtrip")
 private func stikJITLegacyRoundtrip() -> Int32
+@_silgen_name("stik_jit_probe_serviced")
+private func stikJITProbeServiced() -> Int32
 
 extension SelfJIT {
     /// Taille de la région RX demandée : 256 Mio = taille du tampon de
@@ -183,11 +185,33 @@ extension SelfJIT {
     }
 
     /// Attend que le débogueur ait attaché Note's (CS_DEBUGGED posé), sans
-    /// réclamer la région self-JIT : utilisé par le translation layer, qui
-    /// prépare sa propre région via husk_ios_jit_prewarm() (brk #0xf00d).
+    /// réclamer la région self-JIT. Attention : CS_DEBUGGED reste posé pour
+    /// toute la vie du processus après un premier attachement (JIT des outils,
+    /// lancement avec JIT…) — pour une nouvelle aide JIT, utiliser
+    /// waitForTrapService(timeout:shouldContinue:).
     static func waitForDebuggerAttachment(timeout: TimeInterval = attachConfirmationTimeout,
                                           shouldContinue: (() -> Bool)? = nil) -> Bool {
         waitForDebugger(timeout: timeout, shouldContinue: shouldContinue).flag == true
+    }
+
+    /// Vrai si une aide JIT attachée sert réellement les brk de ce processus
+    /// (sonde brk #0x69 sous la garde SIGTRAP de SelfJITMemory.c).
+    static func trapsAreServiced() -> Bool { stikJITProbeServiced() != 0 }
+
+    /// Attend qu'une aide JIT attachée réponde à la sonde brk #0x69.
+    /// CS_DEBUGGED ne prouve pas qu'une nouvelle aide est attachée (il reste
+    /// posé après un premier attachement) : le translation layer attend cette
+    /// sonde avant de demander sa région JIT (une seule demande possible par
+    /// vie de processus).
+    static func waitForTrapService(timeout: TimeInterval = attachConfirmationTimeout,
+                                   shouldContinue: (() -> Bool)? = nil) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if trapsAreServiced() { return true }
+            if shouldContinue?() == false { return false }
+            if Date() >= deadline { return false }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
     }
 
     /// Mode diagnostic « Forcer legacy.js » : attend le débogueur puis sert un

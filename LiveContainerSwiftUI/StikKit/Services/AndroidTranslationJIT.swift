@@ -32,6 +32,10 @@ enum AndroidTranslationJIT {
 
     private static let lock = NSLock()
     private static var ready = false
+    /// Vrai si la région a déjà été demandée dans cette vie de processus : la
+    /// bibliothèque Husk ne répond plus après un premier essai
+    /// (husk_prewarm_done), même en cas d'échec — un redémarrage est requis.
+    private static var oneShotUsed = false
     private static var symbolsLoaded = false
     private static var installTrap: InstallTrapHandler?
     private static var prewarm: JitPrewarm?
@@ -76,6 +80,10 @@ enum AndroidTranslationJIT {
             lock.unlock()
             return Outcome(ok: true, message: "région JIT déjà prête (256 Mio)")
         }
+        if oneShotUsed {
+            lock.unlock()
+            return Outcome(ok: false, message: "région JIT déjà demandée dans cette session sans succès — redémarre Note's puis réessaie.")
+        }
         lock.unlock()
 
         if let loadError = loadSymbolsIfNeeded() {
@@ -90,11 +98,14 @@ enum AndroidTranslationJIT {
             prewarm: { requested in warm(requested) },
             detach: { release() },
             bytes: bytes)
+        lock.lock()
         if outcome.ok {
-            lock.lock()
             ready = true
-            lock.unlock()
+            oneShotUsed = true
+        } else if outcome.prewarmed {
+            oneShotUsed = true
         }
+        lock.unlock()
         return Outcome(ok: outcome.ok, message: outcome.message)
     }
 }

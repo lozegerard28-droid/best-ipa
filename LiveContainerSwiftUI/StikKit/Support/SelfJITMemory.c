@@ -359,3 +359,22 @@ int stik_jit_legacy_roundtrip(void)
     return result != 0 ? 1 : 0;
 #endif
 }
+
+/* Sonde d'attache (brk #0x69) sous la garde SIGTRAP : retourne 1 si un
+ * débogueur attaché (aide JIT + script universal.js) a répondu, 0 sinon.
+ * CS_DEBUGGED reste posé pour toute la vie du processus après un premier
+ * attachement (JIT des outils, lancement avec JIT, essai précédent) : il ne
+ * prouve pas qu'une nouvelle aide JIT est attachée. Appelée avant
+ * husk_ios_jit_install_trap_handler() : la garde de ce fichier, installée au
+ * chargement du framework, rattrape le brk non servi (pc += 4, x0 = 0). */
+int stik_jit_probe_serviced(void)
+{
+#if !STIK_HAVE_BRK
+    return 0;
+#else
+    g_expecting_jit_trap = true;
+    uint64_t result = stik_brk_probe();
+    g_expecting_jit_trap = false;
+    return result != 0 ? 1 : 0;
+#endif
+}

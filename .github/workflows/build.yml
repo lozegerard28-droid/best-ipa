@@ -406,7 +406,7 @@ jobs:
                   raise SystemExit("MARQUEUR 3.3.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.3.0 OK — Contrôle à distance : tuiles refaites + serveur local à écouteur unique (arrêt fiable)")
           # 3.4.0 : installation automatique du moteur iCTRL (SideStore ouvert au premier lancement, puis DDI + démarrage + association).
-          for marker in (b"notes.ictrl.autoSetup.offeredInstall", "Installation automatique du moteur iCTRL".encode(), "Démarrage automatique du moteur iCTRL".encode(), "association automatique en cours".encode(), "Moteur iCTRL : installation et démarrage automatiques".encode(), "SideStore va s'ouvrir".encode()):
+          for marker in (b"notes.ictrl.autoSetup.offeredInstall", "Installation automatique du moteur iCTRL".encode(), "Démarrage automatique du moteur iCTRL".encode(), "association automatique en cours".encode(), "Installation automatique du moteur iCTRL (inclus dans Note's) : SideStore va s'ouvrir.".encode(), "SideStore va s'ouvrir".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.4.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.4.0 OK — moteur iCTRL : SideStore au premier lancement, puis DDI + démarrage + association automatiques")
@@ -604,12 +604,35 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("SURVIE : marqueur encore présent dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.5.8" or str(info.get("CFBundleVersion")) != "294":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 5, 8) or int(str(info.get("CFBundleVersion", "0"))) < 294:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.5.8 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.5.8 OK — survie multi-instance supprimée (aucun marqueur), /remote, Multiples Note's et variantes conservés")
+          PYEOF
+
+      - name: Guard — 3.5.9 (lancement APK réparé + écran Nouveautés limité à la version en cours)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"stik_jit_probe_serviced", "sonde d'attache JIT servie (brk #0x69)".encode(), "sonde d'attache JIT non servie".encode(), "région JIT déjà demandée dans cette session sans succès".encode(), "Lancement des APK réparé".encode(), "Nouveautés : seulement la version en cours".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.9 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Survie multi-instance supprimée".encode(), "Simulation GPS hors ligne complète".encode(), "Moteur iCTRL embarqué".encode(), "Note's 2 et Note's 3 à jour".encode(), "iCTRL — moteur, serveur local et macros".encode(), "Contrôle à distance depuis un PC du même Wi-Fi".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée d'une ancienne version encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.5.9" or str(info.get("CFBundleVersion")) != "295":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.9 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.5.9 OK — sonde d'attache JIT (brk #0x69) avant la région 256 Mio + écran Nouveautés limité à la version en cours")
           PYEOF
 
       - name: Upload Artifact

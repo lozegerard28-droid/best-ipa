@@ -484,13 +484,19 @@ enum JITExecution {
     struct TranslationPrewarmOutcome {
         let ok: Bool
         let message: String
+        /// Vrai si husk_ios_jit_prewarm() a été appelé : la région ne peut être
+        /// demandée qu'une seule fois par vie de processus (husk_prewarm_done
+        /// reste posé même après un échec).
+        let prewarmed: Bool
     }
 
     /// Prépare la région JIT du translation layer (256 Mio = tb-size) pendant
-    /// une session de l'aide JIT : installe le garde-trap de la bibliothèque,
-    /// attend CS_DEBUGGED, appelle husk_ios_jit_prewarm() (brk #0xf00d x16=1
-    /// servi par universal.js), puis husk_ios_jit_detach() (D). Ne réclame pas
-    /// la région self-JIT de Note's (région distincte).
+    /// une session de l'aide JIT : attend que l'aide réponde à la sonde
+    /// brk #0x69 (CS_DEBUGGED n'est pas fiable : il reste posé après un premier
+    /// attachement), installe le garde-trap de la bibliothèque, appelle
+    /// husk_ios_jit_prewarm() (brk #0xf00d x16=1 servi par universal.js), puis
+    /// husk_ios_jit_detach() (D). Ne réclame pas la région self-JIT de Note's
+    /// (région distincte).
     static func runTranslationPrewarm(installTrapGuard: () -> Void,
                                       prewarm: (Int) -> Bool,
                                       detach: () -> Void,
@@ -498,15 +504,14 @@ enum JITExecution {
         do {
             let configuration = try waitForDevice()
             guard let script = ScriptStore.script(named: "universal.js") else {
-                return TranslationPrewarmOutcome(ok: false, message: "script universal.js introuvable dans l'application")
+                return TranslationPrewarmOutcome(ok: false, message: "script universal.js introuvable dans l'application", prewarmed: false)
             }
             guard let scriptText = String(data: script.data, encoding: .utf8), !scriptText.isEmpty else {
-                return TranslationPrewarmOutcome(ok: false, message: "script universal.js illisible")
+                return TranslationPrewarmOutcome(ok: false, message: "script universal.js illisible", prewarmed: false)
             }
             guard let pairingData = try? Data(contentsOf: configuration.pairingFileURL), !pairingData.isEmpty else {
-                return TranslationPrewarmOutcome(ok: false, message: "fichier d'appairage illisible (\(configuration.pairingFileURL.lastPathComponent))")
+                return TranslationPrewarmOutcome(ok: false, message: "fichier d'appairage illisible (\(configuration.pairingFileURL.lastPathComponent))", prewarmed: false)
             }
-            installTrapGuard()
             let deviceHost = configuration.targetIPAddress
             let port = RemotePairingPortResolver.resolve(targetIPAddress: deviceHost,
                                                          portOverride: configuration.portOverride)
@@ -514,28 +519,39 @@ enum JITExecution {
                                                   pairingData: pairingData, host: deviceHost,
                                                   port: port, hostname: "StikDebug")
             if let startError = launch.waitForStart(timeout: 15.0) {
-                return TranslationPrewarmOutcome(ok: false, message: startError)
+                return TranslationPrewarmOutcome(ok: false, message: startError, prewarmed: false)
             }
             LogManager.shared.addInfoLog("Translation layer (notes.android.translation.jit) : aide JIT démarrée (pid \(launch.helperProcessID)) — attache du débogueur à Note's en cours.")
-            let attached = SelfJIT.waitForDebuggerAttachment(timeout: SelfJIT.attachConfirmationTimeout,
-                                                             shouldContinue: { !launch.failedEarly })
+            // Attache réelle : sonde brk #0x69 servie par le script de l'aide.
+            // CS_DEBUGGED reste posé pour toute la vie du processus après un
+            // premier attachement (JIT des outils, lancement avec JIT, essai
+            // précédent) : l'attendre renvoyait tout de suite, la région était
+            // demandée avant l'attache de l'aide et husk_ios_jit_prewarm
+            // échouait pour toujours dans ce processus (husk_prewarm_done).
+            let attached = SelfJIT.waitForTrapService(timeout: SelfJIT.attachConfirmationTimeout,
+                                                      shouldContinue: { !launch.failedEarly })
             guard attached else {
-                let detail = launch.errorText ?? "CS_DEBUGGED non posé (attache non confirmée)"
+                let detail = launch.errorText ?? "sonde brk #0x69 non servie (aide JIT non attachée)"
                 _ = launch.waitForResponse(timeout: 5.0)
-                return TranslationPrewarmOutcome(ok: false, message: "attache du débogueur impossible : \(detail)")
+                LogManager.shared.addErrorLog("Translation layer (notes.android.translation.jit) : sonde d'attache JIT non servie — \(detail)")
+                return TranslationPrewarmOutcome(ok: false, message: "attache du débogueur impossible : \(detail)", prewarmed: false)
             }
+            LogManager.shared.addInfoLog("Translation layer (notes.android.translation.jit) : sonde d'attache JIT servie (brk #0x69) — demande de la région de \(bytes >> 20) Mio.")
+            installTrapGuard()
             let ok = prewarm(bytes)
             detach()
-            let response = launch.waitForResponse(timeout: 180.0)
+            let response = launch.waitForResponse(timeout: ok ? 180.0 : 8.0)
             let helperDetail = response?.message ?? launch.errorText ?? "pas de réponse de l'aide JIT"
             if ok {
                 let message = "région JIT translation layer prête (\(bytes >> 20) Mio) — \(helperDetail)"
                 LogManager.shared.addInfoLog("Translation layer (notes.android.translation.jit) : \(message)")
-                return TranslationPrewarmOutcome(ok: true, message: message)
+                return TranslationPrewarmOutcome(ok: true, message: message, prewarmed: true)
             }
-            return TranslationPrewarmOutcome(ok: false, message: "husk_ios_jit_prewarm a échoué — \(helperDetail)")
+            let failure = "husk_ios_jit_prewarm a échoué — \(helperDetail). Redémarre Note's puis réessaie."
+            LogManager.shared.addErrorLog("Translation layer (notes.android.translation.jit) : \(failure)")
+            return TranslationPrewarmOutcome(ok: false, message: failure, prewarmed: true)
         } catch {
-            return TranslationPrewarmOutcome(ok: false, message: error.localizedDescription)
+            return TranslationPrewarmOutcome(ok: false, message: error.localizedDescription, prewarmed: false)
         }
     }
 
