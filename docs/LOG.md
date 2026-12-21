@@ -980,3 +980,12 @@ Agent: A
 - **NON testé sur iPhone (aucun appareil dans la sandbox)** : écoute Wi-Fi réelle (`NWListener` toutes interfaces), ouverture de `http://<ip de l'iPhone>:8201/remote` depuis un PC, capture/touchers via /remote sur le réseau local, recréation de l'écouteur au basculement du réglage. **Aucune release, apps.json/worker/portail inchangés par B** (3.5.3/289 à publier côté A — règle owner : les builds d'essai vont sur la source). Test owner : installer `sp1-353/Notes.ipa`, Outils › Contrôle à distance : vérifier « En écoute sur 127.0.0.1:8201 et le Wi-Fi » + lien `http://192.168.1.87:8201/remote`, puis « Copier le lien PC » et ouvrir ce lien sur le PC ; sur l'iPhone, « Ouvrir /remote » (127.0.0.1:8201, pas 8200).
 
 Agent: B
+
+## [2026-12-21 12:35 UTC] Agent A — publication 3.5.3/289 sur la source (règle owner : builds d'essai → source)
+- **Chaîne** : release **v3.5.3** créée par API (id 491134731, cible **5172b9ce5e8e24a11505c171891ba40701ed39fa**) + dispatch create_release=true (204) → runs 50794811225/50797712378 (jobs Note's 2 + LiveContainer annulés 2× par capacité GitHub « runner non acquired » → **rerun-failed-jobs via API** (HTTP 201) jusqu'aux 4 assets) → **4 assets** téléversés.
+- **Vérifications indépendantes** : artifact B (17427774108) deep-check (IPA 107 413 185 o exact, plists **3.5.3/289**, GPS false, rpaths ×5, **.xctest officiel `9980fc4f…`**, marqueurs `notes.automation.allowLAN` ×1, « Copier le lien PC » ×3, « Accès depuis le réseau local (Wi-Fi) » ×2, « 8200 est le serveur interne du moteur iCTRL » ×3) ; assets release ×4 (plists/bundles/.xctest/GPS ✓) + deep-check Notes-3.5.3.ipa (rpaths, repli `67450de1…` intact, Copier/Exporter).
+- **Pièges nouveaux** : (1) jobs matrix annulés par capacité GitHub → boucle rerun-failed-jobs via API ; (2) glitch CDN récurrent sur ranged reads (CD lu avec membre absent, correct au re-fetch) → condition de retry sur présence des membres REQUIS, pas seulement le compte.
+- **Source** (deploys 47ace5c6 source, cac4cfa1 pont) : heads **3.5.3/289** ×3 + rétention 3.5.2/288 ; worker **65 chemins** (+3) ; portail 3.5.3 ; pont sync ; E2E 10/10. Note : le marqueur « En écoute sur 127.0.0.1:8201 et le Wi-Fi » est 0× dans le binaire (texte dynamique différent) — les marqueurs clés de la garde sont présents et la garde CI est verte.
+- **Owner test attendu** : /remote depuis le PC (lien + jeton), réglage Wi-Fi, « Copier le lien PC », port 8201 clarifié.
+
+Agent: A

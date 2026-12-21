@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.3",
+          "buildVersion": "289",
+          "date": "2026-12-21T10:28:00Z",
+          "localizedDescription": "**Note's 3.5.3** (289) — /remote depuis un ordinateur du même Wi-Fi\n\n• Deux causes du refus de connexion corrigées : la mauvaise porte (8200 = serveur interne du moteur iCTRL, sans page /remote — /remote est sur 8201, ou 8211/8221/8231 selon la variante) et l'écoute limitée à 127.0.0.1.\n• NOUVEAU — réglage « Accès depuis le réseau local (Wi-Fi) » (activé par défaut, désactivable) dans Outils › Contrôle à distance : le serveur écoute sur 127.0.0.1 ET le Wi-Fi, le jeton reste obligatoire pour toutes les actions. L'écran affiche le lien exact (http://<ip de l'iPhone>:8201/remote) et « Copier le lien PC » copie le lien complet avec le jeton. Sur l'iPhone, « Ouvrir /remote » ouvre 127.0.0.1:8201 (pas 8200).\n• Tout est conservé : mode runner SP-1 (rpaths DDI), Copier/Exporter des diagnostics, GPS exact, survie en relais local, repli runner séparé.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.3.ipa",
+          "size": 107413231,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.2",
           "buildVersion": "288",
           "date": "2026-12-21T09:23:00Z",
@@ -515,11 +524,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.2",
-      "versionDate": "2026-12-21T09:23:00Z",
-      "versionDescription": "**Note's 3.5.2** (288) — correctif du mode runner SP-1 (@rpath DDI) + Copier/Exporter partout + GPS exact\n\n• MODE RUNNER SP-1 CORRIGÉ : ton échec venait de chemins @rpath manquants vers les frameworks développeur (@rpath/lib_TestingInterop.dylib non résolu) — ils sont maintenant dans le binaire (comme dans la référence Poki), la variante XCAutomationSupport est chargée aussi. Relance « Démarrer le mode runner (SP-1) » : les lignes « framework » doivent toutes passer, puis session XCTest → code iOS → « Automation Running » → /whoami → « Autoriser » → toucher. Si ça échoue encore : bouton Exporter sur le diagnostic → envoie le .txt.\n• COPIER / EXPORTER sur tous les journaux et diagnostics (Console App/Système, iCTRL, TL Android, JIT, GPS, appairage, survie, /remote) : bouton Exporter = fichier .txt daté + feuille de partage (Fichiers, AirDrop, Mail…).\n• GPS : précision exacte demandée (le zoom de la Simulation GPS centre maintenant sur ta position réelle).\n• Le .xctest officiel reste embarqué et le repli runner séparé est conservé dans l'IPA. Contenu 3.5.0/3.4.0 conservé.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.2.ipa",
-      "size": 107398357
+      "version": "3.5.3",
+      "versionDate": "2026-12-21T10:28:00Z",
+      "versionDescription": "**Note's 3.5.3** (289) — /remote depuis un ordinateur du même Wi-Fi\n\n• Deux causes du refus de connexion corrigées : la mauvaise porte (8200 = serveur interne du moteur iCTRL, sans page /remote — /remote est sur 8201, ou 8211/8221/8231 selon la variante) et l'écoute limitée à 127.0.0.1.\n• NOUVEAU — réglage « Accès depuis le réseau local (Wi-Fi) » (activé par défaut, désactivable) dans Outils › Contrôle à distance : le serveur écoute sur 127.0.0.1 ET le Wi-Fi, le jeton reste obligatoire pour toutes les actions. L'écran affiche le lien exact (http://<ip de l'iPhone>:8201/remote) et « Copier le lien PC » copie le lien complet avec le jeton. Sur l'iPhone, « Ouvrir /remote » ouvre 127.0.0.1:8201 (pas 8200).\n• Tout est conservé : mode runner SP-1 (rpaths DDI), Copier/Exporter des diagnostics, GPS exact, survie en relais local, repli runner séparé.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.3.ipa",
+      "size": 107413231
     },
     {
       "name": "Note's 2",
@@ -531,12 +540,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.2",
-      "versionDate": "2026-12-21T09:23:00Z",
-      "versionDescription": "**Note's 2 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.2.ipa",
-      "size": 107381673,
+      "version": "3.5.3",
+      "versionDate": "2026-12-21T10:28:00Z",
+      "versionDescription": "**Note's 2 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8211 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.3.ipa",
+      "size": 107396518,
       "versions": [
+        {
+          "version": "3.5.3",
+          "buildVersion": "289",
+          "date": "2026-12-21T10:28:00Z",
+          "localizedDescription": "**Note's 2 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8211 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.3.ipa",
+          "size": 107396518,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.2",
           "buildVersion": "288",
@@ -657,12 +675,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.2",
-      "versionDate": "2026-12-21T09:23:00Z",
-      "versionDescription": "**Note's 3 3.5.2** (288) — mode runner SP-1 corrigé (chemins @rpath de la DDI ajoutés au binaire), Copier/Exporter datés sur tous les journaux et diagnostics, GPS : zoom sur la position réelle. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.2.ipa",
-      "size": 107381526,
+      "version": "3.5.3",
+      "versionDate": "2026-12-21T10:28:00Z",
+      "versionDescription": "**Note's 3 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8221 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.3.ipa",
+      "size": 107396366,
       "versions": [
+        {
+          "version": "3.5.3",
+          "buildVersion": "289",
+          "date": "2026-12-21T10:28:00Z",
+          "localizedDescription": "**Note's 3 3.5.3** (289) — /remote accessible depuis un ordinateur du même Wi-Fi (réglage « Accès depuis le réseau local », jeton obligatoire, lien exact affiché + « Copier le lien PC »). Port /remote : 8221 ; 8200 = serveur interne du moteur iCTRL. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.3.ipa",
+          "size": 107396366,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.2",
           "buildVersion": "288",
