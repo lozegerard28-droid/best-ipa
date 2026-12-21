@@ -196,9 +196,8 @@ enum OfflineRoutingFile {
 
 enum OfflineRoutingParser {
     static func parse(tags: [String: String], coordinates: [[Double]]) -> OfflineRoutingWay? {
-        guard let highway = value(tags, "highway"), let roadClass = OfflineRoadClass(osmTag: highway) else {
-            return nil
-        }
+        let highway = value(tags, "highway")
+        guard let roadClass = OfflineRoadClass(osmTag: highway) else { return nil }
         guard coordinates.count >= 2 else { return nil }
 
         var points: [Int32] = []
