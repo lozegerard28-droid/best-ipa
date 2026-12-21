@@ -928,13 +928,13 @@ final class SurvieCoordinator: ObservableObject {
 
     /// Sans fichier d'appairage local (ni App Group ni SideStore), importe la
     /// copie servie par le relais du propriétaire (127.0.0.1, session active).
-    private func syncPairingFromOwnerIfNeeded(port: UInt16?) {
+    private func syncPairingFromOwnerIfNeeded(port: Int?) {
         if ensurePairingAvailable() { return }
-        guard let port else { return }
+        guard let port, let relayPort = UInt16(exactly: port) else { return }
         let now = Date().timeIntervalSince1970
         guard !pairingFetchInFlight, now >= nextPairingAttemptAt else { return }
         nextPairingAttemptAt = now + 2.0
-        fetchPairingFromOwner(port: port)
+        fetchPairingFromOwner(port: relayPort)
     }
 
     private func fetchPairingFromOwner(port: UInt16, completion: ((Bool) -> Void)? = nil) {
@@ -1010,7 +1010,7 @@ final class SurvieCoordinator: ObservableObject {
                 self.ownerVariant = session.owner
                 // Profite de la session du propriétaire pour récupérer son
                 // fichier d'appairage tant qu'il est vivant.
-                self.syncPairingFromOwnerIfNeeded(port: port)
+                self.syncPairingFromOwnerIfNeeded(port: Int(port))
             }
         }
     }
