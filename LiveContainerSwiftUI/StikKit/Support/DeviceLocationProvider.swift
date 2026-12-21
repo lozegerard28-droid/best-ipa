@@ -37,16 +37,28 @@ final class DeviceLocationProvider: NSObject, CLLocationManagerDelegate {
         manager.distanceFilter = kCLDistanceFilterNone
     }
 
+    /// État d'autorisation courant (à lire sur le thread principal).
+    var authorizationStatus: CLAuthorizationStatus {
+        manager.authorizationStatus
+    }
+
     /// Demande la position ponctuelle de l'appareil. Le callback est toujours
     /// appelé sur le thread principal, avec nil en cas de refus/échec.
-    func requestCurrentLocation(_ completion: @escaping (CLLocationCoordinate2D?) -> Void) {
+    /// `preferAlways` : demande « Toujours autoriser » (iOS 13+ accorde alors
+    /// un accès Toujours provisoire, puis propose « Toujours autoriser » au
+    /// premier usage en arrière-plan) au lieu de « quand l'app est active ».
+    func requestCurrentLocation(preferAlways: Bool = false, _ completion: @escaping (CLLocationCoordinate2D?) -> Void) {
         let start: () -> Void = { [weak self] in
             guard let self else { return }
             self.resetRequest()
             self.completion = completion
             switch self.manager.authorizationStatus {
             case .notDetermined:
-                self.manager.requestWhenInUseAuthorization()
+                if preferAlways {
+                    self.manager.requestAlwaysAuthorization()
+                } else {
+                    self.manager.requestWhenInUseAuthorization()
+                }
             case .authorizedAlways, .authorizedWhenInUse:
                 self.requestFullAccuracyIfNeededAndStart()
             case .denied, .restricted:

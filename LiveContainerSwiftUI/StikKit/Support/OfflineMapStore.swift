@@ -2,14 +2,17 @@
 //  OfflineMapStore.swift
 //  Note's (StikKit)
 //
-//  Cartes hors ligne : packs de tuiles téléchargeables à l'avance (zoom 8–14),
-//  stockés sur disque et servis même en mode avion. Overlay hybride :
-//  disque → mémoire → réseau. Données © OpenStreetMap contributors (ODbL).
+//  Cartes hors ligne : packs complets téléchargeables à l'avance (toutes les
+//  tuiles de la zone sur toute la plage de zoom + réseau routier OpenStreetMap
+//  avec sens uniques, accès et limitations de vitesse), stockés sur disque et
+//  servis même en mode avion. Overlay hybride : disque → mémoire → réseau.
+//  Données © OpenStreetMap contributors (ODbL).
 //
 
 import Foundation
 import MapKit
 import SwiftUI
+import UIKit
 
 // MARK: - Region enregistrée
 
@@ -25,12 +28,24 @@ struct OfflineMapRegion: Identifiable, Codable, Equatable {
     var tileCount: Int
     var bytesOnDisk: Int64
     var createdAt: Date
+    /// Nombre de routes du réseau hors ligne (0/nil = réseau routier absent).
+    var routingWayCount: Int? = nil
+    /// Taille du fichier réseau routier (octets).
+    var routingBytes: Int64? = nil
 
     var coordinateRegion: MKCoordinateRegion {
         MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: centerLatitude, longitude: centerLongitude),
             span: MKCoordinateSpan(latitudeDelta: spanLatitude, longitudeDelta: spanLongitude)
         )
+    }
+
+    var minLatitude: Double { centerLatitude - spanLatitude / 2 }
+    var maxLatitude: Double { centerLatitude + spanLatitude / 2 }
+    var minLongitude: Double { centerLongitude - spanLongitude / 2 }
+    var maxLongitude: Double { centerLongitude + spanLongitude / 2 }
+    var areaSquareKilometers: Double {
+        OfflineRoutingDownloader.areaSquareKilometers(centerLatitude: centerLatitude, spanLatitude: spanLatitude, spanLongitude: spanLongitude)
     }
 }
 
@@ -43,21 +58,40 @@ final class OfflineMapStore: ObservableObject {
     @Published private(set) var isDownloading = false
     @Published private(set) var downloadProgress: Double = 0
     @Published private(set) var downloadStatusText: String = ""
+    /// Zone en cours de complément (tuiles manquantes + réseau routier).
+    @Published private(set) var completingRegionID: UUID?
 
     private let indexURL: URL
     private let rootDirectory: URL
     private var downloadTask: Task<Void, Never>?
 
     static let maxTilesPerRegion = 2600
+    static let maxRoutingAreaSquareKilometers = OfflineRoutingDownloader.maxAreaSquareKilometers
     private let tileSize: Int = 256
 
     private init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let base = support.appendingPathComponent("OfflineMaps", isDirectory: true)
+        let base = Self.mapsBaseDirectory()
         rootDirectory = base
         indexURL = base.appendingPathComponent("index.json")
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         loadIndex()
+    }
+
+    static func mapsBaseDirectory() -> URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let base = support.appendingPathComponent("OfflineMaps", isDirectory: true)
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base
+    }
+
+    static func routingFileURL(for region: OfflineMapRegion) -> URL {
+        mapsBaseDirectory()
+            .appendingPathComponent(region.id.uuidString, isDirectory: true)
+            .appendingPathComponent("routing.bin")
+    }
+
+    func hasRoutingData(_ region: OfflineMapRegion) -> Bool {
+        guard (region.routingWayCount ?? 0) > 0 else { return false }
+        return FileManager.default.fileExists(atPath: Self.routingFileURL(for: region).path)
     }
 
     // MARK: Index
@@ -106,17 +140,43 @@ final class OfflineMapStore: ObservableObject {
         return (min(minX, maxX)...max(minX, maxX), min(minY, maxY)...max(minY, maxY))
     }
 
-    static func canDownload(region: MKCoordinateRegion, minZoom: Int, maxZoom: Int) -> Bool {
-        tileCount(for: region, minZoom: minZoom, maxZoom: maxZoom) <= maxTilesPerRegion
+    static func normalizedZoomRange(minZoom: Int, maxZoom: Int) -> (min: Int, max: Int) {
+        (min(minZoom, maxZoom), max(minZoom, maxZoom))
     }
 
-    // MARK: Téléchargement d'une région
+    static func areaSquareKilometers(for region: MKCoordinateRegion) -> Double {
+        OfflineRoutingDownloader.areaSquareKilometers(
+            centerLatitude: region.center.latitude,
+            spanLatitude: region.span.latitudeDelta,
+            spanLongitude: region.span.longitudeDelta
+        )
+    }
+
+    static func canDownload(region: MKCoordinateRegion, minZoom: Int, maxZoom: Int) -> Bool {
+        let zoom = normalizedZoomRange(minZoom: minZoom, maxZoom: maxZoom)
+        guard tileCount(for: region, minZoom: zoom.min, maxZoom: zoom.max) <= maxTilesPerRegion else { return false }
+        return areaSquareKilometers(for: region) <= maxRoutingAreaSquareKilometers
+    }
+
+    // MARK: Téléchargement d'une région (tuiles + réseau routier + limitations)
 
     func downloadRegion(name: String, region: MKCoordinateRegion, minZoom: Int = 8, maxZoom: Int = 14) {
         guard !isDownloading else { return }
+        let zoom = Self.normalizedZoomRange(minZoom: minZoom, maxZoom: maxZoom)
+        let total = Self.tileCount(for: region, minZoom: zoom.min, maxZoom: zoom.max)
+        guard total > 0, total <= Self.maxTilesPerRegion else {
+            downloadStatusText = "Zone trop grande : réduis la zone ou le zoom max (\(total) tuiles, max \(Self.maxTilesPerRegion))."
+            return
+        }
+        guard Self.areaSquareKilometers(for: region) <= Self.maxRoutingAreaSquareKilometers else {
+            downloadStatusText = "Zone trop grande pour le réseau routier hors ligne : réduis la zone (max \(Int(Self.maxRoutingAreaSquareKilometers)) km²)."
+            return
+        }
+        let displayName = name.isEmpty ? "Région" : name
         isDownloading = true
         downloadProgress = 0
         downloadStatusText = "Préparation…"
+        completingRegionID = nil
 
         downloadTask = Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
@@ -124,82 +184,209 @@ final class OfflineMapStore: ObservableObject {
             let dir = self.rootDirectory.appendingPathComponent(regionID.uuidString, isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
-            var jobs: [(z: Int, x: Int, y: Int)] = []
-            for z in minZoom...maxZoom {
-                let range = Self.tileRange(for: region, zoom: z)
-                for x in range.x {
-                    for y in range.y {
-                        jobs.append((z, x, y))
-                        if jobs.count > Self.maxTilesPerRegion { break }
-                    }
-                    if jobs.count > Self.maxTilesPerRegion { break }
-                }
-                if jobs.count > Self.maxTilesPerRegion { break }
-            }
-
-            var done = 0
-            var bytes: Int64 = 0
-            var failures = 0
-            let total = jobs.count
-
-            await MainActor.run {
-                self.downloadStatusText = "\(total) tuiles…"
-            }
-
-            for job in jobs {
-                if Task.isCancelled {
-                    break
-                }
-                if let data = await Self.fetchTile(z: job.z, x: job.x, y: job.y) {
-                    let fileURL = dir.appendingPathComponent("\(job.z)-\(job.x)-\(job.y).png")
-                    try? data.write(to: fileURL, options: .atomic)
-                    bytes += Int64(data.count)
-                } else {
-                    failures += 1
-                }
-                done += 1
-                if done % 12 == 0 || done == total {
-                    let progress = Double(done) / Double(max(1, total))
-                    let text = failures > 0
-                        ? "Tuiles \(done)/\(total) (\(failures) indisponibles)"
-                        : "Tuiles \(done)/\(total)"
-                    await MainActor.run {
-                        self.downloadProgress = progress
-                        self.downloadStatusText = text
-                    }
-                }
-            }
-
-            let count = done - failures
-            let record = OfflineMapRegion(
+            var record = OfflineMapRegion(
                 id: regionID,
-                name: name.isEmpty ? "Région" : name,
+                name: displayName,
                 centerLatitude: region.center.latitude,
                 centerLongitude: region.center.longitude,
                 spanLatitude: region.span.latitudeDelta,
                 spanLongitude: region.span.longitudeDelta,
-                minZoom: minZoom,
-                maxZoom: maxZoom,
-                tileCount: count,
-                bytesOnDisk: bytes,
+                minZoom: zoom.min,
+                maxZoom: zoom.max,
+                tileCount: 0,
+                bytesOnDisk: 0,
                 createdAt: Date()
             )
+
+            // 1) TOUTES les tuiles de la zone, sur toute la plage de zoom (aucune troncature).
+            var jobs: [(z: Int, x: Int, y: Int)] = []
+            jobs.reserveCapacity(total)
+            for z in zoom.min...zoom.max {
+                let range = Self.tileRange(for: region, zoom: z)
+                for x in range.x {
+                    for y in range.y {
+                        jobs.append((z, x, y))
+                    }
+                }
+            }
+            let tileOutcome = await Self.downloadTiles(jobs: jobs, into: dir) { done, tileTotal, failures in
+                await MainActor.run {
+                    self.downloadProgress = 0.6 * Double(done) / Double(max(1, tileTotal))
+                    self.downloadStatusText = failures > 0
+                        ? "Tuiles \(done)/\(tileTotal) (\(failures) indisponibles)"
+                        : "Tuiles \(done)/\(tileTotal)"
+                }
+            }
+            if Task.isCancelled {
+                try? FileManager.default.removeItem(at: dir)
+                await MainActor.run {
+                    self.isDownloading = false
+                    self.downloadStatusText = "Téléchargement annulé"
+                }
+                return
+            }
+
+            // 2) Réseau routier complet (rues, chemins, sens uniques, limitations) : itinéraires hors ligne.
+            let routingURL = dir.appendingPathComponent("routing.bin")
+            var routingResult: OfflineRoutingDownloadResult?
+            var routingErrorText: String?
+            do {
+                let result = try await OfflineRoutingDownloader.download(region: record, to: routingURL) { value, text in
+                    await MainActor.run {
+                        self.downloadProgress = 0.6 + 0.38 * value
+                        self.downloadStatusText = text
+                    }
+                }
+                routingResult = result
+            } catch is CancellationError {
+                try? FileManager.default.removeItem(at: dir)
+                await MainActor.run {
+                    self.isDownloading = false
+                    self.downloadStatusText = "Téléchargement annulé"
+                }
+                return
+            } catch {
+                routingErrorText = error.localizedDescription
+            }
+            if Task.isCancelled {
+                try? FileManager.default.removeItem(at: dir)
+                await MainActor.run {
+                    self.isDownloading = false
+                    self.downloadStatusText = "Téléchargement annulé"
+                }
+                return
+            }
+
+            let tileCount = jobs.count - tileOutcome.failures
+            record.tileCount = tileCount
+            record.bytesOnDisk = tileOutcome.bytes
+            record.routingWayCount = routingResult?.wayCount ?? 0
+            record.routingBytes = routingResult?.bytes ?? 0
+            let finalText: String
+            if tileOutcome.failures == 0, routingResult != nil {
+                finalText = "Région enregistrée : \(tileCount) tuiles + réseau routier (\(routingResult?.wayCount ?? 0) routes)"
+            } else if let routingErrorText {
+                finalText = "Région enregistrée (\(tileCount) tuiles) — réseau routier indisponible : \(routingErrorText). Utilise « Compléter » pour réessayer."
+            } else if tileOutcome.failures > 0 {
+                finalText = "Région enregistrée — \(tileOutcome.failures) tuiles indisponibles. Utilise « Compléter » pour réessayer."
+            } else {
+                finalText = "Région enregistrée (\(tileCount) tuiles)"
+            }
             await MainActor.run {
                 self.regions.append(record)
                 self.saveIndex()
                 self.isDownloading = false
                 self.downloadProgress = 1
-                self.downloadStatusText = failures == 0 && count > 0
-                    ? "Région enregistrée (\(count) tuiles)"
-                    : "Région enregistrée — \(failures) tuiles indisponibles (elles resteront en ligne)"
-                LogManager.shared.addInfoLog("Cartes hors ligne : région « \(record.name) » enregistrée (\(count) tuiles)")
+                self.downloadStatusText = finalText
+                LogManager.shared.addInfoLog("Cartes hors ligne : région « \(record.name) » enregistrée (\(tileCount) tuiles, \(record.routingWayCount ?? 0) routes hors ligne)")
+            }
+        }
+    }
+
+    /// Complète une zone déjà enregistrée : tuiles manquantes + réseau routier s'il manque.
+    func completeRegion(_ region: OfflineMapRegion) {
+        guard !isDownloading else { return }
+        isDownloading = true
+        completingRegionID = region.id
+        downloadProgress = 0
+        downloadStatusText = "Complément de « \(region.name) »…"
+        downloadTask = Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            let dir = self.rootDirectory.appendingPathComponent(region.id.uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let zoom = Self.normalizedZoomRange(minZoom: region.minZoom, maxZoom: region.maxZoom)
+            var missingTiles: [(z: Int, x: Int, y: Int)] = []
+            for z in zoom.min...zoom.max {
+                let range = Self.tileRange(for: region.coordinateRegion, zoom: z)
+                for x in range.x {
+                    for y in range.y {
+                        let fileURL = dir.appendingPathComponent("\(z)-\(x)-\(y).png")
+                        let size = ((try? FileManager.default.attributesOfItem(atPath: fileURL.path))?[.size] as? NSNumber)?.int64Value ?? 0
+                        if size > 0 { continue }
+                        missingTiles.append((z, x, y))
+                    }
+                }
+            }
+            var tileFailures = 0
+            if !missingTiles.isEmpty {
+                let outcome = await Self.downloadTiles(jobs: missingTiles, into: dir) { done, tileTotal, failures in
+                    await MainActor.run {
+                        self.downloadProgress = 0.4 * Double(done) / Double(max(1, tileTotal))
+                        self.downloadStatusText = "Tuiles manquantes \(done)/\(tileTotal)" + (failures > 0 ? " (\(failures) indisponibles)" : "")
+                    }
+                }
+                tileFailures = outcome.failures
+            }
+            if Task.isCancelled {
+                await MainActor.run {
+                    self.isDownloading = false
+                    self.completingRegionID = nil
+                    self.downloadStatusText = "Complément annulé"
+                }
+                return
+            }
+            let routingURL = dir.appendingPathComponent("routing.bin")
+            var wayCount = region.routingWayCount ?? 0
+            var routingBytes = region.routingBytes ?? 0
+            var routingError: String?
+            let routingExists = FileManager.default.fileExists(atPath: routingURL.path)
+            if wayCount == 0 || !routingExists {
+                do {
+                    let result = try await OfflineRoutingDownloader.download(region: region, to: routingURL) { value, text in
+                        await MainActor.run {
+                            self.downloadProgress = 0.4 + 0.58 * value
+                            self.downloadStatusText = text
+                        }
+                    }
+                    wayCount = result.wayCount
+                    routingBytes = result.bytes
+                } catch is CancellationError {
+                    await MainActor.run {
+                        self.isDownloading = false
+                        self.completingRegionID = nil
+                        self.downloadStatusText = "Complément annulé"
+                    }
+                    return
+                } catch {
+                    routingError = error.localizedDescription
+                }
+            }
+            var count = 0
+            var bytes: Int64 = 0
+            if let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey]) {
+                for file in files where file.pathExtension.lowercased() == "png" {
+                    count += 1
+                    bytes += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                }
+            }
+            await MainActor.run {
+                if let index = self.regions.firstIndex(where: { $0.id == region.id }) {
+                    self.regions[index].tileCount = count
+                    self.regions[index].bytesOnDisk = bytes
+                    self.regions[index].routingWayCount = wayCount
+                    self.regions[index].routingBytes = routingBytes
+                }
+                self.saveIndex()
+                self.isDownloading = false
+                self.completingRegionID = nil
+                self.downloadProgress = 1
+                if let routingError {
+                    self.downloadStatusText = "Complément terminé (\(count) tuiles) — réseau routier indisponible : \(routingError)"
+                } else if tileFailures > 0 {
+                    self.downloadStatusText = "Complément terminé — \(tileFailures) tuiles indisponibles"
+                } else {
+                    self.downloadStatusText = "Complément terminé : zone prête hors ligne (\(count) tuiles, \(wayCount) routes)"
+                }
+                LogManager.shared.addInfoLog("Cartes hors ligne : complément « \(region.name) » (\(count) tuiles, \(wayCount) routes hors ligne)")
             }
         }
     }
 
     func cancelDownload() {
         downloadTask?.cancel()
+        downloadTask = nil
         isDownloading = false
+        completingRegionID = nil
         downloadStatusText = "Téléchargement annulé"
     }
 
@@ -207,7 +394,7 @@ final class OfflineMapStore: ObservableObject {
         let urlString = "https://tile.openstreetmap.org/\(z)/\(x)/\(y).png"
         guard let url = URL(string: urlString) else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue("Notes-iOS/2.5 (utilisation personnelle)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Notes-iOS/3.5.6 (simulation GPS; usage personnel)", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
@@ -215,6 +402,58 @@ final class OfflineMapStore: ObservableObject {
         } catch {
             return nil
         }
+    }
+
+    /// 2 nouveaux essais par tuile (réseau instable) : aucune tuile ne manque par hasard.
+    static func fetchTileWithRetry(z: Int, x: Int, y: Int) async -> Data? {
+        for attempt in 0..<3 {
+            if Task.isCancelled { return nil }
+            if let data = await fetchTile(z: z, x: x, y: y) { return data }
+            if attempt < 2 {
+                try? await Task.sleep(nanoseconds: UInt64(attempt + 1) * 600_000_000)
+            }
+        }
+        return nil
+    }
+
+    /// Télécharge une liste de tuiles (4 en parallèle) dans le dossier de la zone.
+    static func downloadTiles(
+        jobs: [(z: Int, x: Int, y: Int)],
+        into dir: URL,
+        onProgress: @escaping @Sendable (Int, Int, Int) async -> Void
+    ) async -> (bytes: Int64, failures: Int) {
+        var bytes: Int64 = 0
+        var failures = 0
+        var done = 0
+        let total = jobs.count
+        let batchSize = 4
+        var index = 0
+        while index < jobs.count {
+            if Task.isCancelled { break }
+            let batch = Array(jobs[index..<min(index + batchSize, jobs.count)])
+            let results = await withTaskGroup(of: (Int, Int, Int, Data?).self) { group -> [(Int, Int, Int, Data?)] in
+                for job in batch {
+                    group.addTask {
+                        (job.z, job.x, job.y, await Self.fetchTileWithRetry(z: job.z, x: job.x, y: job.y))
+                    }
+                }
+                var collected: [(Int, Int, Int, Data?)] = []
+                for await item in group { collected.append(item) }
+                return collected
+            }
+            for (z, x, y, data) in results {
+                if let data {
+                    try? data.write(to: dir.appendingPathComponent("\(z)-\(x)-\(y).png"), options: .atomic)
+                    bytes += Int64(data.count)
+                } else {
+                    failures += 1
+                }
+                done += 1
+            }
+            index += batch.count
+            await onProgress(done, total, failures)
+        }
+        return (bytes, failures)
     }
 
     // MARK: Suppression
@@ -227,23 +466,91 @@ final class OfflineMapStore: ObservableObject {
     }
 
     func totalBytesOnDisk() -> Int64 {
-        regions.reduce(0) { $0 + $1.bytesOnDisk }
+        regions.reduce(0) { $0 + $1.bytesOnDisk + ($1.routingBytes ?? 0) }
     }
 
     // MARK: Lecture d'une tuile (cache)
 
+    private func tileData(for region: OfflineMapRegion, z: Int, x: Int, y: Int) -> Data? {
+        let dir = rootDirectory.appendingPathComponent(region.id.uuidString, isDirectory: true)
+        let url = dir.appendingPathComponent("\(z)-\(x)-\(y).png")
+        if let data = try? Data(contentsOf: url), !data.isEmpty {
+            return data
+        }
+        return nil
+    }
+
     func cachedTileData(z: Int, x: Int, y: Int) -> Data? {
-        // Recherche dans tous les packs (la tuile appartient à la région qui la contient).
+        // Tuile exacte dans un pack (la tuile appartient à la région qui la contient).
         for region in regions {
             let range = Self.tileRange(for: region.coordinateRegion, zoom: z)
             guard range.x.contains(x), range.y.contains(y), z >= region.minZoom, z <= region.maxZoom else { continue }
-            let dir = rootDirectory.appendingPathComponent(region.id.uuidString, isDirectory: true)
-            let url = dir.appendingPathComponent("\(z)-\(x)-\(y).png")
-            if let data = try? Data(contentsOf: url), !data.isEmpty {
+            if let data = tileData(for: region, z: z, x: x, y: y) {
                 return data
             }
         }
+        // Hors plage de zoom : sur-zoom (z > maxZoom) ou sous-zoom (z < minZoom)
+        // à partir des tuiles téléchargées — la carte reste lisible en mode avion.
+        for region in regions {
+            if z > region.maxZoom {
+                let scale = z - region.maxZoom
+                guard scale > 0, scale <= 6 else { continue }
+                let parentX = x >> scale
+                let parentY = y >> scale
+                let range = Self.tileRange(for: region.coordinateRegion, zoom: region.maxZoom)
+                guard range.x.contains(parentX), range.y.contains(parentY) else { continue }
+                guard let parent = tileData(for: region, z: region.maxZoom, x: parentX, y: parentY) else { continue }
+                if let data = Self.scaledTileData(from: parent, scale: scale, subX: x - (parentX << scale), subY: y - (parentY << scale)) {
+                    return data
+                }
+            } else if z < region.minZoom {
+                let scale = region.minZoom - z
+                guard scale > 0, scale <= 3 else { continue }
+                if let data = composedTileData(region: region, scale: scale, x: x, y: y) {
+                    return data
+                }
+            }
+        }
         return nil
+    }
+
+    /// Découpe la tuile parente (zoom max) et l'agrandit pour le zoom demandé.
+    static func scaledTileData(from parent: Data, scale: Int, subX: Int, subY: Int) -> Data? {
+        guard let image = UIImage(data: parent), let cgImage = image.cgImage else { return nil }
+        let factor = CGFloat(1 << scale)
+        let side = CGFloat(cgImage.width) / factor
+        let rect = CGRect(x: CGFloat(subX) * side, y: CGFloat(subY) * side, width: side, height: side)
+        guard let cropped = cgImage.cropping(to: rect) else { return nil }
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256))
+        let scaled = renderer.image { _ in
+            UIImage(cgImage: cropped).draw(in: CGRect(x: 0, y: 0, width: 256, height: 256))
+        }
+        return scaled.pngData()
+    }
+
+    /// Assemble la tuile demandée (zoom < zoom min) à partir des tuiles enfants.
+    private func composedTileData(region: OfflineMapRegion, scale: Int, x: Int, y: Int) -> Data? {
+        let factor = 1 << scale
+        let baseX = x << scale
+        let baseY = y << scale
+        let range = Self.tileRange(for: region.coordinateRegion, zoom: region.minZoom)
+        let childSide = CGFloat(256) / CGFloat(factor)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256))
+        var drew = false
+        let image = renderer.image { _ in
+            for dy in 0..<factor {
+                for dx in 0..<factor {
+                    let childX = baseX + dx
+                    let childY = baseY + dy
+                    guard range.x.contains(childX), range.y.contains(childY),
+                          let data = self.tileData(for: region, z: region.minZoom, x: childX, y: childY),
+                          let child = UIImage(data: data) else { continue }
+                    child.draw(in: CGRect(x: CGFloat(dx) * childSide, y: CGFloat(dy) * childSide, width: childSide, height: childSide))
+                    drew = true
+                }
+            }
+        }
+        return drew ? image.pngData() : nil
     }
 
     var hasAnyRegion: Bool { !regions.isEmpty }

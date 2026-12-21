@@ -111,7 +111,7 @@ private struct RoutePlaybackSample {
     let distanceAlongRoute: CLLocationDistance
 }
 
-private struct OpenStreetMapWay {
+struct OpenStreetMapWay {
     let geometry: [CLLocationCoordinate2D]
     let speedLimitMetersPerSecond: CLLocationSpeed
 }
@@ -305,7 +305,16 @@ private func overpassQuery(for coordinates: [CLLocationCoordinate2D]) -> String?
     """
 }
 
+/// Limitations de vitesse : Overpass en ligne, sinon les voies du réseau
+/// routier téléchargé avec la carte (mode avion).
 private func fetchOpenStreetMapWays(for coordinates: [CLLocationCoordinate2D]) async throws -> [OpenStreetMapWay] {
+    if let online = try? await fetchOpenStreetMapWaysOnline(for: coordinates), !online.isEmpty {
+        return online
+    }
+    return await OfflineRouteEngine.shared.speedLimitWays(covering: coordinates, regions: OfflineMapStore.shared.regions)
+}
+
+private func fetchOpenStreetMapWaysOnline(for coordinates: [CLLocationCoordinate2D]) async throws -> [OpenStreetMapWay] {
     guard let query = overpassQuery(for: coordinates) else { return [] }
 
     var components = URLComponents(url: OpenStreetMapSpeedLimitService.endpoint, resolvingAgainstBaseURL: false)
@@ -918,6 +927,8 @@ struct LocationSimulationView: View {
     @State private var showOfflineManager = false
     /// Zoom automatique sur la position actuelle de l'appareil (une fois par visite).
     @State private var didAutoFocusCurrentLocation = false
+    /// Popup d'autorisation de localisation (Toujours / quand l'app est active).
+    @State private var showLocationPermissionPrompt = false
     private let deviceLocationProvider = DeviceLocationProvider.shared
 
     @State private var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
@@ -1314,6 +1325,13 @@ struct LocationSimulationView: View {
         } message: {
             Text(isRouteMode ? "Saisis un nom pour cet itinéraire." : "Saisis un nom pour ce lieu.")
         }
+        .alert("Autoriser la localisation", isPresented: $showLocationPermissionPrompt) {
+            Button("Toujours autoriser") { requestDeviceLocation(preferAlways: true) }
+            Button("Autoriser quand l'app est active") { requestDeviceLocation(preferAlways: false) }
+            Button("Ne pas autoriser", role: .cancel) { }
+        } message: {
+            Text("Note's utilise ta position pour centrer la carte de simulation GPS. « Toujours autoriser » permet aussi la localisation en arrière-plan (survie de la simulation) ; iOS confirme ton choix juste après.")
+        }
         .onChange(of: focusedSearchField) { field in
             if pendingSearchSubmission?.field != field {
                 pendingSearchSubmission = nil
@@ -1385,11 +1403,25 @@ struct LocationSimulationView: View {
 
     /// À l'ouverture du menu, si aucun itinéraire ni aucune simulation ne cadrent
     /// déjà la carte, demande la position réelle de l'appareil et zoome dessus.
+    /// Le popup propose « Toujours autoriser » et « Autoriser quand l'app est active ».
     private func autoFocusOnCurrentLocationIfNeeded() {
         guard !didAutoFocusCurrentLocation else { return }
         if isRouteMode || simulationSession.coordinate != nil || coordinate != nil { return }
         didAutoFocusCurrentLocation = true
-        deviceLocationProvider.requestCurrentLocation { location in
+        switch deviceLocationProvider.authorizationStatus {
+        case .notDetermined:
+            showLocationPermissionPrompt = true
+        case .authorizedAlways, .authorizedWhenInUse:
+            requestDeviceLocation(preferAlways: false)
+        case .denied, .restricted:
+            break
+        @unknown default:
+            break
+        }
+    }
+
+    private func requestDeviceLocation(preferAlways: Bool) {
+        deviceLocationProvider.requestCurrentLocation(preferAlways: preferAlways) { location in
             guard let location else { return }
             focusOnCoordinate(location, meters: 1000)
         }
@@ -2611,6 +2643,40 @@ struct LocationSimulationView: View {
 
     // MARK: - Itinéraire : géométrie OSRM/MapKit, distance minimale
 
+    /// Un tronçon d'itinéraire : OSRM en ligne, sinon le réseau routier
+    /// téléchargé avec la carte (itinéraire hors ligne), sinon nil (MapKit).
+    private func routeLeg(
+        from start: CLLocationCoordinate2D,
+        to end: CLLocationCoordinate2D,
+        mode: RouteTravelMode,
+        pathKind: RoutePathKind
+    ) async -> RouteGeometryResult? {
+        let footAllowed = mode != .driving && pathKind == .roadsAndPaths
+        if let osrm = try? await RouteOSRMService.route(from: start, to: end, footAllowed: footAllowed, timeout: 10),
+           osrm.coordinates.count > 1, osrm.distance > 0 {
+            return adjustedRouteTime(osrm, mode: mode)
+        }
+        let regions = OfflineMapStore.shared.regions
+        if let offline = await OfflineRouteEngine.shared.route(from: start, to: end, footAllowed: footAllowed, regions: regions),
+           offline.coordinates.count > 1, offline.distance > 0 {
+            let distanceText = RouteSpeedParser.formatDistanceKilometers(offline.distance)
+            let modeText = footAllowed ? "à pied" : "voiture"
+            await MainActor.run {
+                LogManager.shared.addInfoLog("Itinéraire hors ligne · notes.gps.offlineRoute · \(distanceText) · mode \(modeText)")
+            }
+            return adjustedRouteTime(offline, mode: mode)
+        }
+        return nil
+    }
+
+    private func adjustedRouteTime(_ result: RouteGeometryResult, mode: RouteTravelMode) -> RouteGeometryResult {
+        var adjusted = result
+        if mode != .driving, let fixed = mode.fixedSpeed, fixed > 0 {
+            adjusted.expectedTravelTime = result.distance / fixed
+        }
+        return adjusted
+    }
+
     private func calculateRouteGeometry(
         start: CLLocationCoordinate2D,
         end: CLLocationCoordinate2D,
@@ -2618,14 +2684,8 @@ struct LocationSimulationView: View {
         pathKind: RoutePathKind,
         fallbackRequest: MKDirections.Request
     ) async throws -> RouteGeometryResult {
-        let footAllowed = mode != .driving && pathKind == .roadsAndPaths
-        if let osrm = try? await RouteOSRMService.route(from: start, to: end, footAllowed: footAllowed),
-           osrm.coordinates.count > 1, osrm.distance > 0 {
-            var result = osrm
-            if mode != .driving, let fixed = mode.fixedSpeed, fixed > 0 {
-                result.expectedTravelTime = osrm.distance / fixed
-            }
-            return result
+        if let leg = await routeLeg(from: start, to: end, mode: mode, pathKind: pathKind) {
+            return leg
         }
         let response = try await MKDirections(request: fallbackRequest).calculate()
         guard let route = response.routes.first else {
@@ -2707,28 +2767,15 @@ struct LocationSimulationView: View {
         end: CLLocationCoordinate2D,
         mode: RouteTravelMode
     ) async -> (first: [CLLocationCoordinate2D], second: [CLLocationCoordinate2D], travelTime: TimeInterval)? {
-        let firstRequest = MKDirections.Request()
-        firstRequest.source = MKMapItem(placemark: MKPlacemark(coordinate: start))
-        firstRequest.destination = MKMapItem(placemark: MKPlacemark(coordinate: via))
-        firstRequest.requestsAlternateRoutes = false
-        firstRequest.transportType = mode.transportType
-
-        let secondRequest = MKDirections.Request()
-        secondRequest.source = MKMapItem(placemark: MKPlacemark(coordinate: via))
-        secondRequest.destination = MKMapItem(placemark: MKPlacemark(coordinate: end))
-        secondRequest.requestsAlternateRoutes = false
-        secondRequest.transportType = mode.transportType
-
-        guard let firstResponse = try? await MKDirections(request: firstRequest).calculate(),
-              let secondResponse = try? await MKDirections(request: secondRequest).calculate(),
-              let firstRoute = firstResponse.routes.first,
-              let secondRoute = secondResponse.routes.first else {
+        // Détour par un point : même chaîne que l'itinéraire de base (OSRM,
+        // réseau routier hors ligne, puis MapKit), pour que le prolongement
+        // « distance minimale » marche aussi en mode avion.
+        guard let firstLeg = await routeLeg(from: start, to: via, mode: mode, pathKind: pathKind),
+              let secondLeg = await routeLeg(from: via, to: end, mode: mode, pathKind: pathKind),
+              firstLeg.coordinates.count > 1, secondLeg.coordinates.count > 1 else {
             return nil
         }
-        let firstCoordinates = firstRoute.polyline.coordinateArray
-        let secondCoordinates = secondRoute.polyline.coordinateArray
-        guard firstCoordinates.count > 1, secondCoordinates.count > 1 else { return nil }
-        return (firstCoordinates, secondCoordinates, firstRoute.expectedTravelTime + secondRoute.expectedTravelTime)
+        return (firstLeg.coordinates, secondLeg.coordinates, firstLeg.expectedTravelTime + secondLeg.expectedTravelTime)
     }
 
     private func combineRouteCoordinates(
@@ -3543,12 +3590,12 @@ struct OfflineMapsManagerView: View {
     )
     @State private var didReceiveRegion = false
 
-    private let zoomRange = Array(5...16)
+    private let zoomRange = Array(5...17)
 
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("Zone à télécharger"), footer: Text("Déplace et zoome la carte sur la zone voulue : l'estimation suit en direct. Les tuiles resteront disponibles en mode avion.")) {
+                Section(header: Text("Zone à télécharger"), footer: Text("Déplace et zoome la carte sur la zone voulue : l'estimation suit en direct. Le téléchargement inclut TOUTES les tuiles de la zone (zoom min à max) et le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, limitations de vitesse) : l'itinéraire et la simulation de position fonctionnent ensuite en mode avion. Zone max : \(Int(OfflineMapStore.maxRoutingAreaSquareKilometers)) km².")) {
                     NoteMapView(
                         pinCoordinate: nil,
                         routePolyline: nil,
@@ -3575,21 +3622,32 @@ struct OfflineMapsManagerView: View {
                         ForEach(zoomRange, id: \.self) { Text("\($0)") }
                     }
 
-                    let count = estimatedTileCount
-                    let tooBig = count > OfflineMapStore.maxTilesPerRegion
-                    HStack {
-                        Text("\(count) tuiles estimées")
-                            .font(.footnote)
-                            .foregroundColor(tooBig ? .red : .secondary)
-                        Spacer()
-                        if tooBig {
-                            Text("réduis la zone ou le zoom max")
+                    let zoom = OfflineMapStore.normalizedZoomRange(minZoom: minZoom, maxZoom: maxZoom)
+                    let count = OfflineMapStore.tileCount(for: visibleRegion, minZoom: zoom.min, maxZoom: zoom.max)
+                    let tooManyTiles = count > OfflineMapStore.maxTilesPerRegion
+                    let area = OfflineMapStore.areaSquareKilometers(for: visibleRegion)
+                    let tooBigArea = area > OfflineMapStore.maxRoutingAreaSquareKilometers
+                    let blocked = tooManyTiles || tooBigArea || count == 0
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("\(count) tuiles · \(String(format: "%.1f", area)) km²")
+                                .font(.footnote)
+                                .foregroundColor(blocked ? .red : .secondary)
+                            Spacer()
+                            if store.isDownloading {
+                                ProgressView(value: store.downloadProgress)
+                                    .frame(width: 90)
+                            }
+                        }
+                        if tooManyTiles {
+                            Text("réduis la zone ou le zoom max (max \(OfflineMapStore.maxTilesPerRegion) tuiles)")
                                 .font(.caption2)
                                 .foregroundColor(.red)
                         }
-                        if store.isDownloading {
-                            ProgressView(value: store.downloadProgress)
-                                .frame(width: 90)
+                        if tooBigArea {
+                            Text("zone trop grande pour le réseau routier hors ligne (max \(Int(OfflineMapStore.maxRoutingAreaSquareKilometers)) km²)")
+                                .font(.caption2)
+                                .foregroundColor(.red)
                         }
                     }
 
@@ -3597,13 +3655,13 @@ struct OfflineMapsManagerView: View {
                         store.downloadRegion(
                             name: regionName.isEmpty ? suggestedName : regionName,
                             region: visibleRegion,
-                            minZoom: minZoom,
-                            maxZoom: maxZoom
+                            minZoom: zoom.min,
+                            maxZoom: zoom.max
                         )
                     } label: {
-                        Label("Télécharger la zone", systemImage: "arrow.down.circle.fill")
+                        Label("Télécharger la zone (tuiles + itinéraires)", systemImage: "arrow.down.circle.fill")
                     }
-                    .disabled(store.isDownloading || tooBig || count == 0)
+                    .disabled(store.isDownloading || blocked)
 
                     if store.isDownloading {
                         Text(store.downloadStatusText)
@@ -3614,30 +3672,57 @@ struct OfflineMapsManagerView: View {
                         } label: {
                             Label("Annuler le téléchargement", systemImage: "xmark.circle")
                         }
+                    } else if !store.downloadStatusText.isEmpty {
+                        Text(store.downloadStatusText)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
                     }
                 }
 
-                Section(header: Text("Zones enregistrées"), footer: Text("Données de carte © OpenStreetMap contributors (ODbL).")) {
+                Section(header: Text("Zones enregistrées"), footer: Text("Chaque zone contient toutes ses tuiles et son réseau routier OpenStreetMap : itinéraires et simulation GPS fonctionnent sans réseau. Données © OpenStreetMap contributors (ODbL).")) {
                     if store.regions.isEmpty {
                         Text("Aucune zone téléchargée pour l'instant.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(store.regions) { region in
-                            HStack {
+                            HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(region.name).font(.body)
-                                    Text("\(region.tileCount) tuiles · \(ByteCountFormatter.string(fromByteCount: region.bytesOnDisk, countStyle: .file))")
+                                    Text("\(region.tileCount) tuiles · \(region.routingWayCount ?? 0) routes · \(ByteCountFormatter.string(fromByteCount: region.bytesOnDisk + (region.routingBytes ?? 0), countStyle: .file))")
                                         .font(.caption)
                                         .foregroundColor(.secondary)
+                                    if store.hasRoutingData(region) {
+                                        Label("Itinéraires hors ligne prêts", systemImage: "checkmark.circle.fill")
+                                            .font(.caption2)
+                                            .foregroundColor(.green)
+                                    } else {
+                                        Label("Réseau routier manquant — « Compléter »", systemImage: "exclamationmark.triangle.fill")
+                                            .font(.caption2)
+                                            .foregroundColor(.orange)
+                                    }
+                                    if store.isDownloading && store.completingRegionID == region.id {
+                                        ProgressView(value: store.downloadProgress)
+                                            .frame(width: 120)
+                                    }
                                 }
                                 Spacer()
+                                if !store.hasRoutingData(region) && !store.isDownloading {
+                                    Button {
+                                        store.completeRegion(region)
+                                    } label: {
+                                        Image(systemName: "arrow.down.circle")
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Compléter les données hors ligne")
+                                }
                                 Button(role: .destructive) {
                                     store.deleteRegion(region)
                                 } label: {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(.plain)
+                                .disabled(store.isDownloading && store.completingRegionID == region.id)
                             }
                         }
                         Text("Total : \(ByteCountFormatter.string(fromByteCount: store.totalBytesOnDisk(), countStyle: .file))")

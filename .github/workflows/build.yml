@@ -565,6 +565,19 @@ jobs:
           print("guard 3.5.5 OK — configuration XCTest active + decouverte multi-voies (testSuiteForTestConfiguration:, testSuiteForBundlePath:, classe) + repli appel direct + journal de debug XCTest")
           PYEOF
 
+      - name: Guard — 3.5.6 (carte hors ligne complète — réseau routier + itinéraires hors ligne, popup localisation Toujours / app active)
+        run: |
+          python3 - <<'PYEOF'
+          import zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Toujours autoriser".encode(), "Autoriser quand l'app est active".encode(), "Réseau routier".encode(), "Itinéraire hors ligne".encode(), "notes.gps.offlineRoute".encode(), "routing.bin".encode(), "Overpass".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.6 (hors ligne + popup localisation) absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.5.6 OK — carte complète (tuiles + réseau routier + limitations), itinéraire hors ligne, popup localisation Toujours autoriser / Autoriser quand l'app est active")
+          PYEOF
+
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:

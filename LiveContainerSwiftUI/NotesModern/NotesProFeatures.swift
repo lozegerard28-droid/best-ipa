@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.5"
+    static let currentFeatureVersion = "3.5.6"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -550,6 +550,8 @@ struct NotesWhatsNewView: View {
     }
 
     private let features: [Feature] = [
+        Feature(icon: "map.fill", color: .green, title: "Simulation GPS hors ligne complète : carte + itinéraires + limitations",
+                detail: "Télécharger une carte dans Simulation GPS enregistre maintenant TOUT ce qu'il faut pour que l'itinéraire et la simulation de position marchent en mode avion : toutes les tuiles de la zone sur toute la plage de zoom (aucune troncature, zoom jusqu'à 17, sur-zoom automatique au-delà), le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, accès, limitations de vitesse) et les limitations de vitesse. Les itinéraires (voiture, à pied, détours de distance minimale) sont calculés hors ligne par un moteur A* intégré quand OSRM/MapKit sont injoignables ; un bouton « Compléter » ajoute le réseau routier aux zones déjà téléchargées. Le popup de localisation propose maintenant « Toujours autoriser » et « Autoriser quand l'app est active » (iOS confirme ensuite son propre choix)."),
         Feature(icon: "wrench.and.screwdriver.fill", color: .orange, title: "Mode runner (SP-1) : suite XCTest configurée et test iCTRL lancé sur iOS 26/27",
                 detail: "Le mode runner échouait sur iPhone récent : la suite XCTest du module iCTRL était créée avec 0 test, donc testStartServer n'était jamais exécuté et le port 8200 ne répondait pas. Note's pose maintenant une configuration XCTest active (module, bundle de test, application cible, mode UI, filtre XCTTestIdentifier « testStartServer ») puis construit la suite par toutes les voies d'XCTest (testSuiteForTestConfiguration:, testSuiteForBundlePath:, classe de test explicite) ; en dernier recours, il appelle directement la méthode testStartServer du module. Le diagnostic montre la classe trouvée, +testInvocations, la configuration posée, la voie retenue et le journal de debug interne d'XCTest."),
         Feature(icon: "square.and.arrow.down.on.square", color: .orange, title: "Multiples Note's : noms distincts, téléchargement direct et survie fiabilisée",
