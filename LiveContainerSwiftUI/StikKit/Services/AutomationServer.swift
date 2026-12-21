@@ -89,9 +89,28 @@ final class AutomationServer: ObservableObject {
     private static let lanDefaultsKey = "notes.automation.allowLAN"
     private static let portAttempts = 8
 
+    /// Identifiant de la variante courante (dérivé du bundle id).
+    static var variantID: String {
+        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        if bundleID.hasSuffix(".note-s2") { return "notes2" }
+        if bundleID.hasSuffix(".note-s3") { return "notes3" }
+        if bundleID == "com.kdt.livecontainer" { return "livecontainer" }
+        return "notes"
+    }
+
+    /// Nom lisible de la variante courante.
+    static var variantLabel: String {
+        switch variantID {
+        case "notes2": return "Note's 2"
+        case "notes3": return "Note's 3"
+        case "livecontainer": return "Note's (LiveContainer)"
+        default: return "Note's"
+        }
+    }
+
     /// Port préféré de cette variante (8200 est laissé au runner iCTRL).
     static var preferredPort: UInt16 {
-        switch SurvieCoordinator.variantID {
+        switch variantID {
         case "notes2": return 8211
         case "notes3": return 8221
         case "livecontainer": return 8231
@@ -483,7 +502,7 @@ final class AutomationServer: ObservableObject {
             response = Self.jsonResponse([
                 "ok": true,
                 "app": "Note's",
-                "variant": SurvieCoordinator.variantID,
+                "variant": Self.variantID,
                 "server_port": Int(port),
                 "remote": "/remote",
                 "lan_enabled": allowLAN,
@@ -536,12 +555,11 @@ final class AutomationServer: ObservableObject {
         [
             "name": "notes-ictrl",
             "app": "Note's",
-            "variant": SurvieCoordinator.variantID,
+            "variant": Self.variantID,
             "transport": "HTTP local 127.0.0.1:\(port) et réseau local (Wi-Fi, si activé) — interface /remote",
             "auth": "en-tête X-Notes-Token ou ?token=… (sauf GET /, /remote, /favicon.ico, /health, /ictrl/runner.ipa)",
             "endpoints": ["GET /", "GET /remote", "GET /health", "GET /schema", "GET /screenshot.png", "GET /ictrl/runner.ipa", "POST /rpc"],
             "methods": [
-                ["name": "survie.state", "params": [String: Any]()],
                 ["name": "device.status", "params": [String: Any]()],
                 ["name": "screenshot", "params": [String: Any]()],
                 ["name": "orientation.get", "params": [String: Any]()],
@@ -602,17 +620,14 @@ final class AutomationServer: ObservableObject {
             let info = Bundle.main.infoDictionary ?? [:]
             return [
                 "app": "Note's",
-                "variant": SurvieCoordinator.variantID,
-                "variant_label": SurvieCoordinator.ownLabel,
+                "variant": Self.variantID,
+                "variant_label": Self.variantLabel,
                 "bundle_id": Bundle.main.bundleIdentifier ?? "",
                 "version": info["CFBundleShortVersionString"] as? String ?? "",
                 "build": info["CFBundleVersion"] as? String ?? "",
                 "server_port": Int(port),
                 "remote": "/remote",
-                "survie": SurvieCoordinator.shared.isSessionActive,
             ]
-        case "survie.state":
-            return SurvieCoordinator.shared.snapshot()
         case "orientation.get":
             let value = try AutomationEngine.shared.queue.sync { try engine.orientation() }
             return ["orientation": Int(value), "label": AutomationEngine.orientationLabel(value)]

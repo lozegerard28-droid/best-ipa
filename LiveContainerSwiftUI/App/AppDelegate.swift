@@ -7,8 +7,6 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
-        // Survie multi-instance : rejoint une session GPS active d'une autre variante Note's.
-        SurvieCoordinator.shared.activate()
         // Serveur local iCTRL (127.0.0.1 + Wi-Fi, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables (y compris depuis un ordinateur du même réseau).
         AutomationServer.shared.start()
@@ -70,8 +68,6 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
             DispatchQueue.main.async {
                 for url in urls {
                     if PairingFileStore.handleIncomingURL(url) {
-                        DataManager.shared.model.selectedTab = .tools
-                    } else if SurvieCoordinator.shared.handleIncomingURL(url) {
                         DataManager.shared.model.selectedTab = .tools
                     }
                 }

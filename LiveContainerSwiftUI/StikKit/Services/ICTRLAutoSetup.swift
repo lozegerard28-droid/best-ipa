@@ -54,7 +54,7 @@ final class ICTRLAutoSetup {
 
     private init() {}
 
-    /// Appelé au lancement de Note's (AppDelegate), comme SurvieCoordinator.activate().
+    /// Appelé au lancement de Note's (AppDelegate).
     func activate() {
         if Thread.isMainThread {
             activateOnMain()

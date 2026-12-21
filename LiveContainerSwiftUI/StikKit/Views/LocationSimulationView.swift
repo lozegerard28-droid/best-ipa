@@ -1330,7 +1330,7 @@ struct LocationSimulationView: View {
             Button("Autoriser quand l'app est active") { requestDeviceLocation(preferAlways: false) }
             Button("Ne pas autoriser", role: .cancel) { }
         } message: {
-            Text("Note's utilise ta position pour centrer la carte de simulation GPS. « Toujours autoriser » permet aussi la localisation en arrière-plan (survie de la simulation) ; iOS confirme ton choix juste après.")
+            Text("Note's utilise ta position pour centrer la carte de simulation GPS. « Toujours autoriser » permet aussi la localisation en arrière-plan (continuité de la simulation) ; iOS confirme ton choix juste après.")
         }
         .onChange(of: focusedSearchField) { field in
             if pendingSearchSubmission?.field != field {
@@ -2299,7 +2299,6 @@ struct LocationSimulationView: View {
             beginBackgroundTask()
             LocationSimulationSession.shared.clearRoute()
             startResendLoop(with: coord)
-            SurvieCoordinator.shared.beginLocalHold(latitude: coord.latitude, longitude: coord.longitude)
         }
     }
 
@@ -2331,13 +2330,6 @@ struct LocationSimulationView: View {
             routePlaybackCoordinate = firstCoordinate
             playbackSpeed.reset()
             startRoutePlayback(routeID: routeID, speedPlan: speedPlan)
-            SurvieCoordinator.shared.beginLocalRoute(
-                samples: routePlaybackSamples.map {
-                    [$0.coordinate.latitude, $0.coordinate.longitude, $0.delayFromPrevious, $0.distanceAlongRoute]
-                },
-                totalDistance: routePlaybackSamples.last?.distanceAlongRoute ?? routePlan.distance,
-                travelMode: travelMode.rawValue
-            )
         }
     }
 
@@ -2387,7 +2379,6 @@ struct LocationSimulationView: View {
 
     private func clear() {
         guard pairingExists, !isBusy else { return }
-        SurvieCoordinator.shared.endLocalSession()
         cancelRoutePlayback(resetMarker: true)
         stopResendLoop()
         LocationSimulationSession.shared.clearRoute()
@@ -3055,13 +3046,6 @@ struct LocationSimulationView: View {
                         let progress = sample.distanceAlongRoute / totalDistance
                         LocationSimulationSession.shared.updateCoordinate(sample.coordinate, progress: progress)
                     }
-                    SurvieCoordinator.shared.updateRouteProgress(
-                        index: index,
-                        coordinate: sample.coordinate,
-                        elapsed: simulatedElapsed,
-                        trimFactor: trimFactor,
-                        multiplier: multiplier
-                    )
                 }
             }
 

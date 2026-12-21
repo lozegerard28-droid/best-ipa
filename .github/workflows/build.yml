@@ -349,16 +349,11 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.9.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL)")
-          # 2.9.1 : variantes (Note's 2 / Note's 3 publiées ensemble) + détection des Note's installés.
-          for marker in ("Note's installés".encode(), b"notes2", b"notes3", b"livecontainer"):
+          # 2.9.1 : variantes (Note's 2 / Note's 3 publiées ensemble) + section Multiples Note's (téléchargement des variantes).
+          for marker in ("Multiples Note's".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3", "Recherche du lien actuel dans la source".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.9.1 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.9.1 OK — variantes Note's 2 / Note's 3 + détection multi-instance")
-          # 2.9.2 : survie multi-instance (session partagée App Group, lease, reprise GPS).
-          for marker in ("Survie multi-instance".encode(), b"survie?id=", "Reprise sur ".encode(), b"session.json", "Secours actif".encode()):
-              if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR 2.9.2 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.9.2 OK — survie multi-instance (GPS tenu / itinéraire repris)")
+          print("guard 2.9.1 OK — variantes Note's 2 / Note's 3 + section Multiples Note's")
           # 2.10.0 : moteur iCTRL (capture, apps, processus, orientation), serveur local 8200 + jeton, macros notes.macro/1.
           for marker in ("Moteur iCTRL".encode(), "127.0.0.1:8200".encode(), b"X-Notes-Token", b"notes.macro/1", "Macros iCTRL".encode(), b"macro.run", b"app_service_launch_app", b"screenshot_client_take_screenshot"):
               if marker not in fw_binary:
@@ -369,21 +364,21 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.10.1 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.10.1 OK — TL Java : lancement à la taille finale + compositeur à la taille de la vue")
-          # 2.11.0 : serveur local automatique + interface /remote (Safari) + macros enregistrées depuis /remote + panneau survie dans le menu de base d'Outils.
-          for marker in (b"NOTES_REMOTE_UI_V1", b"/remote", "Ouvrir /remote".encode(), b"Enregistrer la macro", "Registre partagé".encode(), "Survie multi-instance".encode(), b"survie.state", "fichier d'appairage importé".encode()):
+          # 2.11.0 : serveur local automatique + interface /remote (Safari) + macros enregistrées depuis /remote.
+          for marker in (b"NOTES_REMOTE_UI_V1", b"/remote", "Ouvrir /remote".encode(), b"Enregistrer la macro"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.11.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.11.0 OK — serveur local auto + /remote + macros via /remote + survie dans Outils")
+          print("guard 2.11.0 OK — serveur local auto + /remote + macros via /remote")
           # 3.0.0 : barre blanche au bord de l'app (TL Java) — l'overlay ne masque plus la frame de l'app hors du trou de la surface + trace notes.tl.view.v4.
           for marker in (b"notes.tl.view.v4", b"uniform vec4 u_cut", "bande effacee %d px (gauche %d, droite %d)".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.0.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.0.0 OK — TL Java : bande blanche effacée hors du trou de la surface + trace notes.tl.view.v4")
-          # 3.1.0 : touchers/glissements/saisie/arbre via le moteur iCTRL (runner XCUITest relayé) + survie multi-instance par relais local.
-          for marker in (b"ictrl-v1|mac", b"ictrl-v1|enc-req", b"ictrl-v1|enc-resp", b"notes.ictrl.key", b"/whoami", b"/survie/session", b"/survie/who", "Relais local (127.0.0.1:".encode(), b"ictrl.call", b"ictrl.status", "Moteur iCTRL (touchers, arbre, saisie)".encode()):
+          # 3.1.0 : touchers/glissements/saisie/arbre via le moteur iCTRL (runner XCUITest relayé).
+          for marker in (b"ictrl-v1|mac", b"ictrl-v1|enc-req", b"ictrl-v1|enc-resp", b"notes.ictrl.key", b"/whoami", b"ictrl.call", b"ictrl.status", "Moteur iCTRL (touchers, arbre, saisie)".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.1.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 3.1.0 OK — moteur iCTRL relayé (touchers, arbre, saisie) + relais local de la survie multi-instance")
+          print("guard 3.1.0 OK — moteur iCTRL relayé (touchers, arbre, saisie)")
           # 3.2.0 : runner iCTRL embarqué (IPA incluse dans Note's, servie sur 127.0.0.1, installée via SideStore) + montage de la DDI.
           runner_member = "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa"
           if runner_member not in names:
@@ -521,7 +516,7 @@ jobs:
           print("guard 3.5.3 OK — /remote joignable depuis le Wi-Fi (réglage + lien + jeton), port 8201 distingué de 8200")
           PYEOF
 
-      - name: Guard — 3.5.4 (noms d'apps, téléchargement + partage, retour auto, reprise du secours)
+      - name: Guard — 3.5.4 (noms d'apps, téléchargement + partage)
         run: |
           python3 - <<'PYEOF'
           import zipfile, plistlib
@@ -543,13 +538,13 @@ jobs:
           if bad:
               raise SystemExit("NOM D'APP : InfoPlist.strings non réécrits (nom identique pour tous les Note's) : " + ", ".join(bad[:5]))
           fw_binary = z.read(app + "Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in (b"survie/pairing", b"survie-retour", "Fichier d'appairage re\u00e7u \u2014 secours pr\u00eat".encode(), "retour automatique vers".encode(), b"https://anonymousdev-1.pages.dev/apps.json", "Recherche du lien actuel dans la source".encode(), "IPA pr\u00eat : ".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3"):
+          for marker in (b"https://anonymousdev-1.pages.dev/apps.json", "Recherche du lien actuel dans la source".encode(), "IPA pr\u00eat : ".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.5.4 absent du framework : " + marker.decode("utf-8", "replace"))
           old_link = b"github.com/anonymousdev-1/Note-s/releases/latest/download/Notes-2.ipa"
           if old_link in fw_binary or b"github.com/anonymousdev-1/Note-s/releases/latest/download/Notes-3.ipa" in fw_binary:
               raise SystemExit("ANCIEN LIEN GITHUB ENCORE PRESENT dans le framework (liens morts)")
-          print("guard 3.5.4 OK — " + str(len(strings)) + " InfoPlist.strings = " + display_name + " ; telechargement apps.json + feuille de partage ; retour auto ; appairage du secours par relais")
+          print("guard 3.5.4 OK — " + str(len(strings)) + " InfoPlist.strings = " + display_name + " ; telechargement apps.json + feuille de partage")
           PYEOF
 
       - name: Guard — 3.5.5 (mode runner — configuration XCTest active, découverte du test, repli appel direct)
@@ -592,9 +587,29 @@ jobs:
           modes = info.get("UIBackgroundModes", [])
           if "continuous" not in modes:
               raise SystemExit("MODE continuous absent de UIBackgroundModes : " + repr(modes))
-          if info.get("CFBundleShortVersionString") != "3.5.7" or str(info.get("CFBundleVersion")) != "293":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 5, 7) or int(str(info.get("CFBundleVersion", "0"))) < 293:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           print("guard 3.5.7 OK — assertion anti-suspension BKSProcessAssertion + garde de suspend() + mode continuous + notifications + journal iCTRL recopié")
+          PYEOF
+
+      - name: Guard — 3.5.8 (survie multi-instance supprimée — aucun marqueur de survie dans le framework)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for forbidden in (b"SurvieCoordinator", b"SurvieRelay", b"survie.state", b"survie/pairing", b"survie?id=", b"survie-retour", b"/survie/", b"session.json", b"notes.survie.relay", b"Survie : session", "Registre partagé".encode(), "Secours actif".encode(), "Reprise sur ".encode(), "retour automatique vers".encode(), "secours prêt".encode(), "Relais local (127.0.0.1:".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("SURVIE : marqueur encore présent dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.5.8" or str(info.get("CFBundleVersion")) != "294":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.5.8 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.5.8 OK — survie multi-instance supprimée (aucun marqueur), /remote, Multiples Note's et variantes conservés")
           PYEOF
 
       - name: Upload Artifact

@@ -214,13 +214,6 @@ struct LCTabView: View {
             return
         }
 
-        // Survie multi-instance : `…://survie?id=…` réveille une variante Note's
-        // pour qu'elle tienne la session GPS si l'app propriétaire est tuée.
-        if SurvieCoordinator.shared.handleIncomingURL(url) {
-            sharedModel.selectedTab = .tools
-            return
-        }
-
         repeat {
             if url.isFileURL {
                 sharedModel.selectedTab = .apps

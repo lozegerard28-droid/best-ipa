@@ -15,8 +15,7 @@
 //    → SideStore) et « Monter la DDI » (ictrl.mount → tunnel StikKit) ;
 //  - enregistrement de macro : la case « Enregistrer la macro » ajoute chaque
 //    action au brouillon (notes.macro/1), puis « Enregistrer la macro » l'envoie
-//    au serveur (macro.save) ; lancer / arrêter (macro.run / macro.stop) ;
-//  - état de la survie multi-instance (survie.state).
+//    au serveur (macro.save) ; lancer / arrêter (macro.run / macro.stop).
 //
 //  Le jeton se lit dans l'URL (?token=…) ou se saisit une fois (mémorisé dans
 //  le stockage local de Safari). Toutes les requêtes /rpc et /screenshot.png
@@ -164,11 +163,6 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     <p id="savedInfo" class="mut"></p>
   </div>
 
-  <div class="card">
-    <h2>Survie multi-instance</h2>
-    <pre id="survie"></pre>
-    <div class="row" style="margin-top:6px"><button id="btnCopySurvie">Copier l'état</button></div>
-  </div>
 </main>
 <div id="toast" class="toast"></div>
 <script>
@@ -478,25 +472,12 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     runNamed(name);
   }
 
-  /* ---- État (journal + survie) ---- */
+  /* ---- État (journal + iCTRL) ---- */
   function poll() {
     if (!token) return;
     rpc("macro.status").then(function (st) {
       var tail = (st.log_tail || []).slice(-6).join("\n");
       $("log").textContent = (st.running ? ("▶ " + (st.name || "") + " — itération " + st.iteration + "\n") : "") + tail;
-      return rpc("survie.state");
-    }).then(function (sv) {
-      var lines = [];
-      lines.push("Variante : " + (sv.variant_label || sv.variant));
-      lines.push("Registre : " + (sv.registry || "?"));
-      if (sv.active) {
-        lines.push("Session : " + (sv.kind || "?") + " — pilote " + (sv.owner || "?") + " — rôle " + (sv.role || "?"));
-      } else {
-        lines.push("Session : aucune");
-      }
-      if (sv.peers && sv.peers.length) lines.push("Secours actifs : " + sv.peers.join(", "));
-      if (sv.last_event) lines.push(sv.last_event);
-      $("survie").textContent = lines.join("\n");
       return rpc("ictrl.status");
     }).then(function (st) {
       icApply(st);
@@ -576,7 +557,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   $("btnIcTree").onclick = icTree;
   $("btnIcClearTree").onclick = function () { $("icTree").textContent = ""; };
 
-  /* ---- Copier : arbre, journal de macro, état de survie ---- */
+  /* ---- Copier : arbre, journal de macro ---- */
   function copyText(text, label) {
     var value = (text || "").trim();
     if (!value) { toast("Rien à copier"); return; }
@@ -593,7 +574,6 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   }
   $("btnCopyTree").onclick = function () { copyText($("icTree").textContent, "arbre d'accessibilité"); };
   $("btnCopyLog").onclick = function () { copyText($("log").textContent, "journal"); };
-  $("btnCopySurvie").onclick = function () { copyText($("survie").textContent, "état de survie"); };
 
   updateDraftUI();
   connect();

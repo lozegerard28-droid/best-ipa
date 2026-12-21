@@ -4,9 +4,8 @@
 //
 //  Écran « Contrôle à distance (iCTRL) » de l'onglet Outils.
 //  2.9.0 : sonde du socle natif — 2.9.1 : variantes installées —
-//  2.9.2 : survie multi-instance — 2.10.0 : moteur, serveur local, macros.
-//  2.11.0 : serveur local automatique + interface /remote (Safari) ; la survie
-//  multi-instance a son propre écran dans le menu de base d'Outils.
+//  2.10.0 : moteur, serveur local, macros.
+//  2.11.0 : serveur local automatique + interface /remote (Safari).
 //  3.1.0 : relais vers le moteur iCTRL (runner XCUITest installé à côté) :
 //  touchers, glissements, saisie, arbre d'accessibilité ; port du serveur
 //  local par variante (8201, 8211, 8221, 8231).
