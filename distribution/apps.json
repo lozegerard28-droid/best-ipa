@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.6",
+          "buildVersion": "292",
+          "date": "2026-12-21T18:55:00Z",
+          "localizedDescription": "**Note's 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier + itinéraires) et popup localisation « Toujours autoriser »\n\n• Télécharger une carte dans Simulation GPS enregistre maintenant TOUTES les données nécessaires pour que l'itinéraire et la simulation de position marchent en mode avion : toutes les tuiles de la zone sur toute la plage de zoom (aucune troncature, zoom jusqu'à 17, sur-zoom et sous-zoom automatiques au-delà), le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, accès, limitations de vitesse) téléchargé par secteurs et stocké dans routing.bin à côté des tuiles.\n• Itinéraires voiture, à pied et détours « distance minimale » calculés hors ligne par un moteur A* intégré quand OSRM ou MapKit sont injoignables (le trajet OSRM reste prioritaire en ligne) ; limitations de vitesse servies depuis la carte hors ligne quand Overpass est injoignable.\n• Bouton « Compléter » sur une zone déjà téléchargée pour ajouter les tuiles manquantes et le réseau routier.\n• Popup de localisation : « Toujours autoriser » (requestAlwaysAuthorization) et « Autoriser quand l'app est active » (requestWhenInUseAuthorization), avec texte d'usage « Toujours autoriser » en français ; iOS affiche ensuite son propre choix.\n• Limites : 2600 tuiles et 500 km² par zone (36 secteurs Overpass). Contenu 3.5.5 conservé.\n\nNon testé sur iPhone ; build CI verte 4/4.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.6.ipa",
+          "size": 107583986,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.5",
           "buildVersion": "291",
           "date": "2026-12-21T13:47:00Z",
@@ -533,11 +542,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.5",
-      "versionDate": "2026-12-21T13:47:00Z",
-      "versionDescription": "**Note's 3.5.5** (291) — mode runner SP-1 corrigé (cause de la suite vide trouvée)\n\n• CAUSE : sur iOS 26/27, XCTestSuite testSuiteForBundlePath: appelé sans configuration active rend une suite VIDE — le test testStartServer n'était jamais exécuté et le port 8200 restait muet. Le module officiel est sain (sha256 vérifié).\n• CORRECTIF : configuration XCTest active posée explicitement (bundle, module, app cible, mode UI), filtre sur le test testStartServer, création de la suite par toutes les voies possibles (première non vide retenue), appel direct du test en dernier recours, et diagnostic enrichi : classes XCTest disponibles, invocations, chaque voie tentée avec compte de tests, journal debug XCTest.\n• Relance « Démarrer le mode runner (SP-1) » : le diagnostic doit maintenant montrer « configuration XCTest prête », « suite XCTest […] : 1 test(s) », « testStartServer » — puis /whoami → « Autoriser » → toucher. Si échec : Exporter → .txt (le diagnostic dit maintenant exactement où ça bloque).\n• Tout le reste est conservé : noms d'apps, téléchargement/partage des IPA, retour auto survie, appairage par relais, Wi-Fi, Copier/Exporter, GPS exact.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.5.ipa",
-      "size": 107467691
+      "version": "3.5.6",
+      "versionDate": "2026-12-21T18:55:00Z",
+      "versionDescription": "**Note's 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier + itinéraires) et popup localisation « Toujours autoriser »\n\n• Télécharger une carte dans Simulation GPS enregistre maintenant TOUTES les données nécessaires pour que l'itinéraire et la simulation de position marchent en mode avion : toutes les tuiles de la zone sur toute la plage de zoom (aucune troncature, zoom jusqu'à 17, sur-zoom et sous-zoom automatiques au-delà), le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, accès, limitations de vitesse) téléchargé par secteurs et stocké dans routing.bin à côté des tuiles.\n• Itinéraires voiture, à pied et détours « distance minimale » calculés hors ligne par un moteur A* intégré quand OSRM ou MapKit sont injoignables (le trajet OSRM reste prioritaire en ligne) ; limitations de vitesse servies depuis la carte hors ligne quand Overpass est injoignable.\n• Bouton « Compléter » sur une zone déjà téléchargée pour ajouter les tuiles manquantes et le réseau routier.\n• Popup de localisation : « Toujours autoriser » (requestAlwaysAuthorization) et « Autoriser quand l'app est active » (requestWhenInUseAuthorization), avec texte d'usage « Toujours autoriser » en français ; iOS affiche ensuite son propre choix.\n• Limites : 2600 tuiles et 500 km² par zone (36 secteurs Overpass). Contenu 3.5.5 conservé.\n\nNon testé sur iPhone ; build CI verte 4/4.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.6.ipa",
+      "size": 107583986
     },
     {
       "name": "Note's 2",
@@ -549,12 +558,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.5",
-      "versionDate": "2026-12-21T13:47:00Z",
-      "versionDescription": "**Note's 2 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.5.ipa",
-      "size": 107451034,
+      "version": "3.5.6",
+      "versionDate": "2026-12-21T18:55:00Z",
+      "versionDescription": "**Note's 2 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.6.ipa",
+      "size": 107567329,
       "versions": [
+        {
+          "version": "3.5.6",
+          "buildVersion": "292",
+          "date": "2026-12-21T18:55:00Z",
+          "localizedDescription": "**Note's 2 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.6.ipa",
+          "size": 107567329,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.5",
           "buildVersion": "291",
@@ -693,12 +711,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.5",
-      "versionDate": "2026-12-21T13:47:00Z",
-      "versionDescription": "**Note's 3 3.5.5** (291) — mode runner SP-1 corrigé (suite XCTest vide : configuration explicite + appel direct du test en dernier recours, diagnostic enrichi). Contenu 3.5.4 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.5.ipa",
-      "size": 107450942,
+      "version": "3.5.6",
+      "versionDate": "2026-12-21T18:55:00Z",
+      "versionDescription": "**Note's 3 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.6.ipa",
+      "size": 107568029,
       "versions": [
+        {
+          "version": "3.5.6",
+          "buildVersion": "292",
+          "date": "2026-12-21T18:55:00Z",
+          "localizedDescription": "**Note's 3 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.6.ipa",
+          "size": 107568029,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.5",
           "buildVersion": "291",
