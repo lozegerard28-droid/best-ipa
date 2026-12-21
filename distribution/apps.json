@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.5.7",
+          "buildVersion": "293",
+          "date": "2026-12-21T20:25:00Z",
+          "localizedDescription": "**Note's 3.5.7** (293) — mode runner SP-1 : Note's reste éveillé en arrière-plan comme le runner XCTest officiel\n\n• Cause du blocage « Démarrage de testStartServer… · port 8200 : en attente » : iCTRL met son application en arrière-plan (UIApplication suspend) dès le chargement du module, et iOS suspendait Note's — serveur 8200, sonde et diagnostic gelés.\n• Note's prend maintenant la même assertion anti-suspension que le runner XCTest officiel : BKSProcessAssertion(flags=1 PreventSuspend, reason=4) pour son propre PID, tâche de fond UIKit (beginBackgroundTask, correctement terminée à l'expiration) et mode d'arrière-plan continu (UIBackgroundModes = continuous) dans l'Info.plist.\n• Garde de -[UIApplication suspend] : l'appel d'iCTRL est journalisé ; il n'est transmis que si l'assertion anti-suspension est valide, sinon Note's reste au premier plan pour garder le serveur 8200 en vie. L'assertion est recréée si elle devient invalide et libérée en cas d'échec.\n• Notifications : Note's demande l'autorisation avant le test (indispensable pour approuver l'association iCTRL depuis la notification « Autoriser ») et indique clairement si elle est refusée.\n• Diagnostic : toutes les lignes sont conservées même quand le thread principal est occupé ; le journal persisté d'iCTRL (Library/Logs/iCTRL/ictrl-AAAA-MM-JJ.log) est recopié en direct (préfixe « iCTRL › »), les passages arrière-plan/premier plan sont notés et la sonde du port 8200 attend jusqu'à 5 minutes.\n• Contenu 3.5.6 conservé (carte hors ligne complète, itinéraires hors ligne, popup localisation).\n\nNon testé sur iPhone (pas d'iPhone ni de Xcode dans l'environnement de build) ; compilation et garde 3.5.7 vérifiées par la CI.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.7.ipa",
+          "size": 107602467,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.6",
           "buildVersion": "292",
           "date": "2026-12-21T18:55:00Z",
@@ -542,11 +551,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.6",
-      "versionDate": "2026-12-21T18:55:00Z",
-      "versionDescription": "**Note's 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier + itinéraires) et popup localisation « Toujours autoriser »\n\n• Télécharger une carte dans Simulation GPS enregistre maintenant TOUTES les données nécessaires pour que l'itinéraire et la simulation de position marchent en mode avion : toutes les tuiles de la zone sur toute la plage de zoom (aucune troncature, zoom jusqu'à 17, sur-zoom et sous-zoom automatiques au-delà), le réseau routier OpenStreetMap complet (rues, chemins, sens uniques, accès, limitations de vitesse) téléchargé par secteurs et stocké dans routing.bin à côté des tuiles.\n• Itinéraires voiture, à pied et détours « distance minimale » calculés hors ligne par un moteur A* intégré quand OSRM ou MapKit sont injoignables (le trajet OSRM reste prioritaire en ligne) ; limitations de vitesse servies depuis la carte hors ligne quand Overpass est injoignable.\n• Bouton « Compléter » sur une zone déjà téléchargée pour ajouter les tuiles manquantes et le réseau routier.\n• Popup de localisation : « Toujours autoriser » (requestAlwaysAuthorization) et « Autoriser quand l'app est active » (requestWhenInUseAuthorization), avec texte d'usage « Toujours autoriser » en français ; iOS affiche ensuite son propre choix.\n• Limites : 2600 tuiles et 500 km² par zone (36 secteurs Overpass). Contenu 3.5.5 conservé.\n\nNon testé sur iPhone ; build CI verte 4/4.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.6.ipa",
-      "size": 107583986
+      "version": "3.5.7",
+      "versionDate": "2026-12-21T20:25:00Z",
+      "versionDescription": "**Note's 3.5.7** (293) — mode runner SP-1 : Note's reste éveillé en arrière-plan comme le runner XCTest officiel\n\n• Cause du blocage « Démarrage de testStartServer… · port 8200 : en attente » : iCTRL met son application en arrière-plan (UIApplication suspend) dès le chargement du module, et iOS suspendait Note's — serveur 8200, sonde et diagnostic gelés.\n• Note's prend maintenant la même assertion anti-suspension que le runner XCTest officiel : BKSProcessAssertion(flags=1 PreventSuspend, reason=4) pour son propre PID, tâche de fond UIKit (beginBackgroundTask, correctement terminée à l'expiration) et mode d'arrière-plan continu (UIBackgroundModes = continuous) dans l'Info.plist.\n• Garde de -[UIApplication suspend] : l'appel d'iCTRL est journalisé ; il n'est transmis que si l'assertion anti-suspension est valide, sinon Note's reste au premier plan pour garder le serveur 8200 en vie. L'assertion est recréée si elle devient invalide et libérée en cas d'échec.\n• Notifications : Note's demande l'autorisation avant le test (indispensable pour approuver l'association iCTRL depuis la notification « Autoriser ») et indique clairement si elle est refusée.\n• Diagnostic : toutes les lignes sont conservées même quand le thread principal est occupé ; le journal persisté d'iCTRL (Library/Logs/iCTRL/ictrl-AAAA-MM-JJ.log) est recopié en direct (préfixe « iCTRL › »), les passages arrière-plan/premier plan sont notés et la sonde du port 8200 attend jusqu'à 5 minutes.\n• Contenu 3.5.6 conservé (carte hors ligne complète, itinéraires hors ligne, popup localisation).\n\nNon testé sur iPhone (pas d'iPhone ni de Xcode dans l'environnement de build) ; compilation et garde 3.5.7 vérifiées par la CI.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.7.ipa",
+      "size": 107602467
     },
     {
       "name": "Note's 2",
@@ -558,12 +567,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.6",
-      "versionDate": "2026-12-21T18:55:00Z",
-      "versionDescription": "**Note's 2 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.6.ipa",
-      "size": 107567329,
+      "version": "3.5.7",
+      "versionDate": "2026-12-21T20:25:00Z",
+      "versionDescription": "**Note's 2 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.7.ipa",
+      "size": 107585858,
       "versions": [
+        {
+          "version": "3.5.7",
+          "buildVersion": "293",
+          "date": "2026-12-21T20:25:00Z",
+          "localizedDescription": "**Note's 2 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 2 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.7.ipa",
+          "size": 107585858,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.6",
           "buildVersion": "292",
@@ -711,12 +729,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.6",
-      "versionDate": "2026-12-21T18:55:00Z",
-      "versionDescription": "**Note's 3 3.5.6** (292) — carte hors ligne complète (tuiles + réseau routier OSM + itinéraires hors ligne) et popup localisation « Toujours autoriser » / « Autoriser quand l'app est active ». Contenu 3.5.5 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.6.ipa",
-      "size": 107568029,
+      "version": "3.5.7",
+      "versionDate": "2026-12-21T20:25:00Z",
+      "versionDescription": "**Note's 3 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.7.ipa",
+      "size": 107585711,
       "versions": [
+        {
+          "version": "3.5.7",
+          "buildVersion": "293",
+          "date": "2026-12-21T20:25:00Z",
+          "localizedDescription": "**Note's 3 3.5.7** (293) — mode runner SP-1 : maintien en arrière-plan comme le runner XCTest (BKSProcessAssertion + garde de suspend() + mode continuous), autorisation des notifications avant le test, journal iCTRL persisté recopié dans le diagnostic et sonde 8200 prolongée à 5 minutes. Contenu 3.5.6 conservé. Installez Note's 3 EN PLUS de Note's pour la survie multi-instance.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.7.ipa",
+          "size": 107585711,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.6",
           "buildVersion": "292",
