@@ -452,14 +452,7 @@ final class SurvieCoordinator: ObservableObject {
         for target in Self.wakeTargets {
             guard let probe = URL(string: target.scheme + "://") else { continue }
             guard UIApplication.shared.canOpenURL(probe) else { continue }
-            var components = URLComponents()
-            components.scheme = target.scheme
-            components.host = "survie"
-            components.queryItems = [
-                URLQueryItem(name: "id", value: sessionID),
-                URLQueryItem(name: "ret", value: back)
-            ]
-            guard let url = components.url else { continue }
+            guard let url = URL(string: target.scheme + "://survie?id=" + sessionID + "&ret=" + back) else { continue }
             if delay <= 0 {
                 UIApplication.shared.open(url, options: [:], completionHandler: nil)
             } else {
