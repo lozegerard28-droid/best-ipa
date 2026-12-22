@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.6.0",
+          "buildVersion": "296",
+          "date": "2026-12-22T12:16:00Z",
+          "localizedDescription": "**Note's 3.6.0** (296) — barre blanche au bord des apps Android : correctif et diagnostic\n\n• Insets latéraux : en portrait, le translation layer force les insets de côté à zéro. Un inset latéral resté d'un affichage en paysage rétrécissait le contenu de l'app Android et laissait le fond de fenêtre blanc visible au bord (la barre blanche).\n• Journal : les insets système envoyés à l'app Java sont tracés (« insets système à l'app Java … px (côtés à 0 en portrait) ») et la ligne notes.tl.view.v4 donne aussi les insets reçus de l'iPhone et les bords de l'image de l'app (largeur de la bande unie au bord gauche et au bord droit, couleur en hexadécimal, largeur à mi-hauteur).\n\nNon testé sur iPhone ; compilation et garde 3.6.0 vérifiées par la CI.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.6.0.ipa",
+          "size": 107484120,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.5.9",
           "buildVersion": "295",
           "date": "2026-12-21T23:49:00Z",
@@ -569,11 +578,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.5.9",
-      "versionDate": "2026-12-21T23:49:00Z",
-      "versionDescription": "**Note's 3.5.9** (295) — lancement des APK réparé + écran Nouveautés limité à la version en cours\n\n• Lancement des APK : l'écran Lancer ne reste plus coincé sur « JIT (si besoin) : En cours… ». L'attente de l'aide JIT se fondait sur le drapeau CS_DEBUGGED, qui reste posé après un premier attachement (JIT activé dans Outils, au lancement de l'app ou lors d'un essai précédent) : la région JIT de 256 Mio était demandée avant l'attache de l'aide et n'était jamais préparée. Note's attend maintenant la réponse réelle de l'aide JIT (sonde brk #0x69) avant de demander la région, puis se détache proprement. En cas d'échec réel, le message demande de redémarrer Note's avant de réessayer.\n• Écran Nouveautés : il n'affiche plus que les nouveautés et modifications de la version en cours, au lieu de tout l'historique depuis la 2.8.4.\n\nNon testé sur iPhone ; compilation et garde 3.5.9 vérifiées par la CI.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.5.9.ipa",
-      "size": 107482732
+      "version": "3.6.0",
+      "versionDate": "2026-12-22T12:16:00Z",
+      "versionDescription": "**Note's 3.6.0** (296) — barre blanche au bord des apps Android : correctif et diagnostic\n\n• Insets latéraux : en portrait, le translation layer force les insets de côté à zéro. Un inset latéral resté d'un affichage en paysage rétrécissait le contenu de l'app Android et laissait le fond de fenêtre blanc visible au bord (la barre blanche).\n• Journal : les insets système envoyés à l'app Java sont tracés (« insets système à l'app Java … px (côtés à 0 en portrait) ») et la ligne notes.tl.view.v4 donne aussi les insets reçus de l'iPhone et les bords de l'image de l'app (largeur de la bande unie au bord gauche et au bord droit, couleur en hexadécimal, largeur à mi-hauteur).\n\nNon testé sur iPhone ; compilation et garde 3.6.0 vérifiées par la CI.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.6.0.ipa",
+      "size": 107484120
     },
     {
       "name": "Note's 2",
@@ -585,12 +594,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.9",
-      "versionDate": "2026-12-21T23:49:00Z",
-      "versionDescription": "**Note's 2 3.5.9** (295) — lancement des APK réparé (plus de blocage sur « JIT (si besoin) : En cours… » ; la région JIT attend la réponse réelle de l'aide JIT) et écran Nouveautés qui n'affiche que les nouveautés de la version en cours. Installez Note's 2 EN PLUS de Note's si tu veux les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.5.9.ipa",
-      "size": 107466022,
+      "version": "3.6.0",
+      "versionDate": "2026-12-22T12:16:00Z",
+      "versionDescription": "**Note's 2 3.6.0** (296) — barre blanche au bord des apps Android : insets latéraux nuls en portrait et journal enrichi (insets système + bords de l'image de l'app, ligne notes.tl.view.v4). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.6.0.ipa",
+      "size": 107467519,
       "versions": [
+        {
+          "version": "3.6.0",
+          "buildVersion": "296",
+          "date": "2026-12-22T12:16:00Z",
+          "localizedDescription": "**Note's 2 3.6.0** (296) — barre blanche au bord des apps Android : insets latéraux nuls en portrait et journal enrichi (insets système + bords de l'image de l'app, ligne notes.tl.view.v4). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.6.0.ipa",
+          "size": 107467519,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.9",
           "buildVersion": "295",
@@ -765,12 +783,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.5.9",
-      "versionDate": "2026-12-21T23:49:00Z",
-      "versionDescription": "**Note's 3 3.5.9** (295) — lancement des APK réparé (plus de blocage sur « JIT (si besoin) : En cours… » ; la région JIT attend la réponse réelle de l'aide JIT) et écran Nouveautés qui n'affiche que les nouveautés de la version en cours. Installez Note's 3 EN PLUS de Note's si tu veux les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.5.9.ipa",
-      "size": 107465936,
+      "version": "3.6.0",
+      "versionDate": "2026-12-22T12:16:00Z",
+      "versionDescription": "**Note's 3 3.6.0** (296) — barre blanche au bord des apps Android : insets latéraux nuls en portrait et journal enrichi (insets système + bords de l'image de l'app, ligne notes.tl.view.v4). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.6.0.ipa",
+      "size": 107467417,
       "versions": [
+        {
+          "version": "3.6.0",
+          "buildVersion": "296",
+          "date": "2026-12-22T12:16:00Z",
+          "localizedDescription": "**Note's 3 3.6.0** (296) — barre blanche au bord des apps Android : insets latéraux nuls en portrait et journal enrichi (insets système + bords de l'image de l'app, ligne notes.tl.view.v4). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.6.0.ipa",
+          "size": 107467417,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.5.9",
           "buildVersion": "295",
