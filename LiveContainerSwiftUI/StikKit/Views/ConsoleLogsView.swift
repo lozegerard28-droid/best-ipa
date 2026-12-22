@@ -40,79 +40,47 @@ struct ConsoleLogsView: View {
     }
 
     var body: some View {
-        NavigationView {
-            Group {
-                if selectedConsoleTab == .idevice {
-                    jitLogsPane
-                } else {
-                    syslogLogsPane
-                }
-            }
-            .navigationTitle("Console")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Picker("", selection: $selectedConsoleTab) {
-                        Text("App").tag(ConsoleTab.idevice)
-                        Text("System").tag(ConsoleTab.syslog)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 180)
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        if selectedConsoleTab == .idevice {
-                            Button("Refresh", systemImage: "arrow.clockwise") {
-                                Task { await loadIdeviceLogsAsync() }
-                            }
-                            Button("Clear", systemImage: "trash", role: .destructive) {
-                                logManager.clearLogs()
-                            }
-                            Button("Copy Logs", systemImage: "doc.on.doc") {
-                                copyJITLogs()
-                            }
-                            Button("Export Logs", systemImage: "square.and.arrow.up") {
-                                exportJITLogs()
-                            }
-                        } else {
-                            Button(syslogControlLabel, systemImage: syslogControlIcon) {
-                                toggleSyslogPlayback()
-                            }
-                            Button("Clear", systemImage: "trash", role: .destructive) {
-                                systemLogStream.clear()
-                            }
-                            Button("Copy Logs", systemImage: "doc.on.doc") {
-                                copySyslogToClipboard()
-                            }
-                            Button("Export Logs", systemImage: "square.and.arrow.up") {
-                                exportSyslog()
-                            }
-                            Button("Adjust Speed", systemImage: "slider.horizontal.3") {
-                                showingSyslogSpeedSelector = true
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                }
-            }
-            .alert(alertTitle, isPresented: $showingCustomAlert) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(alertMessage)
-            }
-            .confirmationDialog("Syslog Speed", isPresented: $showingSyslogSpeedSelector) {
-                ForEach(syslogIntervalOptions, id: \.self) { option in
-                    Button(intervalLabel(for: option)) {
-                        systemLogStream.updateInterval = option
-                    }
-                }
-                Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("Choose how quickly new relay entries appear.")
+        // Pas de NavigationView ici : la console est poussée dans le NavigationView
+        // de l'écran parent (Outils, mode runner). Deux NavigationView imbriqués
+        // rendaient le menu ⋯ du barreau inopérant sur iOS 26 (les items
+        // s'affichaient mais leur action ne partait pas) : les actions sont dans
+        // une barre de boutons visible dans l'écran (consoleActionBar).
+        Group {
+            if selectedConsoleTab == .idevice {
+                jitLogsPane
+            } else {
+                syslogLogsPane
             }
         }
-                .onDisappear {
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .navigationTitle("Console")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("", selection: $selectedConsoleTab) {
+                    Text("App").tag(ConsoleTab.idevice)
+                    Text("System").tag(ConsoleTab.syslog)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+            }
+        }
+        .alert(alertTitle, isPresented: $showingCustomAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(alertMessage)
+        }
+        .confirmationDialog("Syslog Speed", isPresented: $showingSyslogSpeedSelector) {
+            ForEach(syslogIntervalOptions, id: \.self) { option in
+                Button(intervalLabel(for: option)) {
+                    systemLogStream.updateInterval = option
+                }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Choose how quickly new relay entries appear.")
+        }
+        .onDisappear {
             systemLogStream.stop()
         }
         .onChange(of: systemLogStream.lastError) { newError in
@@ -122,7 +90,68 @@ struct ConsoleLogsView: View {
             }
         }
     }
-    
+
+    // MARK: - Barre d'actions dans l'écran (boutons simples, toujours cliquables)
+
+    private func consoleActionButton(_ title: String, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void) -> some View {
+        Button(role: role, action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+    }
+
+    private var appLogsActionBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                consoleActionButton("Refresh", systemImage: "arrow.clockwise") {
+                    Task { await loadIdeviceLogsAsync() }
+                }
+                consoleActionButton("Clear", systemImage: "trash", role: .destructive) {
+                    logManager.clearLogs()
+                }
+                consoleActionButton("Copy Logs", systemImage: "doc.on.doc") {
+                    copyJITLogs()
+                }
+                consoleActionButton("Export Logs", systemImage: "square.and.arrow.up") {
+                    exportJITLogs()
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+        }
+        .background(.bar)
+        .accessibilityIdentifier("console.actionBar")
+    }
+
+    private var syslogActionBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                consoleActionButton(syslogControlLabel, systemImage: syslogControlIcon) {
+                    toggleSyslogPlayback()
+                }
+                consoleActionButton("Clear", systemImage: "trash", role: .destructive) {
+                    systemLogStream.clear()
+                }
+                consoleActionButton("Copy Logs", systemImage: "doc.on.doc") {
+                    copySyslogToClipboard()
+                }
+                consoleActionButton("Export Logs", systemImage: "square.and.arrow.up") {
+                    exportSyslog()
+                }
+                consoleActionButton("Adjust Speed", systemImage: "slider.horizontal.3") {
+                    showingSyslogSpeedSelector = true
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+        }
+        .background(.bar)
+        .accessibilityIdentifier("console.actionBar")
+    }
+
     private var jitLogsPane: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -189,6 +218,7 @@ struct ConsoleLogsView: View {
                 stopLogCheckTimer()
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { appLogsActionBar }
     }
     
     private var syslogLogsPane: some View {
@@ -212,6 +242,9 @@ struct ConsoleLogsView: View {
             .padding(8)
             .background(.bar)
 
+            Divider()
+
+            syslogActionBar
             Divider()
 
             ScrollViewReader { proxy in

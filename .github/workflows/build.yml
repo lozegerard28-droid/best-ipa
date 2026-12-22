@@ -663,7 +663,7 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in (b"in a gap, shorter", b"xmem: the region is used as %zu MiB of its %zu", "Convertir en app partagée".encode(), "Rendre privée (cette app)".encode(), "Partage entre Note's".encode(), "Apps Android partagées entre Note's, Note's 2 et Note's 3".encode(), "Apps Android : région JIT placée bas, lancement réparé".encode()):
+          for marker in (b"in a gap, shorter", b"xmem: the region is used as %zu MiB of its %zu", "Convertir en app partagée".encode(), "Rendre privée (cette app)".encode(), "Partage entre Note's".encode(), "Apps Android partagées entre Note's, Note's 2 et Note's 3".encode(), "Apps Android : région JIT placée bas, lancement réparé".encode(), "Mode runner iCTRL : démarrage réparé et boutons de la console".encode(), b"console.actionBar"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.7.0 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Barre blanche au bord des apps Android".encode(), "Journal : insets système et bords de l'image de l'app".encode()):

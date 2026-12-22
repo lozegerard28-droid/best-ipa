@@ -1143,6 +1143,10 @@ final class ICTRLRunnerMode: ObservableObject {
             log("BKSProcessAssertion introuvable (AssertionServices).", error: true)
             return nil
         }
+        // `raw` (issu de +alloc, +1) appartient déjà à ARC : init rend le même
+        // objet avec le même +1, donc takeUnretainedValue() et pas
+        // takeRetainedValue() — sinon l'objet était libéré deux fois et
+        // l'assertion gardée devenait un pointeur mort (crash au démarrage).
         guard let raw = allocRaw(cls) else { return nil }
         let pid = Int32(getpid())
         let name = "Note's iCTRL runner" as NSString
@@ -1150,7 +1154,7 @@ final class ICTRLRunnerMode: ObservableObject {
         if let method = class_getInstanceMethod(cls, initSel) {
             typealias Fn = @convention(c) (AnyObject, Selector, Int32, UInt, UInt, NSString) -> Unmanaged<AnyObject>?
             let fn = unsafeBitCast(method_getImplementation(method), to: Fn.self)
-            if let obj = fn(raw, initSel, pid, 1, 4, name)?.takeRetainedValue() {
+            if let obj = fn(raw, initSel, pid, 1, 4, name)?.takeUnretainedValue() {
                 return obj
             }
         }
@@ -1158,7 +1162,7 @@ final class ICTRLRunnerMode: ObservableObject {
         if let method = class_getInstanceMethod(cls, handlerSel) {
             typealias Fn = @convention(c) (AnyObject, Selector, Int32, UInt, UInt, NSString, AnyObject?) -> Unmanaged<AnyObject>?
             let fn = unsafeBitCast(method_getImplementation(method), to: Fn.self)
-            if let obj = fn(raw, handlerSel, pid, 1, 4, name, nil)?.takeRetainedValue() {
+            if let obj = fn(raw, handlerSel, pid, 1, 4, name, nil)?.takeUnretainedValue() {
                 return obj
             }
         }
