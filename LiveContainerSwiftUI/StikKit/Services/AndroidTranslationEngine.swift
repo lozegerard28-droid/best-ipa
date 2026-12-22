@@ -295,7 +295,8 @@ final class AndroidTranslationEngine {
     /// Prépare l'app et rend son plan. Synchrone : appeler hors du fil principal.
     func prepare(for entry: AndroidLibraryEntry) -> PrepareOutcome {
         let fm = FileManager.default
-        let importDir = AndroidLibrary.shared.importDirectory
+        // Dossier du titre : privé (Documents/Android) ou partagé (groupe d'apps, app partagée).
+        let importDir = AndroidLibrary.shared.directory(for: entry)
         let source = importDir.appendingPathComponent(entry.fileName)
         guard fm.fileExists(atPath: source.path) else {
             return .failed("Fichier absent : \(entry.fileName). Réimporte l'APK.")

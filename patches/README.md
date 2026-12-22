@@ -34,7 +34,25 @@ Contenu (GPL-2.0-or-later, comme Husk ; sources modifiées distribuées ici pour
    opaque qui part du bord (minimum sur cinq rangées échantillonnées), sa largeur à mi-hauteur et
    la couleur du pixel de bord ; `notes.tl.view.v4` donne aussi les insets reçus de l'hôte
    (`insets hote l/t/r/b`) et ces bords (`bords overlay gauche … px #RRGGBB (mi-hauteur …), droite …`).
+5. `translation-layer-next/husk-tl-xmem.c` — région JIT placée bas (Note's 3.7.0, journal 3.6.0 :
+   `xmem: the writable view is 452903 MiB from the executable one and no address near it is free`,
+   puis `ld: the writable and executable views are … too far for adrp`, libcore sans natives et
+   `java.lang.System` en échec). `near_alias()` ne cherchait un alias de la région (256 Mio) que
+   sur une grille de 16 Mio, par pas de 32 Mio, et n'acceptait pas moins de 64 Mio ; quand la
+   région est posée bas (rx 0x16d834000, un garde de 16 Kio juste après, le cache partagé
+   au-delà), aucun candidat ne tenait alors que le trou entre le garde et le cache fait 39 Mio.
+   Désormais, après la grille, `near_alias()` parcourt la carte mémoire (`vm_region_recurse_64`)
+   à ±2 Gio de la région, garde les 24 plus grands trous libres (≥ 16 Mio), et remap la région
+   dans le plus grand (16 Kio par page, `vm_remap(VM_FLAGS_FIXED)`), aussi courte soit-elle
+   (≥ 16 Mio) : `g_x.size` est réduite d'autant (« xmem: the region is used as X MiB of its Y »).
+   Journal : `xmem: the writable view was … a new one (in a gap, shorter) at … is … MiB from it`.
+   Avant, l'échec laissait la vue inscriptible à des centaines de Gio (delta hors portée adrp) et
+   aucune bibliothèque native ne se chargeait. Testé hors appareil : harnais gcc (stubs Mach)
+   exécutant le vrai `near_alias()` — carte du journal 3.6.0 (39 Mio trouvés), trou avant la
+   région hors grille (56 Mio), petit trou (20 Mio), aucun trou (échec inchangé), 39 petits trous
+   + un grand (le plus grand retenu) ; ASan/UBSan propres.
 
 Pour mettre à jour : modifier une copie des sources Husk 3.4, régénérer le diff avec les chemins
 `a/translation-layer-next/...` `b/translation-layer-next/...`, et vérifier que les marqueurs
-`notes.tl.text.v2`, `notes.tl.view.v3` et `notes.tl.view.v4` restent présents dans le framework (garde CI).
+`notes.tl.text.v2`, `notes.tl.view.v3`, `notes.tl.view.v4` et `in a gap, shorter` restent présents
+dans le framework (garde CI).

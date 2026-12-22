@@ -547,3 +547,60 @@ index 8acfda2..f89ee8f 100644
      return true;
  }
  /* (String, int start, int end, int[] paint, long typeface, float[] out) -> advances per UTF-16 unit */
+diff --git a/translation-layer-next/husk-tl-xmem.c b/translation-layer-next/husk-tl-xmem.c
+index e8c1245..9c8d74b 100644
+--- a/translation-layer-next/husk-tl-xmem.c
++++ b/translation-layer-next/husk-tl-xmem.c
+@@ -176,6 +176,52 @@ static void near_alias(void)
+             }
+         }
+     }
++    /* 2b. Note's 3.7.0: the holes the grid above misses. A region placed low (log 3.6.0: rx 0x16d834000, 256 MiB, a 16 KiB
++     *     guard right after it and the shared cache beyond) has no 64 MiB or more on the 16 MiB grid, while the hole between
++     *     the guard and the cache holds 39 MiB. Walk the mappings within reach and remap into the largest free hole, as much
++     *     of the region as the hole holds (16 KiB pages), down to 16 MiB; the loader then carries on with a shorter region. */
++    {
++        enum { kMaxGaps = 24 };
++        struct { uintptr_t at; size_t len; } gaps[kMaxGaps];
++        int ng = 0;
++        uintptr_t scan = rx > reach ? rx - reach : 0;
++        const uintptr_t hi = rx + reach;
++        while (scan < hi) {
++            vm_address_t a = scan; vm_size_t sz = 0; natural_t depth = 0;
++            vm_region_submap_info_data_64_t info; mach_msg_type_number_t cnt = VM_REGION_SUBMAP_INFO_COUNT_64;
++            if (vm_region_recurse_64(me, &a, &sz, &depth, (vm_region_recurse_info_t)&info, &cnt) != KERN_SUCCESS || sz == 0) break;
++            if (a > scan) {
++                uintptr_t g = scan, end = a < hi ? a : hi;
++                size_t len = end > g ? (size_t)(end - g) : 0;
++                if (len >= (16u << 20) && near(g, rx)) {
++                    if (ng < kMaxGaps) { gaps[ng].at = g; gaps[ng].len = len; ng++; }
++                    else {
++                        int sm = 0;
++                        for (int i = 1; i < ng; i++) if (gaps[i].len < gaps[sm].len) sm = i;
++                        if (len > gaps[sm].len) { gaps[sm].at = g; gaps[sm].len = len; }
++                    }
++                }
++            }
++            if ((uintptr_t)a + sz <= scan) break;     /* no progress: leave the walk */
++            scan = (uintptr_t)a + sz;
++        }
++        for (int i = 0; i < ng; i++) for (int j = i + 1; j < ng; j++) if (gaps[j].len > gaps[i].len) {
++            uintptr_t ga = gaps[i].at; size_t gl = gaps[i].len;
++            gaps[i].at = gaps[j].at; gaps[i].len = gaps[j].len; gaps[j].at = ga; gaps[j].len = gl;
++        }
++        for (int i = 0; i < ng; i++) {
++            size_t want_size = gaps[i].len & ~(size_t)(TL_XMEM_PAGE - 1);
++            if (want_size > size) want_size = size;
++            if (want_size < (16u << 20)) continue;
++            vm_address_t want = (vm_address_t)gaps[i].at;
++            kern_return_t kr = vm_remap(me, &want, want_size, 0, VM_FLAGS_FIXED, me, rx, FALSE, &cur, &max, VM_INHERIT_NONE);
++            if (kr != KERN_SUCCESS) continue;
++            if (adopt_alias(want, rx, want_size, want_size == size ? "in a gap" : "in a gap, shorter", d)) {
++                if (want_size < size) { tl_log_line("xmem: the region is used as %zu MiB of its %zu", (size_t)(want_size >> 20), (size_t)(size >> 20)); g_x.size = want_size; }
++                return;
++            }
++        }
++    }
+     tl_log_line("xmem: fixed remaps near the region failed (first error %d)", first);
+     /* 3. a reservation first (plain memory, a hint near the region), then the alias over it */
+     for (int h = 0; h < 2; h++) {

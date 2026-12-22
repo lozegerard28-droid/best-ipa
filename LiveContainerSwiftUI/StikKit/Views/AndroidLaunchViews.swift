@@ -25,6 +25,9 @@ struct AndroidAppDetailSheet: View {
     @Environment(\.presentationMode) private var presentationMode
     @State private var showDeleteConfirm = false
     @State private var launchEntry: AndroidLibraryEntry?
+    @State private var confirmShare = false
+    @State private var confirmPrivate = false
+    @State private var shareError: String?
 
     /// Live copy so the extracted icon/name appear without reopening the sheet.
     private var current: AndroidLibraryEntry {
@@ -32,7 +35,20 @@ struct AndroidAppDetailSheet: View {
     }
 
     private var fileURL: URL {
-        library.importDirectory.appendingPathComponent(current.fileName)
+        library.url(for: current)
+    }
+
+    /// Vrai si l'app est dans le dossier partagé (groupe d'apps).
+    private var isShared: Bool { current.shared == true }
+
+    private var shareFooter: String {
+        if isShared {
+            return "Cette app est dans le dossier partagé du groupe d'apps : elle est visible et lançable depuis Note's, Note's 2 et Note's 3. « Rendre privée » la remet dans la seule bibliothèque de cette app."
+        }
+        if library.canShare {
+            return "« Convertir en app partagée » déplace l'APK (et ses OBB, son icône) dans le dossier partagé par Note's, Note's 2 et Note's 3 : l'app devient visible et lançable dans les trois, comme une app iOS partagée."
+        }
+        return "Le groupe d'apps de Note's est inaccessible : le partage entre Note's, Note's 2 et Note's 3 est impossible pour l'instant."
     }
 
     private var fileSizeText: String {
@@ -67,6 +83,47 @@ struct AndroidAppDetailSheet: View {
                     }
                     LabeledContentCompat("Taille", value: fileSizeText)
                     LabeledContentCompat("Ajouté le", value: current.addedAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContentCompat("Stockage", value: isShared ? "Partagée (Note's, 2, 3)" : "Privée (cette app)")
+                }
+
+                Section(header: Text("Partage entre Note's"), footer: Text(shareFooter)) {
+                    if isShared {
+                        Button {
+                            confirmPrivate = true
+                        } label: {
+                            Label("Rendre privée (cette app)", systemImage: "lock.fill")
+                        }
+                        .alert("Rendre privée ?", isPresented: $confirmPrivate) {
+                            Button("Rendre privée") {
+                                do {
+                                    try library.makePrivate(id: current.id)
+                                } catch {
+                                    shareError = error.localizedDescription
+                                }
+                            }
+                            Button("Annuler", role: .cancel) {}
+                        } message: {
+                            Text("\(current.name) revient dans la bibliothèque privée de cette app et disparaît de Note's, Note's 2 et Note's 3.")
+                        }
+                    } else if library.canShare {
+                        Button {
+                            confirmShare = true
+                        } label: {
+                            Label("Convertir en app partagée", systemImage: "person.2.fill")
+                        }
+                        .alert("Convertir en app partagée ?", isPresented: $confirmShare) {
+                            Button("Convertir") {
+                                do {
+                                    try library.makeShared(id: current.id)
+                                } catch {
+                                    shareError = error.localizedDescription
+                                }
+                            }
+                            Button("Annuler", role: .cancel) {}
+                        } message: {
+                            Text("\(current.fileName) passe dans le dossier partagé : l'app devient visible et lançable depuis Note's, Note's 2 et Note's 3.")
+                        }
+                    }
                 }
 
                 Section(footer: Text("Le code ARM64 64 bits de l'app tourne nativement dans Note's avec des couches Android à la place d'Android (bibliothèque C, Java, GL/Vulkan, audio, entrées).")) {
@@ -93,6 +150,11 @@ struct AndroidAppDetailSheet: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("OK") { presentationMode.wrappedValue.dismiss() }
                 }
+            }
+            .alert("Partage impossible", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
+                Button("OK", role: .cancel) { shareError = nil }
+            } message: {
+                Text(shareError ?? "")
             }
             .alert("Supprimer ce titre ?", isPresented: $showDeleteConfirm) {
                 Button("Supprimer", role: .destructive) {

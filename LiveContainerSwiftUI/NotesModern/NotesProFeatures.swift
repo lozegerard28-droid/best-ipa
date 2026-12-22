@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.6.0"
+    static let currentFeatureVersion = "3.7.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "rectangle.portrait.slash", color: .orange, title: "Barre blanche au bord des apps Android : correctif et diagnostic",
-                detail: "Le translation layer force maintenant les insets latéraux à zéro quand la vue est en portrait : un inset de côté resté d'un affichage en paysage rétrécissait le contenu de l'app Android et laissait le fond de fenêtre blanc visible au bord (la barre blanche au bord droit ou gauche). Le journal indique désormais les insets système envoyés à l'app et, sur la ligne notes.tl.view.v4, la largeur et la couleur de la bande unie au bord gauche et au bord droit de l'image de l'app (par exemple « droite 48 px #FFFFFF »), pour voir si la bande vient du moteur ou du dessin de l'app."),
-        Feature(icon: "doc.text.magnifyingglass", color: .blue, title: "Journal : insets système et bords de l'image de l'app",
-                detail: "Une ligne « insets système à l'app Java … px (côtés à 0 en portrait) » est ajoutée au journal au lancement et à chaque changement de taille ou de clavier. La ligne notes.tl.view.v4 donne aussi les insets reçus de l'iPhone et les bords de l'overlay : largeur de la bande unie au bord, couleur en hexadécimal et largeur à mi-hauteur.")
+        Feature(icon: "person.2.fill", color: .green, title: "Apps Android partagées entre Note's, Note's 2 et Note's 3",
+                detail: "Une app Android importée peut maintenant devenir une app partagée : dans sa fiche (Réglages › Android ou grille d'accueil), « Convertir en app partagée » déplace l'APK, ses OBB et son icône dans le dossier du groupe d'apps commun à Note's, Note's 2 et Note's 3 (LiveContainer/Android). L'app apparaît alors dans la bibliothèque Android et sur la grille des trois, et se lance depuis n'importe lequel. « Rendre privée » la remet dans la seule bibliothèque de l'app en cours."),
+        Feature(icon: "memorychip", color: .purple, title: "Apps Android : région JIT placée bas, lancement réparé",
+                detail: "Le translation layer échouait au démarrage quand la région JIT de 256 Mio était placée bas dans la mémoire (journal : « xmem: the writable view is … MiB from the executable one and no address near it is free », puis « ld: the writable and executable views are … too far for adrp », libcore sans natives, java.lang.System en échec). Faute de 64 Mio libres sur la grille de 16 Mio autour de la région, il cherche maintenant dans les vrais trous de la carte mémoire (pas de 16 Kio) et prend le plus grand à portée (jusqu'à 16 Mio de région, journal « xmem: the region is used as … MiB of its … »), au lieu d'un alias à des centaines de Gio.")
     ]
 
     var body: some View {
