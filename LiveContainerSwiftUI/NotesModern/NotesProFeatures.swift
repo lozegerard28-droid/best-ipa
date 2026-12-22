@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.5.9"
+    static let currentFeatureVersion = "3.6.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "play.circle.fill", color: .green, title: "Lancement des APK réparé : plus de blocage sur l'écran Lancer",
-                detail: "Le lancement d'une app Android restait bloqué sur « JIT (si besoin) : En cours… » dès que le JIT avait déjà été activé dans Note's (dans Outils ou au lancement de l'app) : l'attente se fondait sur le drapeau CS_DEBUGGED, qui reste posé pour toute la vie du processus après un premier attachement, donc la région JIT de 256 Mio était demandée avant l'attache de l'aide JIT et n'était jamais préparée. Le translation layer attend maintenant la réponse réelle de l'aide JIT (sonde brk #0x69) avant de demander la région, puis se détache proprement. En cas d'échec réel, le message demande de redémarrer Note's avant de réessayer."),
-        Feature(icon: "sparkles", color: .purple, title: "Nouveautés : seulement la version en cours",
-                detail: "L'écran Nouveautés n'affiche plus que les nouveautés et modifications de la version que tu viens d'installer, au lieu de tout l'historique depuis la 2.8.4. Les entrées des versions précédentes sont retirées à chaque version.")
+        Feature(icon: "rectangle.portrait.slash", color: .orange, title: "Barre blanche au bord des apps Android : correctif et diagnostic",
+                detail: "Le translation layer force maintenant les insets latéraux à zéro quand la vue est en portrait : un inset de côté resté d'un affichage en paysage rétrécissait le contenu de l'app Android et laissait le fond de fenêtre blanc visible au bord (la barre blanche au bord droit ou gauche). Le journal indique désormais les insets système envoyés à l'app et, sur la ligne notes.tl.view.v4, la largeur et la couleur de la bande unie au bord gauche et au bord droit de l'image de l'app (par exemple « droite 48 px #FFFFFF »), pour voir si la bande vient du moteur ou du dessin de l'app."),
+        Feature(icon: "doc.text.magnifyingglass", color: .blue, title: "Journal : insets système et bords de l'image de l'app",
+                detail: "Une ligne « insets système à l'app Java … px (côtés à 0 en portrait) » est ajoutée au journal au lancement et à chaque changement de taille ou de clavier. La ligne notes.tl.view.v4 donne aussi les insets reçus de l'iPhone et les bords de l'overlay : largeur de la bande unie au bord, couleur en hexadécimal et largeur à mi-hauteur.")
     ]
 
     var body: some View {

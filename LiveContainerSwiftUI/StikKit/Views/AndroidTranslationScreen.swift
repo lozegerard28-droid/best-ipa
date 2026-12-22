@@ -183,10 +183,27 @@ final class AndroidTLView: UIView, UIKeyInput {
         let mine = convert(bounds, to: window)
         let covered = hiding ? 0 : max(0, mine.maxY - window.convert(end, from: nil).minY)
         let k = contentScaleFactor
-        let inset = window.safeAreaInsets
-        husk_java_set_insets(Int32(inset.left * k), Int32(inset.top * k), Int32(inset.right * k), Int32(inset.bottom * k),
-                             Int32((covered * k).rounded()))
+        pushJavaInsets(ime: Int32((covered * k).rounded()))
         if hiding, isFirstResponder == false { husk_java_keyboard_closed() }
+    }
+
+    /// Note's 3.6.0 : insets système envoyés au moteur Java (pixels). En portrait, les côtés
+    /// sont forcés à 0 : un inset latéral périmé (paysage) rétrécissait le contenu de l'app
+    /// et laissait le fond de fenêtre blanc visible au bord (barre blanche au bord droit ou
+    /// gauche). Le journal garde une trace des valeurs envoyées.
+    private var lastJavaInsets = ""
+    private func pushJavaInsets(ime: Int32 = 0) {
+        let k = contentScaleFactor
+        var inset = window?.safeAreaInsets ?? UIEdgeInsets.zero
+        if bounds.height > bounds.width { inset.left = 0; inset.right = 0 }
+        let l = Int32((inset.left * k).rounded()), t = Int32((inset.top * k).rounded())
+        let r = Int32((inset.right * k).rounded()), b = Int32((inset.bottom * k).rounded())
+        husk_java_set_insets(l, t, r, b, ime)
+        let key = "\(l)/\(t)/\(r)/\(b)/\(ime)"
+        if key != lastJavaInsets {
+            lastJavaInsets = key
+            LogManager.shared.addInfoLog("\(AndroidTranslationEngine.logMarker) : insets système à l'app Java \(l)/\(t)/\(r)/\(b) px, clavier \(ime) px (côtés à 0 en portrait).")
+        }
     }
 
     deinit { statsTimer?.invalidate(); NotificationCenter.default.removeObserver(self) }
@@ -215,7 +232,7 @@ final class AndroidTLView: UIView, UIKeyInput {
         // Unreal (MoltenVK) dimensionne lui-même la couche sur son swapchain.
         if !(engine == .ue4 && launched) { (layer as? CAMetalLayer)?.drawableSize = CGSize(width: w, height: h) }
         if engine == .java {
-            husk_java_set_insets(Int32((window?.safeAreaInsets.left ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.top ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.right ?? 0) * contentScaleFactor), Int32((window?.safeAreaInsets.bottom ?? 0) * contentScaleFactor), 0)
+            pushJavaInsets()
             // Note's 2.10.1 : le compositeur du moteur Java dessine toujours dans la
             // taille réelle de la vue (pixels). Si l'écran Java a été lancé avec une
             // autre taille, le guest est mis à l'échelle de la vue au lieu de laisser
@@ -327,6 +344,7 @@ final class AndroidTLView: UIView, UIKeyInput {
         let k = contentScaleFactor
         let inset = window?.safeAreaInsets ?? UIEdgeInsets.zero
         var started = false
+        if engine == .java { pushJavaInsets() }
         apk.withCString { apkC in
             dataDir.withCString { dataC in
                 angle.withCString { angleC in
@@ -351,7 +369,6 @@ final class AndroidTLView: UIView, UIKeyInput {
                         case .java:
                             (resources + "/java-runtime").withCString { husk_java_set_runtime($0, Float(k)) }
                             husk_java_set_night_mode(traitCollection.userInterfaceStyle == .dark ? 1 : 0)
-                            husk_java_set_insets(Int32(inset.left * k), Int32(inset.top * k), Int32(inset.right * k), Int32(inset.bottom * k), 0)
                             husk_java_set_view(Int32(width), Int32(height))
                             attachWebHost(fresh: true)
                             started = husk_java_launch(apkC, dataC, layerPtr, Int32(width), Int32(height), angleC, caC)

@@ -30,6 +30,10 @@ Contenu (GPL-2.0-or-later, comme Husk ; sources modifiées distribuées ici pour
    frame de l'app prend sa place. Rien n'est effacé sans trou, pour un trou partiel (barres
    haut/bas) ou si du vrai contenu Java couvre moins de la moitié de l'overlay. Trace unique
    `notes.tl.view.v4` (vue, écran Java, frame de l'app, overlay, trou, bande effacée).
+   Note's 3.6.0 : `ov_edge_band` relève pour chaque bord de l'overlay la largeur de la bande unie
+   opaque qui part du bord (minimum sur cinq rangées échantillonnées), sa largeur à mi-hauteur et
+   la couleur du pixel de bord ; `notes.tl.view.v4` donne aussi les insets reçus de l'hôte
+   (`insets hote l/t/r/b`) et ces bords (`bords overlay gauche … px #RRGGBB (mi-hauteur …), droite …`).
 
 Pour mettre à jour : modifier une copie des sources Husk 3.4, régénérer le diff avec les chemins
 `a/translation-layer-next/...` `b/translation-layer-next/...`, et vérifier que les marqueurs

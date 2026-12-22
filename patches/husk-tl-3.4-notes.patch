@@ -1,173 +1,8 @@
---- a/translation-layer-next/husk-tl-dvm-graphics.c
-+++ b/translation-layer-next/husk-tl-dvm-graphics.c
-@@ -26,6 +26,7 @@
- #include "husk-tl-internal.h"
- 
- const char *tl_path_resolve(const char *path, char *buf, size_t n);
-+void tl_log_line(const char *fmt, ...);
- 
- /* ================================================================== the Paint packet (android.graphics.Paint.mP) */
- 
-@@ -148,8 +149,16 @@
-     CTFontRef base;                 /* at 12 pt; sized copies are cached below */
-     int style;                      /* Typeface.BOLD 1, ITALIC 2 */
-     int weight;
-+    bool synth_bold;                /* weight >= 600 asked but the face has no bold: drawn bold by stroke (Skia's fake bold) */
- } gface;
- 
-+/* Note's 2.8.6 : marqueur CI du correctif texte (graisses/italiques variables, retours a la ligne avec letterSpacing). */
-+static void notes_text_marker(void)
-+{
-+    static bool logged;
-+    if (!logged) { logged = true; tl_log_line("notes.tl.text.v2 : CoreText (graisses variables, italique, letterSpacing)"); }
-+}
-+
- static CTFontRef roboto(void)
- {
-     static CTFontRef f; static bool tried;
-@@ -168,31 +177,70 @@
-     return f;
- }
- 
--/* A variable font (Roboto is one) at a weight: its 'wght' axis; others get the bold trait from 700 up. */
--static CTFontRef with_weight(CTFontRef f, int weight, bool italic)
-+/* A variable font (Roboto is one) at a weight and slant: its 'wght' and 'ital' axes where the font has them (Roboto has
-+ * both); other fonts get the bold/italic traits. Note's 2.8.6: before, italic was lost on variable fonts and the weights
-+ * were fixed at the default of the axis. A face with no bold at all is flagged synth_bold and stroked at draw time. */
-+static CTFontRef with_weight(CTFontRef f, int weight, bool italic, bool *is_bold)
- {
-+    *is_bold = (CTFontGetSymbolicTraits(f) & kCTFontBoldTrait) != 0;
-     CTFontRef out = NULL;
-     CFArrayRef axes = CTFontCopyVariationAxes(f);
--    if (axes && CFArrayGetCount(axes) > 0 && weight != 400) {
--        int tag = 0x77676874; /* 'wght' */
--        CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
--        double w = weight;
--        CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
--        CFDictionaryRef var = CFDictionaryCreate(NULL, (const void **)&k, (const void **)&v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
--        const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
--        CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
--        CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
--        out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
--        CFRelease(d); CFRelease(attrs); CFRelease(var); CFRelease(v); CFRelease(k);
-+    CFIndex n = axes ? CFArrayGetCount(axes) : 0;
-+    bool has_wght = false, has_ital = false;
-+    double wlo = 1, whi = 1000, ihi = 1;
-+    for (CFIndex i = 0; i < n; i++) {
-+        CFDictionaryRef a = CFArrayGetValueAtIndex(axes, i);
-+        CFNumberRef tn = CFDictionaryGetValue(a, kCTFontVariationAxisIdentifierKey);
-+        int tag = 0;
-+        if (!tn || !CFNumberGetValue(tn, kCFNumberIntType, &tag)) continue;
-+        CFNumberRef mn = CFDictionaryGetValue(a, kCTFontVariationAxisMinimumValueKey);
-+        CFNumberRef mx = CFDictionaryGetValue(a, kCTFontVariationAxisMaximumValueKey);
-+        double lo = 0, hi = 0;
-+        if (mn) CFNumberGetValue(mn, kCFNumberDoubleType, &lo);
-+        if (mx) CFNumberGetValue(mx, kCFNumberDoubleType, &hi);
-+        if (tag == 0x77676874) { has_wght = true; wlo = lo; whi = hi; }
-+        else if (tag == 0x6974616C) { has_ital = true; ihi = hi; }
-     }
-     if (axes) CFRelease(axes);
--    if (!out) {
-+    bool wght_applied = false;
-+    if (has_wght || (has_ital && italic)) {
-+        const void *keys[2], *vals[2];
-+        CFTypeRef refs[4];
-+        int nk = 0, nr = 0;
-+        if (has_wght) {
-+            int tag = 0x77676874;
-+            double w = weight; if (w < wlo) w = wlo; if (w > whi) w = whi;
-+            if (w >= 600) wght_applied = true;
-+            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
-+            CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
-+            if (k && v) { keys[nk] = k; vals[nk] = v; nk++; refs[nr++] = k; refs[nr++] = v; }
-+            else { if (k) CFRelease(k); if (v) CFRelease(v); }
-+        }
-+        if (has_ital && italic) {
-+            int tag = 0x6974616C;
-+            double v = ihi > 0 ? ihi : 1;
-+            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
-+            CFNumberRef vn = CFNumberCreate(NULL, kCFNumberDoubleType, &v);
-+            if (k && vn) { keys[nk] = k; vals[nk] = vn; nk++; refs[nr++] = k; refs[nr++] = vn; }
-+            else { if (k) CFRelease(k); if (vn) CFRelease(vn); }
-+        }
-+        if (nk) {
-+            CFDictionaryRef var = CFDictionaryCreate(NULL, keys, vals, nk, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-+            const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
-+            CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-+            CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
-+            out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
-+            CFRelease(d); CFRelease(attrs); CFRelease(var);
-+        }
-+        for (int i = 0; i < nr; i++) CFRelease(refs[i]);
-+    }
-+    if (out) {
-+        if (wght_applied) *is_bold = true;
-+    } else {
-         CTFontSymbolicTraits t = (weight >= 600 ? kCTFontBoldTrait : 0) | (italic ? kCTFontItalicTrait : 0);
-         if (t) out = CTFontCreateCopyWithSymbolicTraits(f, 12, NULL, t, t);
-         if (!out) { CFRetain(f); out = f; }
--    } else if (italic) {
--        CTFontRef it = CTFontCreateCopyWithSymbolicTraits(out, 12, NULL, kCTFontItalicTrait, kCTFontItalicTrait);
--        if (it) { CFRelease(out); out = it; }
-+        else if (weight >= 600 && (CTFontGetSymbolicTraits(out) & kCTFontBoldTrait)) *is_bold = true;
-     }
-     return out;
- }
-@@ -201,8 +249,10 @@
- {
-     gface *g = calloc(1, sizeof(*g));
-     if (!weight) weight = (style & 1) ? 700 : 400;
--    g->base = with_weight(base, weight, (style & 2) != 0);
-+    bool bold = false;
-+    g->base = with_weight(base, weight, (style & 2) != 0, &bold);
-     g->style = style; g->weight = weight;
-+    g->synth_bold = weight >= 600 && !bold;
-     return g;
- }
- 
-@@ -220,6 +270,7 @@
-     else if (strstr(fam, "serif") && !strstr(fam, "sans")) { base = CTFontCreateWithName(CFSTR("Georgia"), 12, NULL); own = true; }
-     else if ((base = roboto())) own = false;
-     else { base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12, NULL); own = true; }
-+    notes_text_marker();
-     gface *g = face_make(base, style, weight);
-     if (own) CFRelease(base);
-     return g;
-@@ -717,7 +768,7 @@
-         float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1, skew = pf(p, P_SKEWX);
-         CGContextSetTextMatrix(c, CGAffineTransformMake(sx, 0, -skew, -1, 0, 0));
-         int style = p[P_STYLE];
--        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0;
-+        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0 || (g && g->synth_bold);
-         if (bold || style != 0) {
-             CGContextSetLineWidth(c, style != 0 ? pf(p, P_STROKE) : pf(p, P_TEXTSIZE) / 24);
-             CGContextSetTextDrawingMode(c, style == 1 ? kCGTextStroke : kCGTextFillStroke);
-@@ -1254,15 +1305,19 @@
-     CFStringRef s = cfstr(a[0].l, a[1].i, a[2].i);
-     const int32_t *p = paint_of(a[4].l);
-     CTFontRef f = sized((gface *)(uintptr_t)a[5].j, pf(p, P_TEXTSIZE));
--    const void *k[] = { kCTFontAttributeName }; const void *v[] = { f };
--    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-+    /* Note's 2.8.6: the break has to measure the same kerning that make_line() draws, letterSpacing included. */
-+    float ls = pf(p, P_LSPACE) * pf(p, P_TEXTSIZE);
-+    CFNumberRef kern = CFNumberCreate(NULL, kCFNumberFloatType, &ls);
-+    const void *k[] = { kCTFontAttributeName, kCTKernAttributeName };
-+    const void *v[] = { f, kern };
-+    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, ls != 0 ? 2 : 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-     CFAttributedStringRef as = CFAttributedStringCreate(NULL, s, attrs);
-     CTTypesetterRef ts = CTTypesetterCreateWithAttributedString(as);
-     float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1;
-     double w = a[3].f / sx;
-     CFIndex n = a[6].z ? CTTypesetterSuggestLineBreak(ts, 0, w) : CTTypesetterSuggestClusterBreak(ts, 0, w);
-     *ret = Ii((int32_t)n);
--    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(s); CFRelease(f);
-+    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(kern); CFRelease(s); CFRelease(f);
-     return true;
- }
- /* (String, int start, int end, int[] paint, long typeface, float[] out) -> advances per UTF-16 unit */
+diff --git a/translation-layer-next/husk-tl-bionic-io.c b/translation-layer-next/husk-tl-bionic-io.c
+index dfa531e..266c28d 100644
 --- a/translation-layer-next/husk-tl-bionic-io.c
 +++ b/translation-layer-next/husk-tl-bionic-io.c
-@@ -994,15 +994,40 @@
+@@ -994,15 +994,40 @@ static int b_ioctl(int fd, unsigned long req, long arg)
  /* ------------------------------------------------------------ directories */
  
  typedef struct { uint64_t d_ino; int64_t d_off; uint16_t d_reclen; uint8_t d_type; char d_name[256]; } guest_dirent;
@@ -211,7 +46,7 @@
      size_t cap = 0, len = strlen(j.entry);
      pthread_mutex_lock(&g_jar_lock);
      for (size_t i = 0; i < g_jar_zip.count; i++) {
-@@ -1025,43 +1050,66 @@
+@@ -1025,43 +1050,66 @@ static guest_dir *jar_opendir(const char *p)
  
  static void *b_opendir(const char *p)
  {
@@ -303,7 +138,7 @@
  
  /* scandir: the entries of a directory, optionally filtered and sorted by functions of the guest's own (the same ISA, so they are called directly). */
  static int b_alphasort(const guest_dirent **a, const guest_dirent **b) { return strcoll((*a)->d_name, (*b)->d_name); }
-@@ -2080,6 +2128,7 @@
+@@ -2080,6 +2128,7 @@ const tl_bionic_entry tl_tab_io[] = {
      TL_WRAP("stat", b_stat), TL_WRAP("fstatat", b_fstatat), TL_WRAP("fstatat64", b_fstatat), TL_WRAP("lstat", b_lstat), TL_WRAP("fstat", b_fstat), TL_WRAP("lstat64", b_lstat), TL_WRAP("fstat64", b_fstat), TL_WRAP("statfs", b_statfs), TL_WRAP("statfs64", b_statfs), TL_WRAP("fstatfs", b_fstatfs), TL_WRAP("fstatfs64", b_fstatfs),
      TL_WRAP("fcntl", b_fcntl), TL_WRAP("ioctl", b_ioctl),
      TL_WRAP("scandir", b_scandir), TL_WRAP("alphasort", b_alphasort), TL_WRAP("versionsort", b_alphasort), TL_WRAP("opendir", b_opendir), TL_WRAP("fdopendir", b_fdopendir), TL_WRAP("dirfd", b_dirfd), TL_WRAP("rewinddir", b_rewinddir), TL_WRAP("readdir", b_readdir), TL_WRAP("closedir", b_closedir),
@@ -311,9 +146,11 @@
      TL_WRAP("mmap", b_mmap), TL_WRAP("mmap64", b_mmap), TL_WRAP("readdir64", b_readdir), TL_WRAP("munmap", b_munmap), TL_WRAP("mprotect", b_mprotect), TL_WRAP("madvise", b_madvise),
      TL_WRAP("mremap", b_mremap),
      TL_WRAP("clock_gettime", b_clock_gettime), TL_WRAP("clock_getres", b_clock_getres), TL_WRAP("gettimeofday", b_gettimeofday),
+diff --git a/translation-layer-next/husk-tl-bionic-str.c b/translation-layer-next/husk-tl-bionic-str.c
+index 03c3abc..8e7a305 100644
 --- a/translation-layer-next/husk-tl-bionic-str.c
 +++ b/translation-layer-next/husk-tl-bionic-str.c
-@@ -577,7 +577,15 @@
+@@ -577,7 +577,15 @@ static void b_sincosf(float x, float *s, float *c) { *s = sinf(x); *c = cosf(x);
  static const char *b_strerror(int e) { return strerror(tl_errno_from_guest(e)); }
  static int b_strerror_r(int e, char *buf, size_t n)
  {
@@ -329,6 +166,8 @@
      return r ? tl_errno_to_guest(r) : 0;
  }
  static const char *b_strsignal(int sig)
+diff --git a/translation-layer-next/husk-tl-dvm-android.c b/translation-layer-next/husk-tl-dvm-android.c
+index 952c67c..0646255 100644
 --- a/translation-layer-next/husk-tl-dvm-android.c
 +++ b/translation-layer-next/husk-tl-dvm-android.c
 @@ -31,6 +31,16 @@
@@ -348,7 +187,7 @@
  static struct {
      tl_javaapp_config cfg;
      char apk[1024], data[512], ext[512], pkg[200], activity[260], application[260], frame_dir[512], angle_egl[600], angle_gles[600];
-@@ -595,7 +605,7 @@
+@@ -595,7 +605,7 @@ static void ov_init_flip(overlay *o, bool bottom_up)
      static const char *vs_top = "attribute vec2 p; varying vec2 t; void main() { t = vec2((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
      static const char *vs_bottom = "attribute vec2 p; varying vec2 t; void main() { t = vec2((p.x + 1.0) * 0.5, (1.0 + p.y) * 0.5); gl_Position = vec4(p, 0.0, 1.0); }";
      const char *vs = bottom_up ? vs_bottom : vs_top;
@@ -357,7 +196,7 @@
      uint32_t (*createProgram)(void) = gl_fn("glCreateProgram");
      void (*attach)(uint32_t, uint32_t) = gl_fn("glAttachShader");
      void (*bindAttrib)(uint32_t, uint32_t, const char *) = gl_fn("glBindAttribLocation");
-@@ -636,6 +646,7 @@
+@@ -636,6 +646,7 @@ static void ov_upload(overlay *o, const uint8_t *px, int w, int h)
      } else texSub(0x0DE1, 0, 0, 0, w, h, 0x1908, 0x1401, px);
  }
  
@@ -365,7 +204,7 @@
  static void ov_draw(overlay *o, int vw, int vh)
  {
      void (*viewport)(int32_t, int32_t, int32_t, int32_t) = gl_fn("glViewport");
-@@ -655,6 +666,15 @@
+@@ -655,6 +666,15 @@ static void ov_draw(overlay *o, int vw, int vh)
      enable(0x0BE2);
      blendFunc(1, 0x0303);                                                  /* premultiplied: ONE, ONE_MINUS_SRC_ALPHA */
      useProgram(o->prog);
@@ -381,7 +220,7 @@
      activeTex(0x84C0);
      bindTex(0x0DE1, o->tex);
      bindBuf(0x8892, o->vbo);
-@@ -864,7 +884,11 @@
+@@ -864,7 +884,11 @@ static void app_frame_draw(overlay *o, overlay *up, int vw, int vh)
      void (*enableAttr)(uint32_t) = gl_fn("glEnableVertexAttribArray");
      void (*draw)(uint32_t, int32_t, int32_t) = gl_fn("glDrawArrays");
      void (*activeTex)(uint32_t) = gl_fn("glActiveTexture");
@@ -394,7 +233,7 @@
      disable(0x0B71); disable(0x0B44); disable(0x0C11); disable(0x0B90); disable(0x0BE2);
      useProgram(o->prog);
      activeTex(0x84C0);
-@@ -892,6 +916,69 @@
+@@ -892,6 +916,102 @@ void tl_javaapp_app_pixels(const void *px, int w, int h)
  static uint64_t app_frame_seq(void) { pthread_mutex_lock(&E2.lk); uint64_t q = E2.seq; pthread_mutex_unlock(&E2.lk); return q; }
  static bool app_frame_on(void) { pthread_mutex_lock(&E2.lk); bool q = E2.on; pthread_mutex_unlock(&E2.lk); return q; }
  
@@ -413,10 +252,40 @@
 + * la moitie transparente), rien n'est efface. */
 +static int g_v4_fw, g_v4_fh, g_v4_x0 = -1, g_v4_y0 = -1, g_v4_x1 = -1, g_v4_y1 = -1;
 +static long g_v4_clear;
++/* Note's 3.6.0 : bords de l'overlay. Pour chaque bord (gauche, droite) : largeur en colonnes de la bande unie opaque qui part du
++ * bord (minimum sur cinq rangees echantillonnees : 1/8, 1/4, 1/2, 3/4 et 7/8 de la hauteur), largeur a mi-hauteur, et couleur RGB
++ * du pixel de bord a mi-hauteur. Un bord transparent (trou de la SurfaceView) n'est pas une bande. */
++static int g_v4_el, g_v4_er, g_v4_ml, g_v4_mr;
++static uint32_t g_v4_clex, g_v4_crex;
++static int ov_edge_band(const uint8_t *px, int w, int h, int right, uint32_t *rgb, int *mid)
++{
++    static const int num[5] = { 1, 1, 1, 3, 7 }, den[5] = { 8, 4, 2, 4, 8 };
++    int band = -1;
++    *mid = 0;
++    for (int s = 0; s < 5; s++) {
++        int y = (int)((long long)h * num[s] / den[s]);
++        if (y < 0 || y >= h) continue;
++        const uint8_t *row = px + (size_t)y * w * 4;
++        const uint8_t *e = row + (size_t)(right ? w - 1 : 0) * 4;
++        if (e[3] != 255) continue;                         /* bord transparent : trou, pas une bande */
++        int n = 0;
++        for (int x = right ? w - 1 : 0; right ? x >= 0 : x < w; x += right ? -1 : 1) {
++            const uint8_t *p = row + (size_t)x * 4;
++            if (p[3] != 255 || p[0] != e[0] || p[1] != e[1] || p[2] != e[2]) break;
++            n++;
++        }
++        if (band < 0 || n < band) band = n;
++        if (s == 2) { *rgb = ((uint32_t)e[0] << 16) | ((uint32_t)e[1] << 8) | e[2]; *mid = n; }
++    }
++    return band < 0 ? 0 : band;
++}
 +static void ov_scan_hole(const uint8_t *px, int w, int h)
 +{
 +    g_v4_x0 = g_v4_y0 = g_v4_x1 = g_v4_y1 = -1; g_v4_clear = 0;
++    g_v4_el = g_v4_er = g_v4_ml = g_v4_mr = 0; g_v4_clex = g_v4_crex = 0;
 +    if (!px || w <= 0 || h <= 0 || w > 8192 || h > 8192) return;
++    g_v4_el = ov_edge_band(px, w, h, 0, &g_v4_clex, &g_v4_ml);
++    g_v4_er = ov_edge_band(px, w, h, 1, &g_v4_crex, &g_v4_mr);
 +    int x0 = w, x1 = -1, y0 = h, y1 = -1;
 +    long clear = 0;
 +    for (int y = 0; y < h; y++) {
@@ -446,25 +315,28 @@
 +    return *l + *r > 0;
 +}
 +/* Note's 3.0.0 : une seule trace de diagnostic (notes.tl.view.v4), reecrite quand l'une des tailles change : vue, ecran Java,
-+ * frame de l'app, overlay, trou de la SurfaceView, bande effacee. */
++ * frame de l'app, overlay, trou de la SurfaceView, bande effacee. Note's 3.6.0 : aussi les insets recus de l'hote et les bords de
++ * l'overlay (largeur de la bande unie au bord gauche et au bord droit, couleur du bord, largeur a mi-hauteur). */
 +static void log_view_v4(int vw, int vh)
 +{
 +    pthread_mutex_lock(&E2.lk);
 +    int on = E2.on ? 1 : 0, ex = E2.x, ey = E2.y, ew = E2.w, eh = E2.h, pw = E2.pw, ph = E2.ph;
 +    pthread_mutex_unlock(&E2.lk);
 +    int cl, cr, cut = ov_band_cut(&cl, &cr) ? cl + cr : 0;
-+    int cur[20] = { vw, vh, A.cfg.width, A.cfg.height, on, ex, ey, ew, eh, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_y0, g_v4_x1, g_v4_y1, cut, cl, cr };
-+    static int last[20]; static bool have;
++    int cur[30] = { vw, vh, A.cfg.width, A.cfg.height, on, ex, ey, ew, eh, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_y0, g_v4_x1, g_v4_y1, cut, cl, cr,
++                    A.insets[0], A.insets[1], A.insets[2], A.insets[3], g_v4_el, g_v4_ml, (int)g_v4_clex, g_v4_er, g_v4_mr, (int)g_v4_crex };
++    static int last[30]; static bool have;
 +    if (have && !memcmp(last, cur, sizeof(cur))) return;
 +    memcpy(last, cur, sizeof(cur)); have = true;
-+    tl_log_line("notes.tl.view.v4 : vue %dx%d, ecran Java %dx%d, frame app %s %dx%d en %d,%d (%dx%d px), overlay %dx%d, trou x %d..%d y %d..%d, bande effacee %d px (gauche %d, droite %d)",
-+                vw, vh, A.cfg.width, A.cfg.height, on ? "oui" : "non", ew, eh, ex, ey, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_x1, g_v4_y0, g_v4_y1, cut, cl, cr);
++    tl_log_line("notes.tl.view.v4 : vue %dx%d, ecran Java %dx%d, frame app %s %dx%d en %d,%d (%dx%d px), overlay %dx%d, trou x %d..%d y %d..%d, bande effacee %d px (gauche %d, droite %d), insets hote %d/%d/%d/%d, bords overlay gauche %d px #%06X (mi-hauteur %d), droite %d px #%06X (mi-hauteur %d)",
++                vw, vh, A.cfg.width, A.cfg.height, on ? "oui" : "non", ew, eh, ex, ey, pw, ph, g_v4_fw, g_v4_fh, g_v4_x0, g_v4_x1, g_v4_y0, g_v4_y1, cut, cl, cr,
++                A.insets[0], A.insets[1], A.insets[2], A.insets[3], g_v4_el, (unsigned)g_v4_clex, g_v4_ml, g_v4_er, (unsigned)g_v4_crex, g_v4_mr);
 +}
 +
  /*
   * The render thread: one EGL surface on the app's screen, and on it, each frame, what the app's GLSurfaceView renderer draws (in
   * the app's own context) with the window's views over it (in Husk's). An app without GL still gets this thread for its views.
-@@ -977,8 +1064,12 @@
+@@ -977,8 +1097,12 @@ static void *gl_main(void *arg)
          bool fresh = tl_ui_frame_take(&px, &fw, &fh, &any);
          if (fresh) {
              makeCurrent(dpy, surf, surf, ui);
@@ -479,7 +351,7 @@
              tl_ui_frame_done();
          }
          if (app) {
-@@ -1006,10 +1097,16 @@
+@@ -1006,10 +1130,16 @@ static void *gl_main(void *arg)
          bool app_fresh = q != app_seq;
          app_seq = q;
          if (drew || fresh || app_fresh) {
@@ -498,7 +370,7 @@
              swapBuffers(dpy, surf);
              atomic_fetch_add(&A.frames, 1);
          }
-@@ -1223,6 +1320,7 @@
+@@ -1223,6 +1353,7 @@ void tl_javaapp_stop(void)
      if (A.gl_thread_started) { pthread_join(A.gl_thread, NULL); A.gl_thread_started = false; }
      A.gl_started = false;
      A.gl_view = NULL; A.gl_renderer = NULL; A.content = NULL;
@@ -506,3 +378,172 @@
      pthread_mutex_lock(&A.q_lock); A.qn = 0; pthread_mutex_unlock(&A.q_lock);
      jvalue r;
      if (tl_dvm_defines_class("husk/AppRunner")) tl_dvm_call_static("husk/AppRunner", "resetSession", "()V", NULL, &r);
+diff --git a/translation-layer-next/husk-tl-dvm-graphics.c b/translation-layer-next/husk-tl-dvm-graphics.c
+index 8acfda2..f89ee8f 100644
+--- a/translation-layer-next/husk-tl-dvm-graphics.c
++++ b/translation-layer-next/husk-tl-dvm-graphics.c
+@@ -26,6 +26,7 @@
+ #include "husk-tl-internal.h"
+ 
+ const char *tl_path_resolve(const char *path, char *buf, size_t n);
++void tl_log_line(const char *fmt, ...);
+ 
+ /* ================================================================== the Paint packet (android.graphics.Paint.mP) */
+ 
+@@ -148,8 +149,16 @@ typedef struct gface {
+     CTFontRef base;                 /* at 12 pt; sized copies are cached below */
+     int style;                      /* Typeface.BOLD 1, ITALIC 2 */
+     int weight;
++    bool synth_bold;                /* weight >= 600 asked but the face has no bold: drawn bold by stroke (Skia's fake bold) */
+ } gface;
+ 
++/* Note's 2.8.6 : marqueur CI du correctif texte (graisses/italiques variables, retours a la ligne avec letterSpacing). */
++static void notes_text_marker(void)
++{
++    static bool logged;
++    if (!logged) { logged = true; tl_log_line("notes.tl.text.v2 : CoreText (graisses variables, italique, letterSpacing)"); }
++}
++
+ static CTFontRef roboto(void)
+ {
+     static CTFontRef f; static bool tried;
+@@ -168,31 +177,70 @@ static CTFontRef roboto(void)
+     return f;
+ }
+ 
+-/* A variable font (Roboto is one) at a weight: its 'wght' axis; others get the bold trait from 700 up. */
+-static CTFontRef with_weight(CTFontRef f, int weight, bool italic)
++/* A variable font (Roboto is one) at a weight and slant: its 'wght' and 'ital' axes where the font has them (Roboto has
++ * both); other fonts get the bold/italic traits. Note's 2.8.6: before, italic was lost on variable fonts and the weights
++ * were fixed at the default of the axis. A face with no bold at all is flagged synth_bold and stroked at draw time. */
++static CTFontRef with_weight(CTFontRef f, int weight, bool italic, bool *is_bold)
+ {
++    *is_bold = (CTFontGetSymbolicTraits(f) & kCTFontBoldTrait) != 0;
+     CTFontRef out = NULL;
+     CFArrayRef axes = CTFontCopyVariationAxes(f);
+-    if (axes && CFArrayGetCount(axes) > 0 && weight != 400) {
+-        int tag = 0x77676874; /* 'wght' */
+-        CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
+-        double w = weight;
+-        CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
+-        CFDictionaryRef var = CFDictionaryCreate(NULL, (const void **)&k, (const void **)&v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+-        const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
+-        CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+-        CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
+-        out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
+-        CFRelease(d); CFRelease(attrs); CFRelease(var); CFRelease(v); CFRelease(k);
++    CFIndex n = axes ? CFArrayGetCount(axes) : 0;
++    bool has_wght = false, has_ital = false;
++    double wlo = 1, whi = 1000, ihi = 1;
++    for (CFIndex i = 0; i < n; i++) {
++        CFDictionaryRef a = CFArrayGetValueAtIndex(axes, i);
++        CFNumberRef tn = CFDictionaryGetValue(a, kCTFontVariationAxisIdentifierKey);
++        int tag = 0;
++        if (!tn || !CFNumberGetValue(tn, kCFNumberIntType, &tag)) continue;
++        CFNumberRef mn = CFDictionaryGetValue(a, kCTFontVariationAxisMinimumValueKey);
++        CFNumberRef mx = CFDictionaryGetValue(a, kCTFontVariationAxisMaximumValueKey);
++        double lo = 0, hi = 0;
++        if (mn) CFNumberGetValue(mn, kCFNumberDoubleType, &lo);
++        if (mx) CFNumberGetValue(mx, kCFNumberDoubleType, &hi);
++        if (tag == 0x77676874) { has_wght = true; wlo = lo; whi = hi; }
++        else if (tag == 0x6974616C) { has_ital = true; ihi = hi; }
+     }
+     if (axes) CFRelease(axes);
+-    if (!out) {
++    bool wght_applied = false;
++    if (has_wght || (has_ital && italic)) {
++        const void *keys[2], *vals[2];
++        CFTypeRef refs[4];
++        int nk = 0, nr = 0;
++        if (has_wght) {
++            int tag = 0x77676874;
++            double w = weight; if (w < wlo) w = wlo; if (w > whi) w = whi;
++            if (w >= 600) wght_applied = true;
++            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
++            CFNumberRef v = CFNumberCreate(NULL, kCFNumberDoubleType, &w);
++            if (k && v) { keys[nk] = k; vals[nk] = v; nk++; refs[nr++] = k; refs[nr++] = v; }
++            else { if (k) CFRelease(k); if (v) CFRelease(v); }
++        }
++        if (has_ital && italic) {
++            int tag = 0x6974616C;
++            double v = ihi > 0 ? ihi : 1;
++            CFNumberRef k = CFNumberCreate(NULL, kCFNumberIntType, &tag);
++            CFNumberRef vn = CFNumberCreate(NULL, kCFNumberDoubleType, &v);
++            if (k && vn) { keys[nk] = k; vals[nk] = vn; nk++; refs[nr++] = k; refs[nr++] = vn; }
++            else { if (k) CFRelease(k); if (vn) CFRelease(vn); }
++        }
++        if (nk) {
++            CFDictionaryRef var = CFDictionaryCreate(NULL, keys, vals, nk, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++            const void *ak[] = { kCTFontVariationAttribute }; const void *av[] = { var };
++            CFDictionaryRef attrs = CFDictionaryCreate(NULL, ak, av, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++            CTFontDescriptorRef d = CTFontDescriptorCreateWithAttributes(attrs);
++            out = CTFontCreateCopyWithAttributes(f, 12, NULL, d);
++            CFRelease(d); CFRelease(attrs); CFRelease(var);
++        }
++        for (int i = 0; i < nr; i++) CFRelease(refs[i]);
++    }
++    if (out) {
++        if (wght_applied) *is_bold = true;
++    } else {
+         CTFontSymbolicTraits t = (weight >= 600 ? kCTFontBoldTrait : 0) | (italic ? kCTFontItalicTrait : 0);
+         if (t) out = CTFontCreateCopyWithSymbolicTraits(f, 12, NULL, t, t);
+         if (!out) { CFRetain(f); out = f; }
+-    } else if (italic) {
+-        CTFontRef it = CTFontCreateCopyWithSymbolicTraits(out, 12, NULL, kCTFontItalicTrait, kCTFontItalicTrait);
+-        if (it) { CFRelease(out); out = it; }
++        else if (weight >= 600 && (CTFontGetSymbolicTraits(out) & kCTFontBoldTrait)) *is_bold = true;
+     }
+     return out;
+ }
+@@ -201,8 +249,10 @@ static gface *face_make(CTFontRef base, int style, int weight)
+ {
+     gface *g = calloc(1, sizeof(*g));
+     if (!weight) weight = (style & 1) ? 700 : 400;
+-    g->base = with_weight(base, weight, (style & 2) != 0);
++    bool bold = false;
++    g->base = with_weight(base, weight, (style & 2) != 0, &bold);
+     g->style = style; g->weight = weight;
++    g->synth_bold = weight >= 600 && !bold;
+     return g;
+ }
+ 
+@@ -220,6 +270,7 @@ static gface *face_family(const char *family, int style)
+     else if (strstr(fam, "serif") && !strstr(fam, "sans")) { base = CTFontCreateWithName(CFSTR("Georgia"), 12, NULL); own = true; }
+     else if ((base = roboto())) own = false;
+     else { base = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 12, NULL); own = true; }
++    notes_text_marker();
+     gface *g = face_make(base, style, weight);
+     if (own) CFRelease(base);
+     return g;
+@@ -717,7 +768,7 @@ static void draw_text(gcanvas *v, jobj *s, int start, int end, float x, float y,
+         float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1, skew = pf(p, P_SKEWX);
+         CGContextSetTextMatrix(c, CGAffineTransformMake(sx, 0, -skew, -1, 0, 0));
+         int style = p[P_STYLE];
+-        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0;
++        bool bold = (p[P_FLAGS] & PF_FAKEBOLD) != 0 || (g && g->synth_bold);
+         if (bold || style != 0) {
+             CGContextSetLineWidth(c, style != 0 ? pf(p, P_STROKE) : pf(p, P_TEXTSIZE) / 24);
+             CGContextSetTextDrawingMode(c, style == 1 ? kCGTextStroke : kCGTextFillStroke);
+@@ -1254,15 +1305,19 @@ NAT(G_txBreak)
+     CFStringRef s = cfstr(a[0].l, a[1].i, a[2].i);
+     const int32_t *p = paint_of(a[4].l);
+     CTFontRef f = sized((gface *)(uintptr_t)a[5].j, pf(p, P_TEXTSIZE));
+-    const void *k[] = { kCTFontAttributeName }; const void *v[] = { f };
+-    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
++    /* Note's 2.8.6: the break has to measure the same kerning that make_line() draws, letterSpacing included. */
++    float ls = pf(p, P_LSPACE) * pf(p, P_TEXTSIZE);
++    CFNumberRef kern = CFNumberCreate(NULL, kCFNumberFloatType, &ls);
++    const void *k[] = { kCTFontAttributeName, kCTKernAttributeName };
++    const void *v[] = { f, kern };
++    CFDictionaryRef attrs = CFDictionaryCreate(NULL, k, v, ls != 0 ? 2 : 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+     CFAttributedStringRef as = CFAttributedStringCreate(NULL, s, attrs);
+     CTTypesetterRef ts = CTTypesetterCreateWithAttributedString(as);
+     float sx = pf(p, P_SCALEX) > 0 ? pf(p, P_SCALEX) : 1;
+     double w = a[3].f / sx;
+     CFIndex n = a[6].z ? CTTypesetterSuggestLineBreak(ts, 0, w) : CTTypesetterSuggestClusterBreak(ts, 0, w);
+     *ret = Ii((int32_t)n);
+-    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(s); CFRelease(f);
++    CFRelease(ts); CFRelease(as); CFRelease(attrs); CFRelease(kern); CFRelease(s); CFRelease(f);
+     return true;
+ }
+ /* (String, int start, int end, int[] paint, long typeface, float[] out) -> advances per UTF-16 unit */

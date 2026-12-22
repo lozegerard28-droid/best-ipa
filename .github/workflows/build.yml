@@ -620,7 +620,7 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in (b"stik_jit_probe_serviced", "sonde d'attache JIT servie (brk #0x69)".encode(), "sonde d'attache JIT non servie".encode(), "région JIT déjà demandée dans cette session sans succès".encode(), "Lancement des APK réparé".encode(), "Nouveautés : seulement la version en cours".encode()):
+          for marker in (b"stik_jit_probe_serviced", "sonde d'attache JIT servie (brk #0x69)".encode(), "sonde d'attache JIT non servie".encode(), "région JIT déjà demandée dans cette session sans succès".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.5.9 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Survie multi-instance supprimée".encode(), "Simulation GPS hors ligne complète".encode(), "Moteur iCTRL embarqué".encode(), "Note's 2 et Note's 3 à jour".encode(), "iCTRL — moteur, serveur local et macros".encode(), "Contrôle à distance depuis un PC du même Wi-Fi".encode()):
@@ -633,6 +633,25 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.5.9 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.5.9 OK — sonde d'attache JIT (brk #0x69) avant la région 256 Mio + écran Nouveautés limité à la version en cours")
+          PYEOF
+
+      - name: Guard — 3.6.0 (barre blanche au bord du TL Java, insets latéraux nuls en portrait + insets et bords de l'overlay dans le journal)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"notes.tl.view.v4", b"insets hote %d/%d/%d/%d", b"bords overlay gauche %d px #%06X", b"droite %d px #%06X (mi-hauteur %d)", "insets système à l'app Java".encode(), "(côtés à 0 en portrait)".encode(), "Barre blanche au bord des apps Android".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.6.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.6.0" or str(info.get("CFBundleVersion")) != "296":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.6.0 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
+          print("guard 3.6.0 OK — insets latéraux nuls en portrait, insets + bords de l'overlay dans notes.tl.view.v4")
           PYEOF
 
       - name: Upload Artifact
