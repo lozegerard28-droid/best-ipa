@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.8.0",
+          "buildVersion": "298",
+          "date": "2026-12-23T14:10:00Z",
+          "localizedDescription": "**Note's 3.8.0** (298) — apps Android : QuartHeureMaths ne s'arrête plus au démarrage (région JIT choisie par Note's, alias inscriptible à +256 Mio) ; mode runner iCTRL : verdict clair quand l'interface est bloquée\n\n• Lancement des apps Android (QuartHeureMaths) : la région JIT de 256 Mio allouée par le débogueur tombait tout en bas de la mémoire (rx 0x16fc68000, un garde de 16 Kio puis le cache partagé) et son alias inscriptible atterrissait à 448 Gio → « ld: the writable and executable views are 452867 MiB apart: too far for adrp » ×3, bibliothèques natives non chargées (libcore, ICU), java.lang.System en échec. Note's alloue maintenant elle-même la région (deux vues adjacentes : RX puis RW à +256 Mio) et demande à l'aide JIT de bénir cette adresse (brk #0xf00d avec x0 = adresse) ; l'auto-test exécute un stub dans la première et la dernière page. Si la bénédiction échoue, l'ancien chemin reste utilisé (journal : « région JIT choisie par l'app prête » ou « indisponible … repli sur la région du débogueur (_M) »).\n• Adresses 64 bits : les paquets de bénédiction du JITHelper ($M<adresse>,1:69#cksum) et P0= de universal.js écrivent 16 chiffres hexadécimaux (9 chiffres tronquaient toute adresse ≥ 64 Gio) ; l'exploration des trous autour de la région tient compte des sous-cartes mémoire (vm_region_recurse_64) et journalise « xmem: near scan: … ».\n• Mode runner iCTRL (SP-1) : 25 s après le lancement du test, si le journal iCTRL montre le serveur (« Server started on 127.0.0.1:8200 ») sans jamais atteindre « entering run loop », une ligne d'erreur du diagnostic explique que le test est bloqué dans waitUntilTestable (XCUIApplication.state de SpringBoard, canal d'automatisation de testmanagerd, qui ne répond pas dans le processus hôte de Note's). Ce mode ne peut pas piloter l'interface ; la note de l'écran renvoie au moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.8.0.ipa",
+          "size": 107526470,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.7.0",
           "buildVersion": "297",
           "date": "2026-12-22T20:19:00Z",
@@ -587,11 +596,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.7.0",
-      "versionDate": "2026-12-22T20:19:00Z",
-      "versionDescription": "**Note's 3.7.0** (297) — apps Android partagées entre Note's, Note's 2 et Note's 3, lancement des apps Android réparé (région JIT placée bas) + mode runner iCTRL et console réparés\n\n• App partagée : dans la fiche d'une app Android (Réglages › Android ou grille d'accueil), « Convertir en app partagée » déplace l'APK, ses OBB et son icône dans le dossier du groupe d'apps commun à Note's, Note's 2 et Note's 3 (LiveContainer/Android). L'app apparaît et se lance alors depuis les trois ; « Rendre privée » la remet dans la seule bibliothèque de l'app en cours.\n• Lancement des apps Android : quand la région JIT de 256 Mio est placée bas dans la mémoire (journal : « xmem: the writable view is … and no address near it is free », « ld: … too far for adrp », java.lang.System en échec), le translation layer cherche maintenant le plus grand trou libre à portée de la région (16 Kio par page, jusqu'à 16 Mio de région) au lieu d'un alias à des centaines de Gio, et la région est utilisée en plus court (« xmem: the region is used as X MiB of its 256 »).\n• Mode runner iCTRL : « Démarrer le mode runner (SP-1) » ne fait plus planter Note's — l'assertion anti-suspension (BKSProcessAssertion) qui garde le processus éveillé en arrière-plan était libérée trop tôt (pointeur mort) ; elle reste maintenant valide et est recréée si besoin.\n• Console (App / System) : les boutons Pause / Reprendre, Clear, Copy Logs, Export Logs, Adjust Speed, Refresh sont dans une barre visible dans l'écran ; le menu ⋯ du barreau, dont les items ne répondaient pas sur iOS 26, est retiré.\n\nNon testé sur iPhone ; compilation et garde 3.7.0 vérifiées par la CI.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.7.0.ipa",
-      "size": 107524621
+      "version": "3.8.0",
+      "versionDate": "2026-12-23T14:10:00Z",
+      "versionDescription": "**Note's 3.8.0** (298) — apps Android : QuartHeureMaths ne s'arrête plus au démarrage (région JIT choisie par Note's, alias inscriptible à +256 Mio) ; mode runner iCTRL : verdict clair quand l'interface est bloquée\n\n• Lancement des apps Android (QuartHeureMaths) : la région JIT de 256 Mio allouée par le débogueur tombait tout en bas de la mémoire (rx 0x16fc68000, un garde de 16 Kio puis le cache partagé) et son alias inscriptible atterrissait à 448 Gio → « ld: the writable and executable views are 452867 MiB apart: too far for adrp » ×3, bibliothèques natives non chargées (libcore, ICU), java.lang.System en échec. Note's alloue maintenant elle-même la région (deux vues adjacentes : RX puis RW à +256 Mio) et demande à l'aide JIT de bénir cette adresse (brk #0xf00d avec x0 = adresse) ; l'auto-test exécute un stub dans la première et la dernière page. Si la bénédiction échoue, l'ancien chemin reste utilisé (journal : « région JIT choisie par l'app prête » ou « indisponible … repli sur la région du débogueur (_M) »).\n• Adresses 64 bits : les paquets de bénédiction du JITHelper ($M<adresse>,1:69#cksum) et P0= de universal.js écrivent 16 chiffres hexadécimaux (9 chiffres tronquaient toute adresse ≥ 64 Gio) ; l'exploration des trous autour de la région tient compte des sous-cartes mémoire (vm_region_recurse_64) et journalise « xmem: near scan: … ».\n• Mode runner iCTRL (SP-1) : 25 s après le lancement du test, si le journal iCTRL montre le serveur (« Server started on 127.0.0.1:8200 ») sans jamais atteindre « entering run loop », une ligne d'erreur du diagnostic explique que le test est bloqué dans waitUntilTestable (XCUIApplication.state de SpringBoard, canal d'automatisation de testmanagerd, qui ne répond pas dans le processus hôte de Note's). Ce mode ne peut pas piloter l'interface ; la note de l'écran renvoie au moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.8.0.ipa",
+      "size": 107526470
     },
     {
       "name": "Note's 2",
@@ -603,12 +612,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.7.0",
-      "versionDate": "2026-12-22T20:19:00Z",
-      "versionDescription": "**Note's 2 3.7.0** (297) — apps Android partagées entre Note's, Note's 2 et Note's 3 (convertir un APK en app partagée depuis sa fiche), région JIT placée bas réparée, mode runner iCTRL (plus de crash au démarrage) et boutons de la console réparés. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.7.0.ipa",
-      "size": 107507919,
+      "version": "3.8.0",
+      "versionDate": "2026-12-23T14:10:00Z",
+      "versionDescription": "**Note's 2 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.8.0.ipa",
+      "size": 107509764,
       "versions": [
+        {
+          "version": "3.8.0",
+          "buildVersion": "298",
+          "date": "2026-12-23T14:10:00Z",
+          "localizedDescription": "**Note's 2 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.8.0.ipa",
+          "size": 107509764,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.7.0",
           "buildVersion": "297",
@@ -801,12 +819,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.7.0",
-      "versionDate": "2026-12-22T20:19:00Z",
-      "versionDescription": "**Note's 3 3.7.0** (297) — apps Android partagées entre Note's, Note's 2 et Note's 3 (convertir un APK en app partagée depuis sa fiche), région JIT placée bas réparée, mode runner iCTRL (plus de crash au démarrage) et boutons de la console réparés. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.7.0.ipa",
-      "size": 107508615,
+      "version": "3.8.0",
+      "versionDate": "2026-12-23T14:10:00Z",
+      "versionDescription": "**Note's 3 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.8.0.ipa",
+      "size": 107510514,
       "versions": [
+        {
+          "version": "3.8.0",
+          "buildVersion": "298",
+          "date": "2026-12-23T14:10:00Z",
+          "localizedDescription": "**Note's 3 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.8.0.ipa",
+          "size": 107510514,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.7.0",
           "buildVersion": "297",

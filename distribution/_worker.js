@@ -7,6 +7,12 @@
 // été retirés des secrets Pages. Relay IPA + ASSETS uniquement.
 
 const RELEASE_FILES = {
+  "/notes-3.8.0.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-3.8.0.ipa",
+  "/notes-2-3.8.0.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-2-3.8.0.ipa",
+  "/notes-3-3.8.0.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-3-3.8.0.ipa",
   "/notes-3.7.0.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.7.0/Notes-3.7.0.ipa",
   "/notes-2-3.7.0.ipa":
