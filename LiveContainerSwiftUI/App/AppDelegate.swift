@@ -70,6 +70,8 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
                     if PairingFileStore.handleIncomingURL(url) {
                         DataManager.shared.model.selectedTab = .tools
                     }
+                    // Sidequest LQHM-X : lancement à froid depuis LQHM (`open?ret=lqhm%3A%2F%2F`).
+                    _ = RetourLqhm.shared.traiterURL(url)
                 }
             }
         }
