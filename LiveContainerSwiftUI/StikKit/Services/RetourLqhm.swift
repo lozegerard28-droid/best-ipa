@@ -3,7 +3,7 @@
 //  Note's — sidequest LQHM-X (branche sidequest/lqhm-x, jamais sur la source)
 //
 //  Accroche de retour ONE-SHOT vers la dérivée LQHM (schéma lqhm://).
-//  Cycle : LQHM ouvre `livecontainer://open?ret=lqhm%3A%2F%2F` (ou notes2/notes3/notes).
+//  Cycle : LQHM ouvre `livecontainer://open?ret=lqhm%3A%2F%2F` (cible unique : Note's variante 1).
 //  Ici, l'URL arme `pendingReturnApp = "lqhm"`. Quand Note's passe en arrière-plan
 //  (l'utilisateur quitte Note's ou verrouille l'iPhone), le retour est tenté
 //  aussitôt (lqhm://) ; si iOS le refuse depuis l'arrière-plan, il est retenté au
@@ -45,7 +45,7 @@ final class RetourLqhm {
         set { defaults.set(newValue, forKey: Self.cleRetourDu) }
     }
 
-    /// URL `…://open?ret=lqhm%3A%2F%2F` : arme un retour one-shot vers LQHM.
+    /// URL `…://open?ret=lqhm%3A%2F%2F` (reçue sur le schéma de la Note's installée) : arme un retour one-shot vers LQHM.
     /// Retourne true si l'URL a été reconnue (elle est alors consommée).
     @discardableResult
     func traiterURL(_ url: URL) -> Bool {
