@@ -2,7 +2,8 @@
 //  LqhmHost.swift
 //  Note's — sidequest LQHM-X « Note's intégré » (branche sidequest/lqhm-x-host)
 //
-//  UNE seule app, « Quart d’Heure Maths » (bundle com.anonymousdev-1.lqhm-x) : l'hôte Note's
+//  UNE seule app, « Quart d’Heure Maths » (bundle fr.lequartheuremaths.app, celui de l'app
+//  LQHM de base) : l'hôte Note's
 //  + l'invité LQHM-X (QuartHeureMaths-X, bundle com.anonymousdev-1.lqhm-guest) embarqué dans
 //  le bundle (LqhmGuest.ipa) et installé au premier lancement.
 //  - Mode « qhm » (défaut) : au démarrage l'hôte lance l'invité -> l'app s'ouvre sur LQHM.
@@ -18,7 +19,7 @@ import Security
 import UIKit
 
 enum LqhmHost {
-    static let hostBundleId = "com.anonymousdev-1.lqhm-x"
+    static let hostBundleId = "fr.lequartheuremaths.app"
     static let guestFolderName = "com.anonymousdev-1.lqhm-guest.app"
     static let guestIPAName = "LqhmGuest.ipa"
     static let modeKey = "LQHMHostMode"   // « qhm » (défaut) ou « notes »

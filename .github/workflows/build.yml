@@ -23,11 +23,11 @@ jobs:
       matrix:
         include:
           # sidequest LQHM-X « Note's intégré » : UNE seule app, « Quart d’Heure Maths »
-          # (com.anonymousdev-1.lqhm-x) = hôte Note's + invité LQHM-X embarqué (LqhmGuest.ipa).
+          # (fr.lequartheuremaths.app, comme l'app LQHM de base) = hôte Note's + invité LQHM-X embarqué (LqhmGuest.ipa).
           - name: "Quart d’Heure Maths (Note's + LQHM intégré)"
             artifact: QuartHeureMaths-X-IPA
             ipa: QuartHeureMaths-X.ipa
-            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.lqhm-x"
+            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=fr.lequartheuremaths.app"
             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconQHM"
             display_name: "Quart d’Heure Maths"
             url_scheme: "lqhm"
@@ -715,7 +715,7 @@ jobs:
           if b"LCLqhmReturnToHost" not in shared_binary:
               raise SystemExit("LCLqhmReturnToHost absent de LiveContainerShared")
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleIdentifier") != "com.anonymousdev-1.lqhm-x":
+          if info.get("CFBundleIdentifier") != "fr.lequartheuremaths.app":
               raise SystemExit("bundle id hôte inattendu : " + str(info.get("CFBundleIdentifier")))
           if info.get("CFBundleDisplayName") != "Quart d’Heure Maths":
               raise SystemExit("nom affiché inattendu : " + str(info.get("CFBundleDisplayName")))
@@ -734,7 +734,7 @@ jobs:
           gbin = gz.read("Payload/QuartHeureMaths.app/QuartHeureMaths")
           if b"LCLqhmReturnToHost" not in gbin:
               raise SystemExit("appel LCLqhmReturnToHost absent de l'invité embarqué")
-          print("guard 3.8.1 OK — LQHM-X intégré : hôte com.anonymousdev-1.lqhm-x + invité com.anonymousdev-1.lqhm-guest embarqué (LqhmGuest.ipa), aucun code secret dans Note's")
+          print("guard 3.8.1 OK — LQHM-X intégré : hôte fr.lequartheuremaths.app (bundle id de LQHM de base) + invité com.anonymousdev-1.lqhm-guest embarqué (LqhmGuest.ipa), aucun code secret dans Note's")
           PYEOF
 
       - name: Upload Artifact
