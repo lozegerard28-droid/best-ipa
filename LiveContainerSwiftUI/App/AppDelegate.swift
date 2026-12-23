@@ -7,6 +7,9 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
+        // Sidequest LQHM-X « Note's intégré » : mode « qhm » (défaut) -> lance l'invité LQHM au
+        // démarrage ; mode « notes » -> l'interface de Note's s'affiche.
+        LqhmHost.demarrer()
         // Serveur local iCTRL (127.0.0.1 + Wi-Fi, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables (y compris depuis un ordinateur du même réseau).
         AutomationServer.shared.start()
@@ -41,6 +44,15 @@ import Intents
         return true
     }
     
+    func applicationDidEnterBackground(_ application: UIApplication) {
+        // Sidequest LQHM-X « Note's intégré » : Note's quittée ou iPhone verrouillé -> retour LQHM.
+        LqhmHost.applicationDidEnterBackground()
+    }
+
+    func applicationWillEnterForeground(_ application: UIApplication) {
+        LqhmHost.applicationWillEnterForeground()
+    }
+
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
@@ -70,8 +82,6 @@ class SceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject { // Make
                     if PairingFileStore.handleIncomingURL(url) {
                         DataManager.shared.model.selectedTab = .tools
                     }
-                    // Sidequest LQHM-X : lancement à froid depuis LQHM (`open?ret=lqhm%3A%2F%2F`).
-                    _ = RetourLqhm.shared.traiterURL(url)
                 }
             }
         }

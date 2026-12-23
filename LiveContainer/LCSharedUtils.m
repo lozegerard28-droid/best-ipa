@@ -579,3 +579,38 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     return result;
 }
 @end
+
+// MARK: - Sidequest LQHM-X « Note's intégré » (hôte)
+
+// Appelée par l'invité LQHM-X (QuartHeureMaths-X, dans le même processus) quand le code
+// secret est saisi : efface l'invité sélectionné, mémorise le mode « notes » (interface de
+// Note's) puis relance l'hôte (cette app, com.anonymousdev-1.lqhm-x). Au démarrage suivant,
+// LCBootstrap ne trouve plus de « selected » : Note's affiche son interface.
+__attribute__((visibility("default"))) __attribute__((used))
+int LCLqhmReturnToHost(void) {
+    @try {
+        CFPreferencesSetAppValue(CFSTR("LQHMHostMode"), CFSTR("notes"), CFSTR("com.anonymousdev-1.lqhm-x"));
+        CFPreferencesSetAppValue(CFSTR("selected"), NULL, CFSTR("com.anonymousdev-1.lqhm-x"));
+        CFPreferencesSetAppValue(CFSTR("selectedContainer"), NULL, CFSTR("com.anonymousdev-1.lqhm-x"));
+        CFPreferencesSetAppValue(CFSTR("launchAppUrlScheme"), NULL, CFSTR("com.anonymousdev-1.lqhm-x"));
+        CFPreferencesAppSynchronize(CFSTR("com.anonymousdev-1.lqhm-x"));
+    } @catch (NSException *e) {}
+    void (^completionHandler)(BOOL) = ^(BOOL success) {
+        __asm__ __volatile__ (
+                              "mov x0, #31\n"
+                              "mov x16, #26\n"
+                              "svc #0x80\n"
+                              );
+        raise(SIGKILL);
+    };
+    _LSOpenConfiguration *configuration = [[PrivClass(_LSOpenConfiguration) alloc] init];
+    LSApplicationWorkspace *workspace = [PrivClass(LSApplicationWorkspace) defaultWorkspace];
+    for (int i = 0; i < 2; i++) {
+        [workspace openApplicationWithBundleIdentifier:@"com.anonymousdev-1.lqhm-x"
+                                         configuration:configuration
+                                     completionHandler:^(BOOL success, NSError *error) {
+            completionHandler(success);
+        }];
+    }
+    return 1;
+}

@@ -144,12 +144,6 @@ struct LCTabView: View {
         }
         .onChange(of: scenePhase) { newPhase in
             security.handleScenePhase(newPhase)
-            // Sidequest LQHM-X : retour one-shot vers LQHM quand Note's est quittée ou l'iPhone verrouillé.
-            if newPhase == .background { RetourLqhm.shared.appEnArrierePlan() }
-            else if newPhase == .active { RetourLqhm.shared.appAuPremierPlan() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
-            RetourLqhm.shared.appEnArrierePlan()
         }
         .onReceive(pub) { out in
             if let scene1 = sceneDelegate.window?.windowScene,
@@ -202,11 +196,6 @@ struct LCTabView: View {
     // MARK: - LiveContainer Core Lifecycle & Deep Links
 
     func dispatchURL(url: URL) {
-        // Sidequest LQHM-X : `open?ret=lqhm%3A%2F%2F` arme le retour one-shot vers LQHM.
-        if RetourLqhm.shared.traiterURL(url) {
-            return
-        }
-
         // Certificate callback from SideStore/AltStore can also be stored immediately even if locked
         if url.host?.lowercased() == "certificate",
            let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) {
