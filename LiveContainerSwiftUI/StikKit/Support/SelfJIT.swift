@@ -109,6 +109,16 @@ private func stikJITLastStatus() -> UnsafePointer<CChar>?
 private func stikJITLegacyRoundtrip() -> Int32
 @_silgen_name("stik_jit_probe_serviced")
 private func stikJITProbeServiced() -> Int32
+@_silgen_name("notes_tl_jit_prepare")
+private func notesTLJITPrepare(_ bytes: Int) -> Int32
+@_silgen_name("notes_tl_jit_rx")
+private func notesTLJITRX() -> UnsafeMutableRawPointer?
+@_silgen_name("notes_tl_jit_rw")
+private func notesTLJITRW() -> UnsafeMutableRawPointer?
+@_silgen_name("notes_tl_jit_size")
+private func notesTLJITSize() -> Int
+@_silgen_name("notes_tl_jit_status")
+private func notesTLJITStatus() -> UnsafePointer<CChar>?
 
 extension SelfJIT {
     /// Taille de la région RX demandée : 256 Mio = taille du tampon de
@@ -221,6 +231,33 @@ extension SelfJIT {
         let wait = waitForDebugger(timeout: timeout, shouldContinue: shouldContinue)
         guard wait.flag == true else { return false }
         return stikJITLegacyRoundtrip() != 0
+    }
+
+    // MARK: - Région JIT du translation layer choisie par l'app (3.8.0)
+
+    /// Demande au débogueur (brk #0xf00d, x0 = adresse, x1 = taille) de bénir
+    /// une région de `bytes` choisie par l'app : deux vues adjacentes, RX à
+    /// `base` puis RW à `base + bytes` (alias à +256 Mio, à portée d'adrp).
+    /// Auto-test d'exécution dans la première et la dernière page. À appeler
+    /// hors du fil principal, pendant qu'une aide JIT attachée sert les brk.
+    static func prepareTranslationRegion(bytes: Int) -> Bool {
+        notesTLJITPrepare(bytes) == 0
+    }
+
+    /// Région JIT du translation layer prête (rx/rw) ?
+    static var translationRegionReady: Bool { notesTLJITRX() != nil }
+
+    static func translationRegionSummary() -> String {
+        guard let rx = notesTLJITRX(), let rw = notesTLJITRW() else { return "absente" }
+        let size = notesTLJITSize()
+        let delta = (Int(bitPattern: rw) - Int(bitPattern: rx)) >> 20
+        return String(format: "rx=0x%llx rw=0x%llx (%ld Mio, alias à %+ld Mio)",
+                      UInt64(UInt(bitPattern: rx)), UInt64(UInt(bitPattern: rw)), size >> 20, delta)
+    }
+
+    static func translationRegionStatus() -> String {
+        let raw = notesTLJITStatus().map { String(cString: $0) } ?? ""
+        return raw.isEmpty ? "inconnu" : raw
     }
 }
 

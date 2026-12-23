@@ -663,19 +663,50 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in (b"in a gap, shorter", b"xmem: the region is used as %zu MiB of its %zu", "Convertir en app partagée".encode(), "Rendre privée (cette app)".encode(), "Partage entre Note's".encode(), "Apps Android partagées entre Note's, Note's 2 et Note's 3".encode(), "Apps Android : région JIT placée bas, lancement réparé".encode(), "Mode runner iCTRL : démarrage réparé et boutons de la console".encode(), b"console.actionBar"):
+          for marker in (b"in a gap, shorter", b"xmem: the region is used as %zu MiB of its %zu", "Convertir en app partagée".encode(), "Rendre privée (cette app)".encode(), "Partage entre Note's".encode(), b"console.actionBar"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.7.0 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Barre blanche au bord des apps Android".encode(), "Journal : insets système et bords de l'image de l'app".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.7.0" or str(info.get("CFBundleVersion")) != "297":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 7, 0) or int(str(info.get("CFBundleVersion", "0"))) < 297:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.7.0 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.7.0 OK — apps Android partagées (groupe d'apps) + alias JIT dans le plus grand trou proche (xmem, in a gap, shorter)")
+          PYEOF
+
+      - name: Guard — 3.8.0 (région JIT choisie par Note's + adresses 64 bits + verdict du mode runner iCTRL)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"notes_tl_jit_prepare", b"notes_tl_jit_rx", b"notes_tl_jit_rw", "région JIT choisie par l'app prête".encode(), "repli sur la région du débogueur (_M)".encode(), b"xmem: own pair rx %p rw %p size %zu MiB", b"xmem: near scan: %lu entries, larger hole", "le serveur iCTRL écoute sur 8200 (« Server started on 127.0.0.1:8200 »)".encode(), "Limite connue (3.8.0)".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.8.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Apps Android partagées entre Note's, Note's 2 et Note's 3".encode(), "Apps Android : région JIT placée bas, lancement réparé".encode(), "Mode runner iCTRL : démarrage réparé et boutons de la console".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.8.0" or str(info.get("CFBundleVersion")) != "298":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"in a gap, shorter"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.8.0 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper = z.read(helper_dir + "JITHelper")
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.8.0" or str(helper_info.get("CFBundleVersion")) != "298":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          for marker in (b"prepare_memory_region", "pages préparées".encode()):
+              if marker not in helper:
+                  raise SystemExit("JITHelper : marqueur absent du binaire : " + marker.decode("utf-8", "replace"))
+          print("guard 3.8.0 OK — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
           PYEOF
 
       - name: Upload Artifact

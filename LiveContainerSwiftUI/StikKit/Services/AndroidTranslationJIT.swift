@@ -95,7 +95,19 @@ enum AndroidTranslationJIT {
         }
         let outcome = JITExecution.runTranslationPrewarm(
             installTrapGuard: { trap() },
-            prewarm: { requested in warm(requested) },
+            prewarm: { requested in
+                // 3.8.0 : d'abord la région que l'app choisit elle-même (deux vues adjacentes,
+                // alias RW à +256 Mio → adrp), bénie par le débogueur sur l'adresse de l'app.
+                // Sinon repli sur la région allouée par le débogueur (_M), cernée de trop
+                // près sur iOS 27 (journal 3.7.0 : alias RW à 448 Gio, « too far for adrp »).
+                if SelfJIT.prepareTranslationRegion(bytes: requested) {
+                    LogManager.shared.addInfoLog("Translation layer (\(logMarker)) : région JIT choisie par l'app prête — \(SelfJIT.translationRegionSummary()), auto-test première + dernière page OK.")
+                    return true
+                }
+                LogManager.shared.addInfoLog("Translation layer (\(logMarker)) : région JIT choisie par l'app indisponible (\(SelfJIT.translationRegionStatus())) — repli sur la région du débogueur (_M).")
+                trap()
+                return warm(requested)
+            },
             detach: { release() },
             bytes: bytes)
         lock.lock()

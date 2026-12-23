@@ -220,13 +220,12 @@ function littleEndianHexStringToNumber(hexStr) {
 }
 
 function numberToLittleEndianHexString(num) {
+    // 8 octets (3.8.0) : 5 octets tronquaient toute adresse ≥ 1 Tio (P0= est un
+    // registre 64 bits ; la région JIT choisie par l'app peut tomber plus haut).
     const bytes = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
         bytes.push(Number(num & 0xFFn));
         num >>= 8n;
-    }
-    while (bytes.length < 8) {
-        bytes.push(0);
     }
     return bytes.map(b => b.toString(16).padStart(2, '0')).join('');
 }

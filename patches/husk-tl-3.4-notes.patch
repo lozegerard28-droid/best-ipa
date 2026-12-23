@@ -548,10 +548,10 @@ index 8acfda2..f89ee8f 100644
  }
  /* (String, int start, int end, int[] paint, long typeface, float[] out) -> advances per UTF-16 unit */
 diff --git a/translation-layer-next/husk-tl-xmem.c b/translation-layer-next/husk-tl-xmem.c
-index e8c1245..9c8d74b 100644
+index e8c1245..f3c1ddd 100644
 --- a/translation-layer-next/husk-tl-xmem.c
 +++ b/translation-layer-next/husk-tl-xmem.c
-@@ -176,6 +176,52 @@ static void near_alias(void)
+@@ -176,6 +176,71 @@ static void near_alias(void)
              }
          }
      }
@@ -561,17 +561,34 @@ index e8c1245..9c8d74b 100644
 +     *     of the region as the hole holds (16 KiB pages), down to 16 MiB; the loader then carries on with a shorter region. */
 +    {
 +        enum { kMaxGaps = 24 };
-+        struct { uintptr_t at; size_t len; } gaps[kMaxGaps];
++        struct tl_gap { uintptr_t at; size_t len; } gaps[kMaxGaps];
 +        int ng = 0;
 +        uintptr_t scan = rx > reach ? rx - reach : 0;
 +        const uintptr_t hi = rx + reach;
-+        while (scan < hi) {
-+            vm_address_t a = scan; vm_size_t sz = 0; natural_t depth = 0;
++        unsigned long entries = 0, holes_16m = 0;
++        size_t best_hole = 0;
++        int guard = 0;
++        while (scan < hi && guard++ < 65536) {
++            vm_address_t a = (vm_address_t)scan; vm_size_t sz = 0; natural_t depth = 0;
 +            vm_region_submap_info_data_64_t info; mach_msg_type_number_t cnt = VM_REGION_SUBMAP_INFO_COUNT_64;
-+            if (vm_region_recurse_64(me, &a, &sz, &depth, (vm_region_recurse_info_t)&info, &cnt) != KERN_SUCCESS || sz == 0) break;
-+            if (a > scan) {
-+                uintptr_t g = scan, end = a < hi ? a : hi;
++            kern_return_t kr = KERN_SUCCESS;
++            /* Submaps (3.8.0): a submap entry is not a mapping of its own; ask again at the same address with a deeper
++             * nesting depth (input depth = how far to descend) until a real entry is found, so the holes inside submaps
++             * are seen too (log 3.7.0: none was). At depth 8 the submap is skipped as a whole. */
++            for (int level = 0; level < 8; level++) {
++                a = (vm_address_t)scan; sz = 0; depth = (natural_t)level;
++                cnt = VM_REGION_SUBMAP_INFO_COUNT_64;
++                kr = vm_region_recurse_64(me, &a, &sz, &depth, (vm_region_recurse_info_t)&info, &cnt);
++                if (kr != KERN_SUCCESS || sz == 0) break;
++                if (!info.is_submap) break;
++            }
++            if (kr != KERN_SUCCESS || sz == 0) break;
++            entries++;
++            if ((uintptr_t)a > scan) {
++                uintptr_t g = scan, end = (uintptr_t)a < hi ? (uintptr_t)a : hi;
 +                size_t len = end > g ? (size_t)(end - g) : 0;
++                if (len > best_hole) best_hole = len;
++                if (len >= (16u << 20)) holes_16m++;
 +                if (len >= (16u << 20) && near(g, rx)) {
 +                    if (ng < kMaxGaps) { gaps[ng].at = g; gaps[ng].len = len; ng++; }
 +                    else {
@@ -581,9 +598,11 @@ index e8c1245..9c8d74b 100644
 +                    }
 +                }
 +            }
-+            if ((uintptr_t)a + sz <= scan) break;     /* no progress: leave the walk */
-+            scan = (uintptr_t)a + sz;
++            uintptr_t next = (uintptr_t)a + sz;
++            if (next <= scan) break;     /* no progress: leave the walk */
++            scan = next;
 +        }
++        tl_log_line("xmem: near scan: %lu entries, larger hole %zu KiB (%zu MiB), %lu holes >= 16 MiB, %d kept", entries, best_hole >> 10, best_hole >> 20, holes_16m, ng);
 +        for (int i = 0; i < ng; i++) for (int j = i + 1; j < ng; j++) if (gaps[j].len > gaps[i].len) {
 +            uintptr_t ga = gaps[i].at; size_t gl = gaps[i].len;
 +            gaps[i].at = gaps[j].at; gaps[i].len = gaps[j].len; gaps[j].at = ga; gaps[j].len = gl;
@@ -604,3 +623,29 @@ index e8c1245..9c8d74b 100644
      tl_log_line("xmem: fixed remaps near the region failed (first error %d)", first);
      /* 3. a reservation first (plain memory, a hint near the region), then the alias over it */
      for (int h = 0; h < 2; h++) {
+@@ -193,6 +258,25 @@ static void near_alias(void)
+ /* The phone: StikDebug's region if a debugger granted one, otherwise one the process makes for itself where the device allows that (before TXM). */
+ static bool open_platform(size_t host_bytes, char *err, size_t errlen)
+ {
++    /* Note's 3.8.0: the region the app chose for itself (SelfJITMemory.c, notes_tl_jit_prepare): two adjacent views, RX
++     * then RW, blessed by the debugger on the app's own address. Preferred to the region the debugger allocates (_M):
++     * that one sits low between existing mappings, where no writable alias is near enough for adrp (log 3.7.0:
++     * rx 0x16fc68000, a 16 KiB guard then the shared cache, writable view 448 GiB away). */
++    {
++        void *(*own_rx)(void) = (void *(*)(void))dlsym(RTLD_DEFAULT, "notes_tl_jit_rx");
++        void *(*own_rw)(void) = (void *(*)(void))dlsym(RTLD_DEFAULT, "notes_tl_jit_rw");
++        size_t (*own_size)(void) = (size_t (*)(void))dlsym(RTLD_DEFAULT, "notes_tl_jit_size");
++        if (own_rx && own_rw && own_size) {
++            uint8_t *rx = (uint8_t *)own_rx(), *rw = (uint8_t *)own_rw();
++            size_t size = own_size();
++            if (rx && rw && size >= (1u << 20) && ((uintptr_t)rx & 0x3FFFull) == 0 && ((uintptr_t)rw & 0x3FFFull) == 0) {
++                g_x.rx = rx; g_x.rw = rw; g_x.size = size; g_x.shared = false;
++                tl_log_line("xmem: own pair rx %p rw %p size %zu MiB (région JIT choisie par l'app)", (void *)rx, (void *)rw, size >> 20);
++                if (!near((uintptr_t)rw, (uintptr_t)rx)) near_alias();
++                return true;
++            }
++        }
++    }
+     tl_dual_mapping *m = tl_find_stikdebug_prewarmed();
+     if (m && m->rw_addr && m->rx_addr) {
+         g_x.rx = m->rx_addr;

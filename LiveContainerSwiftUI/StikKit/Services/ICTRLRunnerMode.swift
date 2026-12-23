@@ -99,6 +99,10 @@ final class ICTRLRunnerMode: ObservableObject {
     private var ictrlLogOffset: UInt64 = 0
     private var ictrlLogDay = ""
     private var ictrlLogPartial = ""
+    /// Note's 3.8.0 : marqueurs vus dans le journal iCTRL recopié (serveur
+    /// démarré, boucle de service atteinte) pour le verdict de la veille.
+    private var ictrlSawServerStarted = false
+    private var ictrlSawRunLoop = false
     private var logTimer: DispatchSourceTimer?
 
     var isStarting: Bool {
@@ -370,6 +374,7 @@ final class ICTRLRunnerMode: ObservableObject {
                 let imp = method_getImplementation(method)
                 typealias Fn = @convention(c) (AnyObject, Selector) -> Void
                 log("testStartServer : appel de XCTest « \(name) » (le test ne rend jamais la main : serveur 8200).")
+                scheduleInterfaceWatchdog()
                 unsafeBitCast(imp, to: Fn.self)(suite, sel)
                 log("testStartServer : « \(name) » a rendu la main (serveur arrêté) — repli sur l'appel direct.")
                 break
@@ -401,9 +406,35 @@ final class ICTRLRunnerMode: ObservableObject {
         typealias Fn = @convention(c) (AnyObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
         var error: NSError?
         log("testStartServer : appel direct du test sur le thread principal (le serveur 8200 ne rend jamais la main).")
+        scheduleInterfaceWatchdog()
         let ok = unsafeBitCast(method_getImplementation(method), to: Fn.self)(instance, sel, &error)
         let detail = error.map { "\($0.domain) \($0.code) : \($0.localizedDescription)" } ?? "aucune erreur"
         log("testStartServer : appel direct rendu (ok=\(ok), \(detail)) — serveur arrêté.")
+    }
+
+    // MARK: - Verdict du canal d'interface (3.8.0)
+
+    /// 25 s après le lancement de runTest, si le journal iCTRL montre le serveur
+    /// (« Server started on …:8200 ») sans jamais atteindre sa boucle de service
+    /// (« entering run loop » / « auto-backgrounded »), le test est bloqué dans
+    /// waitUntilTestable → XCUIApplication(bundleIdentifier:).state : cet appel
+    /// passe par le canal d'automatisation de testmanagerd et ne répond pas dans
+    /// le processus hôte de Note's (journal 3.7.0 : serveur 8200 OK, device_info
+    /// « queued behind device_info (running 23s) », appels UI bloqués). On écrit
+    /// le verdict dans le journal au lieu de laisser « Démarrage de
+    /// testStartServer… » sans explication.
+    private func scheduleInterfaceWatchdog() {
+        probeQueue.asyncAfter(deadline: .now() + 25.0) { [weak self] in
+            guard let self else { return }
+            self.mirrorICTRLLog()
+            self.ictrlLogLock.lock()
+            let started = self.ictrlSawServerStarted
+            let reached = self.ictrlSawRunLoop
+            self.ictrlLogLock.unlock()
+            guard started, !reached else { return }
+            let message = "mode runner : le serveur iCTRL écoute sur 8200 (« Server started on 127.0.0.1:8200 »), mais le test est bloqué dans waitUntilTestable : XCUIApplication.state (SpringBoard) passe par le canal d'automatisation de testmanagerd et ne répond pas dans le processus hôte de Note's. L'interface ne peut pas être pilotée par ce mode ; utilise le moteur iCTRL séparé (« Installer le moteur iCTRL » → « Monter la DDI » → « Démarrer le moteur » → « Associer »)."
+            self.log(message, error: true)
+        }
     }
 
     // MARK: - 1) Sonde minimale : 127.0.0.1:8200 dans Note's
@@ -1298,6 +1329,8 @@ final class ICTRLRunnerMode: ObservableObject {
         ictrlLogOffset = 0
         ictrlLogDay = ""
         ictrlLogPartial = ""
+        ictrlSawServerStarted = false
+        ictrlSawRunLoop = false
         if let url = ictrlLogURL() {
             ictrlLogDay = url.lastPathComponent
             if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
@@ -1336,6 +1369,13 @@ final class ICTRLRunnerMode: ObservableObject {
             let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 log("iCTRL › " + String(trimmed.prefix(240)))
+                ictrlLogLock.lock()
+                if trimmed.contains("Server started on ") { ictrlSawServerStarted = true }
+                if trimmed.contains("entering run loop") || trimmed.contains("auto-backgrounded")
+                    || trimmed.contains("auto-background skipped") || trimmed.contains("run loop exited") {
+                    ictrlSawRunLoop = true
+                }
+                ictrlLogLock.unlock()
             }
         }
     }

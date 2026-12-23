@@ -29,6 +29,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <setjmp.h>
 #include <signal.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -376,5 +377,200 @@ int stik_jit_probe_serviced(void)
     uint64_t result = stik_brk_probe();
     g_expecting_jit_trap = false;
     return result != 0 ? 1 : 0;
+#endif
+}
+
+/* ------------------------------------ région JIT choisie par l'app (3.8.0) */
+/*
+ * Le protocole brk #0xf00d accepte une région choisie par l'app : avec
+ * x0 = adresse et x1 = taille (x0 ≠ 0), universal.js bénit les pages de
+ * cette adresse (prepare_memory_region) et renvoie x0. On alloue donc nous-
+ * mêmes deux vues adjacentes — RX à `base`, RW à `base + taille` — puis on
+ * demande au débogueur de bénir la vue RX. L'adresse est choisie par l'app
+ * (allocation libre), donc l'alias RW est à +256 Mio, à portée d'adrp, alors
+ * que la région que le débogueur alloue lui-même (_M) est posée entre deux
+ * mappings existants (journal 3.7.0 : rx 0x16fc68000, garde de 16 Kio puis
+ * cache partagé, alias RW à 448 Gio → « too far for adrp »).
+ * La preuve reste un auto-test sous garde signaux : un stub écrit via l'alias
+ * RW est appelé via RX dans la première ET la dernière page de 16 Kio.
+ * État distinct de celui du self-JIT (g_rx/g_rw/g_lock) : les deux régions
+ * peuvent coexister.
+ */
+#define TL_REGION_ALIGN    0x4000ull
+#define TL_REGION_MAX_ADDR (1ull << 40) /* le helper lit x0 sur 40 bits */
+
+static pthread_mutex_t g_tl_lock = PTHREAD_MUTEX_INITIALIZER;
+static uint8_t *g_tl_rx;
+static uint8_t *g_tl_rw;
+static size_t g_tl_size;
+static char g_tl_status[256] = "absente";
+
+static void tl_status(const char *fmt, ...)
+{
+    char buf[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    pthread_mutex_lock(&g_tl_lock);
+    strlcpy(g_tl_status, buf, sizeof(g_tl_status));
+    pthread_mutex_unlock(&g_tl_lock);
+    STIK_LOG("région TL : %s", buf);
+}
+
+void *notes_tl_jit_rx(void)
+{
+    return (void *)g_tl_rx;
+}
+
+void *notes_tl_jit_rw(void)
+{
+    return (void *)g_tl_rw;
+}
+
+size_t notes_tl_jit_size(void)
+{
+    return g_tl_size;
+}
+
+const char *notes_tl_jit_status(void)
+{
+    return g_tl_status;
+}
+
+#if STIK_HAVE_BRK
+static sigjmp_buf g_tl_jump;
+static volatile sig_atomic_t g_tl_running;
+
+static void tl_fault(int sig)
+{
+    if (g_tl_running) {
+        siglongjmp(g_tl_jump, 1);
+    }
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+/* Écrit le stub (movz w0, #0x5a5a ; ret) via rw, vérifie la relecture via rx,
+ * puis l'exécute via rx sous garde SIGBUS/SIGSEGV/SIGILL. */
+static bool tl_exec_stub(uint8_t *rx, uint8_t *rw)
+{
+    static const uint32_t kStub[2] = { 0x52B4B400u, 0xD65F03C0u };
+    memcpy(rw, kStub, sizeof(kStub));
+    sys_icache_invalidate(rx, sizeof(kStub));
+    uint32_t back[2];
+    memcpy(back, rx, sizeof(back));
+    if (back[0] != kStub[0] || back[1] != kStub[1]) {
+        STIK_LOG("auto-test TL : l'alias RX ne reflète pas l'écriture RW (0x%08x 0x%08x)", back[0], back[1]);
+        return false;
+    }
+    struct sigaction sa, ob, os, oi;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = tl_fault;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGBUS, &sa, &ob);
+    sigaction(SIGSEGV, &sa, &os);
+    sigaction(SIGILL, &sa, &oi);
+    g_tl_running = 1;
+    bool ok = false;
+    if (sigsetjmp(g_tl_jump, 1) == 0) {
+        ok = ((int (*)(void))(void *)rx)() == 0x5a5a;
+    }
+    g_tl_running = 0;
+    sigaction(SIGBUS, &ob, NULL);
+    sigaction(SIGSEGV, &os, NULL);
+    sigaction(SIGILL, &oi, NULL);
+    return ok;
+}
+#endif
+
+/* Retour : 0 = région prête et prouvée (notes_tl_jit_rx/rw/size) ; < 0 =
+ * échec, notes_tl_jit_status() dit pourquoi. À appeler hors du fil principal,
+ * pendant qu'un débogueur attaché sert les brk (aide JIT). */
+int notes_tl_jit_prepare(size_t bytes)
+{
+    if (bytes == 0 || bytes > (size_t)(1u << 30)) {
+        tl_status("taille demandée invalide (%zu octets)", bytes);
+        return -1;
+    }
+    bytes = (bytes + (size_t)TL_REGION_ALIGN - 1) & ~((size_t)TL_REGION_ALIGN - 1);
+    pthread_mutex_lock(&g_tl_lock);
+    if (g_tl_rx != NULL) {
+        pthread_mutex_unlock(&g_tl_lock);
+        return 0;
+    }
+    pthread_mutex_unlock(&g_tl_lock);
+#if !STIK_HAVE_BRK
+    tl_status("brk #0xf00d indisponible sur cette architecture");
+    return -1;
+#else
+    const vm_size_t span = (vm_size_t)(bytes * 2);
+    vm_address_t base = 0;
+    kern_return_t kr = vm_allocate(mach_task_self(), &base, span, VM_FLAGS_ANYWHERE);
+    if (kr != KERN_SUCCESS) {
+        tl_status("vm_allocate(%zu Mio) refusé (%d)", (size_t)(span >> 20), (int)kr);
+        return -2;
+    }
+    if ((uint64_t)base + (uint64_t)span >= TL_REGION_MAX_ADDR) {
+        tl_status("adresse %p hors de la plage lisible par le helper (< 1 Tio)", (void *)base);
+        vm_deallocate(mach_task_self(), base, span);
+        return -2;
+    }
+    /* 1. Vue RX d'abord : c'est une page déjà exécutable que le débogueur
+     *    bénit en y écrivant (un octet par page de 16 Kio). */
+    kr = vm_protect(mach_task_self(), base, (vm_size_t)bytes, FALSE, VM_PROT_READ | VM_PROT_EXECUTE);
+    if (kr != KERN_SUCCESS) {
+        tl_status("vm_protect RX sur %p refusé (%d)", (void *)base, (int)kr);
+        vm_deallocate(mach_task_self(), base, span);
+        return -3;
+    }
+    /* 2. Bénédiction par le débogueur : brk #0xf00d, x16=1, x0=base, x1=taille.
+     *    universal.js voit x0 ≠ 0, appelle prepare_memory_region(x0, x1) et
+     *    renvoie x0. Une autre réponse = brk non servi ou région refusée. */
+    STIK_LOG("bénédiction demandée pour %p (%zu Mio, alias RW à %p)", (void *)base, bytes >> 20, (void *)(base + bytes));
+    g_expecting_jit_trap = true;
+    void *granted = stik_brk_get_jit_mapping((void *)base, bytes);
+    g_expecting_jit_trap = false;
+    if ((uintptr_t)granted != (uintptr_t)base) {
+        tl_status("le débogueur n'a pas bénit %p (réponse %p)", (void *)base, granted);
+        vm_deallocate(mach_task_self(), base, span);
+        return -4;
+    }
+    /* 3. Alias RW adjacent : remap des mêmes pages à base + bytes (recouvre la
+     *    seconde moitié réservée), puis protection RW. */
+    vm_address_t rw = base + bytes;
+    vm_prot_t cur = VM_PROT_NONE, max = VM_PROT_NONE;
+    kr = vm_remap(mach_task_self(), &rw, (vm_size_t)bytes, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
+                  mach_task_self(), base, FALSE, &cur, &max, VM_INHERIT_NONE);
+    if (kr != KERN_SUCCESS || rw != base + bytes) {
+        tl_status("alias RW à %p refusé (vm_remap : %d)", (void *)(base + bytes), (int)kr);
+        vm_deallocate(mach_task_self(), base, span);
+        return -5;
+    }
+    kr = vm_protect(mach_task_self(), rw, (vm_size_t)bytes, FALSE, VM_PROT_READ | VM_PROT_WRITE);
+    if (kr != KERN_SUCCESS) {
+        tl_status("vm_protect RW sur l'alias %p refusé (%d)", (void *)rw, (int)kr);
+        vm_deallocate(mach_task_self(), base, span);
+        return -5;
+    }
+    /* 4. Auto-test : première et dernière page de 16 Kio. */
+    uint8_t *last_rx = (uint8_t *)(base + bytes - TL_REGION_ALIGN);
+    uint8_t *last_rw = (uint8_t *)(rw + bytes - TL_REGION_ALIGN);
+    bool first_ok = tl_exec_stub((uint8_t *)base, (uint8_t *)rw);
+    bool last_ok = first_ok && tl_exec_stub(last_rx, last_rw);
+    if (!first_ok || !last_ok) {
+        tl_status("auto-test d'exécution en échec (première page %s, dernière page %s) — pages non exécutables",
+                  first_ok ? "OK" : "KO", last_ok ? "OK" : "KO");
+        vm_deallocate(mach_task_self(), base, span);
+        return -6;
+    }
+    pthread_mutex_lock(&g_tl_lock);
+    g_tl_rx = (uint8_t *)base;
+    g_tl_rw = (uint8_t *)rw;
+    g_tl_size = bytes;
+    pthread_mutex_unlock(&g_tl_lock);
+    tl_status("prête : rx=0x%llx rw=0x%llx (%zu Mio, alias à +%zu Mio), auto-test première + dernière page OK",
+              (unsigned long long)base, (unsigned long long)rw, bytes >> 20, bytes >> 20);
+    return 0;
 #endif
 }

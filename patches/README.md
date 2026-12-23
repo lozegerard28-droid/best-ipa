@@ -34,25 +34,41 @@ Contenu (GPL-2.0-or-later, comme Husk ; sources modifiées distribuées ici pour
    opaque qui part du bord (minimum sur cinq rangées échantillonnées), sa largeur à mi-hauteur et
    la couleur du pixel de bord ; `notes.tl.view.v4` donne aussi les insets reçus de l'hôte
    (`insets hote l/t/r/b`) et ces bords (`bords overlay gauche … px #RRGGBB (mi-hauteur …), droite …`).
-5. `translation-layer-next/husk-tl-xmem.c` — région JIT placée bas (Note's 3.7.0, journal 3.6.0 :
-   `xmem: the writable view is 452903 MiB from the executable one and no address near it is free`,
-   puis `ld: the writable and executable views are … too far for adrp`, libcore sans natives et
-   `java.lang.System` en échec). `near_alias()` ne cherchait un alias de la région (256 Mio) que
-   sur une grille de 16 Mio, par pas de 32 Mio, et n'acceptait pas moins de 64 Mio ; quand la
-   région est posée bas (rx 0x16d834000, un garde de 16 Kio juste après, le cache partagé
-   au-delà), aucun candidat ne tenait alors que le trou entre le garde et le cache fait 39 Mio.
-   Désormais, après la grille, `near_alias()` parcourt la carte mémoire (`vm_region_recurse_64`)
-   à ±2 Gio de la région, garde les 24 plus grands trous libres (≥ 16 Mio), et remap la région
-   dans le plus grand (16 Kio par page, `vm_remap(VM_FLAGS_FIXED)`), aussi courte soit-elle
-   (≥ 16 Mio) : `g_x.size` est réduite d'autant (« xmem: the region is used as X MiB of its Y »).
-   Journal : `xmem: the writable view was … a new one (in a gap, shorter) at … is … MiB from it`.
-   Avant, l'échec laissait la vue inscriptible à des centaines de Gio (delta hors portée adrp) et
-   aucune bibliothèque native ne se chargeait. Testé hors appareil : harnais gcc (stubs Mach)
-   exécutant le vrai `near_alias()` — carte du journal 3.6.0 (39 Mio trouvés), trou avant la
-   région hors grille (56 Mio), petit trou (20 Mio), aucun trou (échec inchangé), 39 petits trous
-   + un grand (le plus grand retenu) ; ASan/UBSan propres.
+5. `translation-layer-next/husk-tl-xmem.c` — région JIT placée bas (Note's 3.7.0) puis région JIT choisie
+   par l'app (Note's 3.8.0) :
+   - 3.7.0 (journal 3.6.0 : `xmem: the writable view is 452903 MiB from the executable one and no address
+     near it is free`, puis `ld: the writable and executable views are … too far for adrp`, libcore sans
+     natives et `java.lang.System` en échec). Après la grille de 16 Mio, `near_alias()` parcourt la carte
+     mémoire (`vm_region_recurse_64`) à ±2 Gio de la région, garde les 24 plus grands trous libres
+     (≥ 16 Mio) et remap la région dans le plus grand (16 Kio par page, `vm_remap(VM_FLAGS_FIXED)`), aussi
+     courte soit-elle (≥ 16 Mio) : `g_x.size` est réduite d'autant (« xmem: the region is used as X MiB of
+     its Y »), journal « xmem: the writable view was … a new one (in a gap, shorter) at … is … MiB from it ».
+   - 3.8.0 (journal 3.7.0 pour QuartHeureMaths : la région `_M` est cernée par un garde de 16 Kio et le cache
+     partagé, l'alias inscriptible atterrit à 448 Gio, « too far for adrp » ×3, libcore sans natives,
+     `java.lang.System` NPE). `open_platform()` essaie d'abord la région que Note's alloue elle-même
+     (`SelfJITMemory.c`, `notes_tl_jit_prepare` : deux vues adjacentes RX puis RW à +256 Mio, bénies par le
+     débogueur sur l'adresse de l'app) via `dlsym("notes_tl_jit_rx"/"notes_tl_jit_rw"/"notes_tl_jit_size")`,
+     avec `g_x.shared = false` et le journal `xmem: own pair rx … rw … size … MiB (région JIT choisie par
+     l'app)` ; sinon ancien chemin (`_M` + `near_alias`). Le parcours des trous descend dans les sous-cartes
+     (`info.is_submap`, même adresse avec une profondeur d'entrée croissante, < 8 niveaux, 65 536 entrées
+     max, trous réels `a > scan`) et journalise `xmem: near scan: N entries, larger hole … KiB (… MiB),
+     M holes >= 16 MiB, K kept`.
+   Hors Husk, côté Note's (3.8.0) : `SelfJITMemory.c` (`notes_tl_jit_prepare` : `vm_allocate` 512 Mio,
+   `vm_protect` RX sur la première moitié, brk #0xf00d x16=1 x0=adresse x1=taille pour la bénédiction par
+   `prepare_memory_region`, `vm_remap` FIXED|OVERWRITE de la seconde moitié en RW, auto-test
+   `movz w0,#0x5a5a; ret` dans la première ET la dernière page sous garde signaux, échec → libération),
+   `AndroidTranslationJIT.swift` (préfère la région de l'app, repli `_M`), `JITHelper/JITHelperMain.swift`
+   (paquets `$M<adresse>,1:69#cksum` sur 16 chiffres hexadécimaux, 26 octets : 9 chiffres tronquaient toute
+   adresse ≥ 64 Gio) et `Resources/universal.js` (`P0=` sur 8 octets).
+   Testé hors appareil : harnais gcc (stubs Mach, `vm_region_recurse_64` avec sous-cartes) exécutant le vrai
+   `open_platform()`/`near_alias()` — carte du journal 3.6.0 (39 Mio), trou avant la région (48 Mio), trou
+   dans une sous-carte après la région (56 Mio), sous-cartes imbriquées (le plus grand trou retenu : 56 Mio
+   parmi 20/20/20/44/56), trou après préféré à un trou avant plus petit, aucun trou (échec inchangé),
+   sous-carte vide, chaîne de sous-cartes > 8 niveaux (sautée, pas de boucle), paire de l'app (aucun
+   `near_alias`), paire trop lointaine (repli) ; ASan/UBSan propres ; `SelfJITMemory.c` passe
+   `gcc -fsyntax-only -Wall -Wextra` avec stubs Mach (branche brk).
 
 Pour mettre à jour : modifier une copie des sources Husk 3.4, régénérer le diff avec les chemins
 `a/translation-layer-next/...` `b/translation-layer-next/...`, et vérifier que les marqueurs
-`notes.tl.text.v2`, `notes.tl.view.v3`, `notes.tl.view.v4` et `in a gap, shorter` restent présents
-dans le framework (garde CI).
+`notes.tl.text.v2`, `notes.tl.view.v3`, `notes.tl.view.v4`, `in a gap, shorter`, `xmem: own pair` et
+`xmem: near scan` restent présents dans le framework (garde CI).

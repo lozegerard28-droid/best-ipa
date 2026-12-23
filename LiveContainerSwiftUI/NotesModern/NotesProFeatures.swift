@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.7.0"
+    static let currentFeatureVersion = "3.8.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,12 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "person.2.fill", color: .green, title: "Apps Android partagées entre Note's, Note's 2 et Note's 3",
-                detail: "Une app Android importée peut maintenant devenir une app partagée : dans sa fiche (Réglages › Android ou grille d'accueil), « Convertir en app partagée » déplace l'APK, ses OBB et son icône dans le dossier du groupe d'apps commun à Note's, Note's 2 et Note's 3 (LiveContainer/Android). L'app apparaît alors dans la bibliothèque Android et sur la grille des trois, et se lance depuis n'importe lequel. « Rendre privée » la remet dans la seule bibliothèque de l'app en cours."),
-        Feature(icon: "memorychip", color: .purple, title: "Apps Android : région JIT placée bas, lancement réparé",
-                detail: "Le translation layer échouait au démarrage quand la région JIT de 256 Mio était placée bas dans la mémoire (journal : « xmem: the writable view is … MiB from the executable one and no address near it is free », puis « ld: the writable and executable views are … too far for adrp », libcore sans natives, java.lang.System en échec). Faute de 64 Mio libres sur la grille de 16 Mio autour de la région, il cherche maintenant dans les vrais trous de la carte mémoire (pas de 16 Kio) et prend le plus grand à portée (jusqu'à 16 Mio de région, journal « xmem: the region is used as … MiB of its … »), au lieu d'un alias à des centaines de Gio."),
-        Feature(icon: "figure.run", color: .blue, title: "Mode runner iCTRL : démarrage réparé et boutons de la console",
-                detail: "« Démarrer le mode runner (SP-1) » ne fait plus planter Note's : l'assertion anti-suspension (BKSProcessAssertion) qui garde le processus éveillé en arrière-plan était libérée trop tôt, le processus s'arrêtait dès le départ ; elle reste maintenant valide et est recréée si besoin. Dans la console (App / System), une barre de boutons visible dans l'écran — Pause / Reprendre, Clear, Copy Logs, Export Logs, Adjust Speed, Refresh — remplace le menu ⋯ du barreau, dont les items ne répondaient pas sur iOS 26.")
+        Feature(icon: "memorychip", color: .purple, title: "Apps Android : région JIT choisie par Note's, alias à portée d'adrp",
+                detail: "QuartHeureMaths s'arrêtait au démarrage : la région JIT de 256 Mio allouée par le débogueur tombait tout en bas de la mémoire (rx 0x16fc68000, un garde de 16 Kio puis le cache partagé), son alias inscriptible atterrissait à 448 Gio (« too far for adrp » ×3, bibliothèques natives non chargées, java.lang.System en échec). Note's alloue maintenant lui-même la région (deux vues adjacentes, RX puis RW à +256 Mio) et demande à l'aide JIT de bénir cette adresse (brk #0xf00d avec x0 = adresse) ; l'auto-test exécute un stub dans la première et la dernière page. Si la bénédiction échoue, l'ancien chemin reste utilisé. Les paquets de bénédiction et P0= écrivent désormais les adresses sur 64 bits (16 chiffres), et l'exploration des trous autour de la région tient compte des sous-cartes mémoire."),
+        Feature(icon: "figure.run", color: .orange, title: "Mode runner iCTRL : verdict clair quand l'interface est bloquée",
+                detail: "Le diagnostic du mode runner (SP-1) dit maintenant pourquoi le moteur semble figé : 25 s après le lancement du test, si le journal iCTRL montre le serveur (« Server started on 127.0.0.1:8200 ») sans jamais atteindre « entering run loop », une ligne d'erreur explique que le test est bloqué dans waitUntilTestable (XCUIApplication.state de SpringBoard, canal d'automatisation de testmanagerd) et rappelle le chemin qui pilote l'interface : le moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer). La note du mode runner le dit aussi.")
     ]
 
     var body: some View {

@@ -84,7 +84,10 @@ private final class JITHelperRunner {
     private var jsContext: JSContext?
 
     private static let pageSize: UInt64 = 16_384
-    private static let pageCommandLength = 19
+    /// `$M<16 chiffres hex>,1:69#<cksum 2 hex>` = 26 octets (3.8.0 : adresses
+    /// 64 bits ; 9 chiffres tronquaient toute adresse ≥ 64 Gio, ex. la région
+    /// JIT choisie par l'app à 0x7015000000 → pages bénies au mauvais endroit).
+    private static let pageCommandLength = 26
     private static let commandsPerBatch = 128
 
     private init(request: JITHelperRequest) {
@@ -371,22 +374,22 @@ private final class JITHelperRunner {
             buffer[start] = UInt8(ascii: "$")
             buffer[start + 1] = UInt8(ascii: "M")
             writeHexAddress(currentAddress, into: &buffer, at: start + 2)
-            buffer[start + 11] = UInt8(ascii: ",")
-            buffer[start + 12] = UInt8(ascii: "1")
-            buffer[start + 13] = UInt8(ascii: ":")
-            buffer[start + 14] = UInt8(ascii: "6")
-            buffer[start + 15] = UInt8(ascii: "9")
-            buffer[start + 16] = UInt8(ascii: "#")
+            buffer[start + 18] = UInt8(ascii: ",")
+            buffer[start + 19] = UInt8(ascii: "1")
+            buffer[start + 20] = UInt8(ascii: ":")
+            buffer[start + 21] = UInt8(ascii: "6")
+            buffer[start + 22] = UInt8(ascii: "9")
+            buffer[start + 23] = UInt8(ascii: "#")
             writeChecksum(into: &buffer, at: start + 1)
             currentAddress &+= pageSize
         }
         return buffer
     }
 
-    /// 9 chiffres hexadécimaux (adresse 36 bits, format gdb-remote iOS).
+    /// 16 chiffres hexadécimaux (adresse 64 bits, format gdb-remote).
     private static func writeHexAddress(_ address: UInt64, into buffer: inout [UInt8], at index: Int) {
-        for nibble in 0..<9 {
-            let shift = UInt64((8 - nibble) * 4)
+        for nibble in 0..<16 {
+            let shift = UInt64((15 - nibble) * 4)
             let value = UInt8((address >> shift) & 0xf)
             buffer[index + nibble] = hexDigit(value)
         }
