@@ -188,14 +188,19 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist
           ls -lh Payload/LiveContainer.app/
 
-          # Sidequest LQHM-X « iLoader » : version SANS iCTRL. Le module iCTRL
-          # (PlugIns/iCTRLUITests.xctest, bundle id = celui de l'app hôte) et le runner
-          # embarqué (iCTRLUITests-Runner.ipa + licence) sont retirés : iLoader (isideload)
-          # exige que chaque extension de PlugIns/ ait un bundle id qui PROLONGE celui de
-          # l'app (« fr.lequartheuremaths.app.<nom> »), ce que le .xctest iCTRL ne respecte pas.
-          rm -rf /tmp/ictrl-xctest-src Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest Payload/LiveContainer.app/iCTRLUITests-Runner.ipa Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt
-          echo "version SANS iCTRL : PlugIns restants ="
-          ls -1 Payload/LiveContainer.app/PlugIns/
+          # 3.5.2 (SP-1) : le moteur iCTRL vit dans Note's lui-même.
+          # Le .xctest officiel (extrait du runner embarqué, octet pour octet) est
+          # copié dans PlugIns/ et son CFBundleIdentifier est aligné sur celui de la
+          # variante Note's (iOS et SideStore exigent bundle id du .xctest == app hôte).
+          rm -rf /tmp/ictrl-xctest-src Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest
+          mkdir -p /tmp/ictrl-xctest-src
+          unzip -q Payload/LiveContainer.app/iCTRLUITests-Runner.ipa -d /tmp/ictrl-xctest-src
+          cp -R /tmp/ictrl-xctest-src/Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest Payload/LiveContainer.app/PlugIns/
+          rm -rf Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature
+          XC_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $XC_BUNDLE_ID" Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/Info.plist
+          echo "module iCTRL embarqué dans Note's : PlugIns/iCTRLUITests.xctest (bundle id $XC_BUNDLE_ID)"
+          ls -lh Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/
 
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
@@ -363,14 +368,26 @@ jobs:
                   raise SystemExit("MARQUEUR 3.1.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.1.0 OK — moteur iCTRL relayé (touchers, arbre, saisie)")
           # 3.2.0 : runner iCTRL embarqué (IPA incluse dans Note's, servie sur 127.0.0.1, installée via SideStore) + montage de la DDI.
-          # Sidequest LQHM-X « iLoader » : version SANS iCTRL — le runner embarqué et sa licence sont retirés de l'IPA.
-          for gone in ("Payload/LiveContainer.app/iCTRLUITests-Runner.ipa", "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt"):
-              if gone in names:
-                  raise SystemExit("VERSION SANS iCTRL : membre iCTRL encore présent dans l'IPA : " + gone)
+          runner_member = "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa"
+          if runner_member not in names:
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : iCTRLUITests-Runner.ipa absent de l'IPA")
+          runner_bytes = z.read(runner_member)
+          if len(runner_bytes) != 1678644 or hashlib.sha256(runner_bytes).hexdigest() != "67450de1524837b137b1ba0175ed16c8850b951ef0127c7c765aa8f3c4702652":
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : IPA du runner modifiee (taille " + str(len(runner_bytes)) + ")")
+          rz = zipfile.ZipFile(io.BytesIO(runner_bytes))
+          for rm in ("Payload/iCTRLUITests-Runner.app/Info.plist", "Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"):
+              if rm not in rz.namelist():
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : " + rm + " absent du runner")
+          rpl = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/Info.plist"))
+          rxs = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"))
+          if rpl.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner" or rxs.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner":
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : bundle id du runner ou du .xctest inattendu")
+          if "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt" not in names:
+              raise SystemExit("MOTEUR iCTRL EMBARQUE : licence Apache-2.0 du runner absente de l'IPA")
           for marker in (b"/ictrl/runner.ipa", b"sidestore", b"altstore", b"ictrl.install", b"ictrl.mount", b"bundled_runner", b"ddi_mounted", b"install_message", "Installer le moteur iCTRL".encode(), "Monter la DDI".encode(), "iCTRLUITests-Runner.ipa".encode(), "Partager l'IPA du moteur".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.2.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 3.2.0 OK — version sans iCTRL : runner iCTRL et licence ABSENTS de l'IPA (code Note's d'origine conservé : installateur SideStore + montage DDI)")
+          print("guard 3.2.0 OK — runner iCTRL embarque (1 678 644 o, sha256 verifie) + installateur SideStore + montage DDI")
           # 3.3.0 : boutons de Contrôle à distance refaits (tuiles) + arrêt du serveur local fiable (un seul écouteur à la fois).
           for marker in ("Serveur local et interface /remote".encode(), "Arrêter le serveur local".encode(), "Démarrer le serveur local".encode(), "Moteur iCTRL introuvable pour l'instant".encode(), "Inclus (v1.98.16)".encode(), "Partager l'IPA du moteur".encode()):
               if marker not in fw_binary:
@@ -382,15 +399,27 @@ jobs:
                   raise SystemExit("MARQUEUR 3.4.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.4.0 OK — moteur iCTRL : SideStore au premier lancement, puis DDI + démarrage + association automatiques")
           # 3.5.2 (SP-1) : le moteur iCTRL EST Note's — .xctest officiel dans PlugIns/, bundle id = variante, mode runner in-process.
-          # Sidequest LQHM-X « iLoader » : version SANS iCTRL — le .xctest n'est plus copié dans PlugIns/
-          # (iLoader refuse une extension dont le bundle id ne prolonge pas celui de l'app hôte) ; le code du mode runner reste compilé.
           xctest_dir = "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/"
-          if any(n.startswith(xctest_dir) for n in names):
-              raise SystemExit("VERSION SANS iCTRL : module PlugIns/iCTRLUITests.xctest encore présent dans l'IPA")
+          for member in (xctest_dir + "Info.plist", xctest_dir + "iCTRLUITests", xctest_dir + "AppBundles.plist"):
+              if member not in names or len(z.read(member)) == 0:
+                  raise SystemExit("SP-1 : module iCTRL absent de Note's : " + member)
+          xt = plistlib.loads(z.read(xctest_dir + "Info.plist"))
+          if xt.get("CFBundleIdentifier") != bundle_id:
+              raise SystemExit("SP-1 : CFBundleIdentifier du .xctest (" + repr(xt.get("CFBundleIdentifier")) + ") != bundle id de Note's (" + bundle_id + ")")
+          if xt.get("CFBundleExecutable") != "iCTRLUITests":
+              raise SystemExit("SP-1 : CFBundleExecutable du .xctest inattendu : " + repr(xt.get("CFBundleExecutable")))
+          xt_bytes = z.read(xctest_dir + "iCTRLUITests")
+          if len(xt_bytes) != 4256816:
+              raise SystemExit("SP-1 : binaire iCTRLUITests modifié (taille " + str(len(xt_bytes)) + ")")
+          official_xt = rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/iCTRLUITests")
+          if hashlib.sha256(xt_bytes).hexdigest() != hashlib.sha256(official_xt).hexdigest():
+              raise SystemExit("SP-1 : binaire iCTRLUITests différent de l'officiel")
           for marker in (b"notes.ictrl.spike.runnerMode", "Mode runner (SP-1)".encode(), "Démarrer le mode runner (SP-1)".encode(), "xctest chargé".encode(), "sonde :8200".encode(), "session XCTest ouverte".encode(), "automation activée".encode(), b"XCTRunnerDaemonSession", b"testSuiteForBundlePath:", b"sharedSessionPromiseAndImplicitlyInitiateSession:", b"enableAutomationModeWithError:"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR SP-1 (3.5.2) absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 3.5.2 SP-1 OK — version sans iCTRL : PlugIns/iCTRLUITests.xctest ABSENT de l'IPA (mode runner compilé mais sans module)")
+          if "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature" in names or any(n.startswith(xctest_dir + "_CodeSignature/") for n in names):
+              raise SystemExit("SP-1 : _CodeSignature d'origine encore présente dans le .xctest embarqué")
+          print("guard 3.5.2 SP-1 OK — module iCTRL officiel dans Note's (PlugIns/iCTRLUITests.xctest, bundle id = " + bundle_id + "), mode runner in-process")
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
@@ -668,7 +697,7 @@ jobs:
           print("guard 3.8.0 conservée OK (3.8.1 sidequest) — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
           PYEOF
 
-      - name: Guard — 3.8.1 (sidequest LQHM-X « Note's intégré » — hôte + invité embarqué)
+      - name: Guard — 3.8.1 (sidequest LQHM-X « leurre QHM » — hôte + invité embarqué, toutes extensions)
         run: |
           python3 - <<'PYEOF'
           import io, plistlib, zipfile
@@ -676,25 +705,32 @@ jobs:
           z = zipfile.ZipFile(ipa)
           names = z.namelist()
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("com.anonymousdev-1.lqhm-guest.app".encode(), "installation de l'invité LQHM : %@".encode(), "lancement de l'invité LQHM impossible : %@".encode(), "certificat SideStore introuvable dans le trousseau".encode(), "[LQHMHost]".encode()):
+          for marker in ("com.anonymousdev-1.lqhm-guest.app".encode(), "installation de l'invité LQHM : %@".encode(), "lancement de l'invité LQHM impossible : %@".encode(), "certificat SideStore introuvable dans le trousseau".encode(), "[LQHMHost]".encode(), "lancement du leurre QHM (invité LQHM)".encode(), "leurre Quart d'Heure Maths".encode(), "Basculer vers le leurre Quart d'Heure Maths".encode(), "Lancement furtif direct sur Quart d'Heure Maths".encode(), "Depuis le leurre Quart d'Heure Maths".encode()):
               if marker not in fw_binary:
-                  raise SystemExit("MARQUEUR LQHM-X (hôte) absent du framework : " + marker.decode("utf-8", "replace"))
+                  raise SystemExit("MARQUEUR LQHM-X (leurre QHM, hôte) absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in (b"thebestM", b"thebest"):
               if forbidden in fw_binary:
                   raise SystemExit("LQHM-X : le code secret ne doit pas vivre dans Note's : " + forbidden.decode("utf-8", "replace"))
           shared_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerShared.framework/LiveContainerShared")
-          if b"LCLqhmReturnToHost" not in shared_binary:
-              raise SystemExit("LCLqhmReturnToHost absent de LiveContainerShared")
+          for marker in (b"LCLqhmSoumettreCode", "LQHM : code du leurre accepté, retour à Note's".encode()):
+              if marker not in shared_binary:
+                  raise SystemExit("MARQUEUR LQHM-X (vérification du code) absent de LiveContainerShared : " + marker.decode("utf-8", "replace"))
+          if b"LCLqhmReturnToHost" in shared_binary:
+              raise SystemExit("LQHM-X : ancienne fonction LCLqhmReturnToHost encore présente")
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
           if info.get("CFBundleIdentifier") != "fr.lequartheuremaths.app":
               raise SystemExit("bundle id hôte inattendu : " + str(info.get("CFBundleIdentifier")))
-          if info.get("CFBundleDisplayName") != "Quart d’Heure Maths":
+          if info.get("CFBundleDisplayName") != "Quart d\u2019Heure Maths":
               raise SystemExit("nom affiché inattendu : " + str(info.get("CFBundleDisplayName")))
           if info.get("CFBundleShortVersionString") != "3.8.1" or str(info.get("CFBundleVersion")) != "299":
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_info = plistlib.loads(z.read("Payload/LiveContainer.app/PlugIns/JITHelper.appex/Info.plist"))
           if helper_info.get("CFBundleShortVersionString") != "3.8.1" or str(helper_info.get("CFBundleVersion")) != "299":
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          # Toutes les extensions de la dernière version de Note's sont conservées (dont iCTRL).
+          for ext in ("LiveProcess.appex", "JITHelper.appex", "ShareExtension.appex", "LaunchAppExtension.appex", "iCTRLUITests.xctest"):
+              if not any(n.startswith("Payload/LiveContainer.app/PlugIns/" + ext + "/") for n in names):
+                  raise SystemExit("EXTENSION MANQUANTE dans PlugIns/ : " + ext)
           guest_member = "Payload/LiveContainer.app/LqhmGuest.ipa"
           if guest_member not in names:
               raise SystemExit("invité LqhmGuest.ipa absent de l'IPA hôte")
@@ -702,30 +738,15 @@ jobs:
           ginfo = plistlib.loads(gz.read("Payload/QuartHeureMaths.app/Info.plist"))
           if ginfo.get("CFBundleIdentifier") != "com.anonymousdev-1.lqhm-guest":
               raise SystemExit("bundle id de l'invité inattendu : " + str(ginfo.get("CFBundleIdentifier")))
+          if ginfo.get("CFBundleShortVersionString") != "1.0.5" or str(ginfo.get("CFBundleVersion")) != "6":
+              raise SystemExit("VERSION de l'invité inattendue : " + str(ginfo.get("CFBundleShortVersionString")) + "/" + str(ginfo.get("CFBundleVersion")))
           gbin = gz.read("Payload/QuartHeureMaths.app/QuartHeureMaths")
-          if b"LCLqhmReturnToHost" not in gbin:
-              raise SystemExit("appel LCLqhmReturnToHost absent de l'invité embarqué")
-          # Version sans iCTRL, compatible iLoader (isideload) : aucun runner iCTRL ni module .xctest
-          # dans l'IPA, et chaque extension de PlugIns/ a un bundle id qui PROLONGE celui de l'hôte.
-          for gone in ("Payload/LiveContainer.app/iCTRLUITests-Runner.ipa", "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt"):
-              if gone in names:
-                  raise SystemExit("VERSION SANS iCTRL : membre iCTRL encore présent dans l'IPA : " + gone)
-          if any(n.startswith("Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest") for n in names):
-              raise SystemExit("VERSION SANS iCTRL : PlugIns/iCTRLUITests.xctest encore présent dans l'IPA")
-          import re
-          host_id = info.get("CFBundleIdentifier")
-          plugin_ids = []
-          for n in names:
-              m = re.match(r"Payload/LiveContainer\.app/PlugIns/([^/]+\.(?:appex|xctest|app))/Info\.plist$", n)
-              if m:
-                  pid = plistlib.loads(z.read(n)).get("CFBundleIdentifier") or ""
-                  plugin_ids.append((m.group(1), pid))
-                  if not (pid.startswith(host_id + ".") and len(pid) > len(host_id) + 1):
-                      raise SystemExit("iLoader : extension " + m.group(1) + " : CFBundleIdentifier " + repr(pid) + " ne prolonge pas celui de l'hôte (" + host_id + ")")
-          if not plugin_ids:
-              raise SystemExit("iLoader : aucune extension trouvée dans PlugIns/")
-          print("iLoader OK — extensions :", plugin_ids)
-          print("guard 3.8.1 OK — LQHM-X intégré sans iCTRL (iLoader OK) : hôte fr.lequartheuremaths.app (bundle id de LQHM de base) + invité com.anonymousdev-1.lqhm-guest embarqué (LqhmGuest.ipa), aucun code secret dans Note's")
+          for marker in (b"LCLqhmSoumettreCode", b"La bascule vers Note's n'a pas eu lieu"):
+              if marker not in gbin:
+                  raise SystemExit("MARQUEUR LQHM-X absent de l'invité embarqué : " + marker.decode("utf-8", "replace"))
+          if b"LCLqhmReturnToHost" in gbin:
+              raise SystemExit("ancienne fonction LCLqhmReturnToHost encore appelée par l'invité")
+          print("guard 3.8.1 OK — leurre QHM : hôte fr.lequartheuremaths.app (Note's 3.8.1 complet, toutes extensions) + invité QHM 1.0.5 com.anonymousdev-1.lqhm-guest embarqué ; code secret vérifié par Note's (LCLqhmSoumettreCode)")
           PYEOF
 
       - name: Upload Artifact

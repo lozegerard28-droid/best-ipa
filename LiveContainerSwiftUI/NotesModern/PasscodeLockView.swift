@@ -417,7 +417,7 @@ struct PasscodeLockView: View {
         case .onboardingSetup:
             return setupStep == .confirmCode
                 ? "Saisissez une seconde fois votre code secret."
-                : "Créez un code secret pour activer le leurre Notes, ou continuez librement sans code."
+                : "Créez un code secret pour activer le leurre Quart d'Heure Maths, ou continuez librement sans code."
         case .enableNewPasscode:
             return setupStep == .confirmCode
                 ? "Saisissez à nouveau le code choisi."

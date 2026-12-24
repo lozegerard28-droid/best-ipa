@@ -3,6 +3,7 @@
 #import "UIKitPrivate.h"
 #import "utils.h"
 @import MachO;
+#import <CommonCrypto/CommonDigest.h>
 
 extern NSUserDefaults *lcUserDefaults;
 extern NSString *lcAppUrlScheme;
@@ -580,21 +581,52 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
 }
 @end
 
-// MARK: - Sidequest LQHM-X « Note's intégré » (hôte)
+// MARK: - Sidequest LQHM-X « leurre QHM » (hôte + invité dans le même processus)
 
-// Appelée par l'invité LQHM-X (QuartHeureMaths-X, dans le même processus) quand le code
-// secret est saisi : efface l'invité sélectionné, mémorise le mode « notes » (interface de
-// Note's) puis relance l'hôte (cette app, fr.lequartheuremaths.app). Au démarrage suivant,
-// LCBootstrap ne trouve plus de « selected » : Note's affiche son interface.
+// Documents de l'hôte Note's : LC_HOME_PATH (bac à sable de l'app) est posé par LCBootstrap
+// avant de basculer HOME vers le conteneur de l'invité.
+static NSString *LCLqhmHostDocumentsPath(void) {
+    const char *home = getenv("LC_HOME_PATH");
+    if (!home || !home[0]) home = getenv("HOME");
+    if (!home || !home[0]) return nil;
+    return [NSString stringWithFormat:@"%s/Documents", home];
+}
+
+// Appelée par l'invité LQHM (le leurre, lancé par Note's dans le même processus) quand un code
+// est validé (Entrée) dans sa barre de recherche. Le code est comparé au code secret défini
+// dans Note's (miroir du coffre écrit par NotesSecurityManager dans Documents/.lqhm_code) :
+//  - code correct -> écrit le drapeau Documents/.lqhm_unlocked (Note's se rouvrira
+//    déverrouillée) puis relance Note's (fr.lequartheuremaths.app) ; retourne 1 ;
+//  - code incorrect -> retourne 0 (on reste dans QHM) ;
+//  - aucun code configuré dans Note's -> le leurre s'ouvre sans code (retourne 1).
 __attribute__((visibility("default"))) __attribute__((used))
-int LCLqhmReturnToHost(void) {
+int LCLqhmSoumettreCode(const char *codeUTF8) {
     @try {
-        CFPreferencesSetAppValue(CFSTR("LQHMHostMode"), CFSTR("notes"), CFSTR("fr.lequartheuremaths.app"));
-        CFPreferencesSetAppValue(CFSTR("selected"), NULL, CFSTR("fr.lequartheuremaths.app"));
-        CFPreferencesSetAppValue(CFSTR("selectedContainer"), NULL, CFSTR("fr.lequartheuremaths.app"));
-        CFPreferencesSetAppValue(CFSTR("launchAppUrlScheme"), NULL, CFSTR("fr.lequartheuremaths.app"));
-        CFPreferencesAppSynchronize(CFSTR("fr.lequartheuremaths.app"));
-    } @catch (NSException *e) {}
+        if (!codeUTF8) return 0;
+        NSString *code = [[NSString stringWithUTF8String:codeUTF8] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if (code.length == 0) return 0;
+        NSString *documents = LCLqhmHostDocumentsPath();
+        if (!documents) return 0;
+        NSString *verifierPath = [documents stringByAppendingPathComponent:@".lqhm_code"];
+        NSDictionary *verifier = [NSDictionary dictionaryWithContentsOfFile:verifierPath];
+        NSString *salt = [verifier[@"salt"] isKindOfClass:NSString.class] ? verifier[@"salt"] : nil;
+        NSString *hash = [verifier[@"hash"] isKindOfClass:NSString.class] ? verifier[@"hash"] : nil;
+        NSNumber *length = [verifier[@"length"] isKindOfClass:NSNumber.class] ? verifier[@"length"] : nil;
+        if (salt.length > 0 && hash.length > 0) {
+            if (length && (NSInteger)code.length != length.integerValue) return 0;
+            NSString *payload = [NSString stringWithFormat:@"%@::%@::notes_v1", salt, code];
+            NSData *data = [payload dataUsingEncoding:NSUTF8StringEncoding];
+            unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+            CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+            NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+            for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", digest[i]];
+            if (![hex isEqualToString:hash]) return 0;
+        }
+        NSString *flagPath = [documents stringByAppendingPathComponent:@".lqhm_unlocked"];
+        NSDictionary *flag = @{@"unlocked": @YES, @"date": [NSDate date]};
+        [flag writeToFile:flagPath atomically:YES];
+        NSLog(@"LQHM : code du leurre accepté, retour à Note's");
+    } @catch (NSException *e) { return 0; }
     void (^completionHandler)(BOOL) = ^(BOOL success) {
         __asm__ __volatile__ (
                               "mov x0, #31\n"

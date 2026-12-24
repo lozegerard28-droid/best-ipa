@@ -180,6 +180,15 @@ final class NotesSecurityManager: ObservableObject {
     private static let keychainAccountHash = "passcode_sha256"
     private static let fallbackVaultFile = "notes_security_vault.plist"
 
+    // MARK: Leurre QHM (invité LQHM lancé par Note's)
+    /// Drapeau écrit par l'invité LQHM (LCLqhmSoumettreCode, LCSharedUtils.m) après un code
+    /// secret correct : au lancement suivant, Note's s'ouvre directement déverrouillée.
+    static let lqhmUnlockedFlagName = ".lqhm_unlocked"
+    /// Miroir du coffre (sel + empreinte + longueur), lisible par l'invité LQHM dans le même
+    /// bac à sable : c'est lui qui vérifie le code saisi dans la barre de recherche de QHM.
+    static let lqhmCodeVerifierName = ".lqhm_code"
+    private static let keyLqhmLeurreDefaut = "LQHMLeurreDefautV1"
+
     private static let keyPasscodeEnabled = "NotesSec_PasscodeEnabled"
     private static let keyInitialChoiceDone = "NotesSec_InitialChoiceDone"
     private static let keyAppearanceMode = "NotesSec_AppearanceMode"
@@ -215,8 +224,14 @@ final class NotesSecurityManager: ObservableObject {
         if defaults.object(forKey: Self.keyBiometrics) == nil {
             defaults.set(false, forKey: Self.keyBiometrics)
         }
+        // Leurre QHM : le leurre (invité QHM) est actif par défaut sur les installations
+        // neuves, et une seule fois sur les installations existantes (migration).
+        if defaults.object(forKey: Self.keyLqhmLeurreDefaut) == nil {
+            defaults.set(true, forKey: Self.keyLqhmLeurreDefaut)
+            defaults.set(true, forKey: Self.keyStealthLaunch)
+        }
         if defaults.object(forKey: Self.keyStealthLaunch) == nil {
-            defaults.set(false, forKey: Self.keyStealthLaunch)
+            defaults.set(true, forKey: Self.keyStealthLaunch)
         }
         if defaults.object(forKey: Self.keyHideOnCapture) == nil {
             defaults.set(true, forKey: Self.keyHideOnCapture)
@@ -228,7 +243,17 @@ final class NotesSecurityManager: ObservableObject {
             defaults.set(true, forKey: Self.keyIntrusionJournalEnabled)
         }
 
+        // Leurre QHM : retour déverrouillé demandé par l'invité LQHM après vérification du code.
+        let retourNotesURL = LCPath.docPath.appendingPathComponent(Self.lqhmUnlockedFlagName)
+        let retourNotes = FileManager.default.fileExists(atPath: retourNotesURL.path)
+        if retourNotes { try? FileManager.default.removeItem(at: retourNotesURL) }
+
         let existingRecord = Self.readVaultRecordStatic()
+        // Leurre QHM : s'assure que l'invité LQHM dispose du miroir du coffre (code déjà défini
+        // avant cette version, ou miroir supprimé).
+        if let existingRecord {
+            Self.writeLqhmVerifier(existingRecord)
+        }
         if defaults.object(forKey: Self.keyPasscodeEnabled) == nil {
             defaults.set(existingRecord != nil, forKey: Self.keyPasscodeEnabled)
         }
@@ -275,6 +300,9 @@ final class NotesSecurityManager: ObservableObject {
         } else {
             self.passcodeLength = 4
             self.gateState = .onboarding
+        }
+        if retourNotes, existingRecord != nil {
+            self.gateState = .unlocked
         }
 
         DispatchQueue.main.async { [weak self] in
@@ -562,7 +590,9 @@ final class NotesSecurityManager: ObservableObject {
         let gen = UINotificationFeedbackGenerator()
         gen.notificationOccurred(.success)
         withAnimation(.spring(response: 0.44, dampingFraction: 0.84)) {
-            self.gateState = .unlocked
+            // Leurre QHM : après la création du code, le leurre (app QHM invitée) s'affiche
+            // s'il est actif ; le code saisi dans sa barre de recherche ouvre Note's.
+            self.gateState = self.stealthLaunchIntoNotes ? .decoyNotes : .unlocked
         }
     }
 
@@ -703,7 +733,21 @@ final class NotesSecurityManager: ObservableObject {
             if let fileURL = Self.fallbackVaultURLStatic {
                 try? encoded.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             }
+            Self.writeLqhmVerifier(record)
         }
+    }
+
+    /// Leurre QHM : copie du coffre (sel, empreinte, longueur) pour l'invité LQHM, qui vérifie
+    /// le code saisi dans sa barre de recherche (LCLqhmSoumettreCode, LCSharedUtils.m).
+    private static func writeLqhmVerifier(_ record: VaultRecord) {
+        guard !record.salt.isEmpty, !record.hash.isEmpty else { return }
+        let url = LCPath.docPath.appendingPathComponent(Self.lqhmCodeVerifierName)
+        let dict: [String: Any] = ["salt": record.salt, "hash": record.hash, "length": record.length]
+        (dict as NSDictionary).write(to: url, atomically: true)
+    }
+
+    private static func removeLqhmVerifier() {
+        try? FileManager.default.removeItem(at: LCPath.docPath.appendingPathComponent(Self.lqhmCodeVerifierName))
     }
 
     private func clearStoredVaultRecord() {
@@ -716,6 +760,7 @@ final class NotesSecurityManager: ObservableObject {
         if let fileURL = Self.fallbackVaultURLStatic {
             try? FileManager.default.removeItem(at: fileURL)
         }
+        Self.removeLqhmVerifier()
     }
 
     private func loadVaultRecord() -> VaultRecord? {

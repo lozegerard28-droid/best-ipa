@@ -691,7 +691,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                                 Button {
                                     security.openLocalNotesScratchpad()
                                 } label: {
-                                    Label("Ouvrir le bloc-notes local", systemImage: "note.text")
+                                    Label("Ouvrir le leurre Quart d'Heure Maths", systemImage: "function")
                                 }
                             }
                         }

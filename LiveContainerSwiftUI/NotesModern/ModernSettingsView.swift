@@ -154,7 +154,7 @@ struct ModernSettingsView: View {
                                 settingsLabel(
                                     icon: "note.text",
                                     color: Color(red: 0.96, green: 0.60, blue: 0.08),
-                                    title: "Basculer vers le leurre Notes"
+                                    title: "Basculer vers le leurre Quart d'Heure Maths"
                                 )
                             }
 
@@ -199,7 +199,7 @@ struct ModernSettingsView: View {
                                 settingsLabel(
                                     icon: "eye.slash.fill",
                                     color: .indigo,
-                                    title: "Lancement furtif direct sur Notes"
+                                    title: "Lancement furtif direct sur Quart d'Heure Maths"
                                 )
                             }
                             .tint(Color(red: 0.96, green: 0.56, blue: 0.06))
@@ -208,7 +208,7 @@ struct ModernSettingsView: View {
                                 settingsLabel(
                                     icon: "theatermasks.fill",
                                     color: .purple,
-                                    title: "Code erroné ouvre Notes"
+                                    title: "Code erroné ouvre le leurre"
                                 )
                             }
                             .tint(Color(red: 0.96, green: 0.56, blue: 0.06))
@@ -264,7 +264,7 @@ struct ModernSettingsView: View {
                                 settingsLabel(
                                     icon: "note.text",
                                     color: .orange,
-                                    title: "Ouvrir le bloc-notes local"
+                                    title: "Ouvrir le leurre Quart d'Heure Maths"
                                 )
                             }
                         }
@@ -302,9 +302,9 @@ struct ModernSettingsView: View {
                         Text("Sécurité & Bloc-Notes Local")
                     } footer: {
                         if security.isPasscodeEnabled {
-                            Text("Depuis le leurre Notes (\(localNotesStore.activeNotesCount) note\(localNotesStore.activeNotesCount > 1 ? "s" : "") stockée\(localNotesStore.activeNotesCount > 1 ? "s" : "") en local hors iCloud), saisissez votre code dans Rechercher ou tapez « code= » dans une note pour revenir ici.")
+                            Text("Depuis le leurre Quart d'Heure Maths (la vraie app QHM lancée en invitée par Note's), saisissez votre code secret dans la barre de recherche puis appuyez sur Entrée pour revenir ici.")
                         } else {
-                            Text("Vous utilisez Note's sans code secret : l'application s'ouvre directement sur vos apps. Vous pouvez activer un code ou ouvrir le bloc-notes local à tout moment.")
+                            Text("Vous utilisez Note's sans code secret : l'application s'ouvre directement sur vos apps. Vous pouvez activer un code ou ouvrir le leurre Quart d'Heure Maths à tout moment.")
                         }
                     }
 

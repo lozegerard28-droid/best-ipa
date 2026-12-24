@@ -676,7 +676,7 @@ struct NotesAdvancedSecurityView: View {
             } header: {
                 Text("Tentatives de déverrouillage")
             } footer: {
-                Text("Après 5 codes erronés, la saisie est bloquée 30 s, puis 1, 2, 5 et 15 minutes. Si « Code erroné ouvre Notes » est actif sur le clavier principal, le leurre s'ouvre à la place pour rester discret.")
+                Text("Après 5 codes erronés, la saisie est bloquée 30 s, puis 1, 2, 5 et 15 minutes. Si « Code erroné ouvre le leurre » est actif sur le clavier principal, le leurre s'ouvre à la place pour rester discret.")
             }
 
             Section {

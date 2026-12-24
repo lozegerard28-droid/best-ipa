@@ -7,11 +7,13 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
-        // Sidequest LQHM-X « Note's intégré » : mode « qhm » (défaut) -> lance l'invité LQHM au
-        // démarrage ; mode « notes » -> l'interface de Note's s'affiche.
-        LqhmHost.demarrer()
-        // Sidequest LQHM-X « iLoader » : version SANS iCTRL — ni serveur d'automatisation
-        // (127.0.0.1 / Wi-Fi 8201) ni moteur iCTRL ne démarrent au lancement de l'app.
+        // Serveur local iCTRL (127.0.0.1 + Wi-Fi, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
+        // pour que /remote et les macros soient toujours joignables (y compris depuis un ordinateur du même réseau).
+        AutomationServer.shared.start()
+        // Moteur iCTRL (3.4.0) : au premier lancement, Note's ouvre SideStore tout
+        // seul pour installer le runner embarqué ; au retour, il monte la DDI,
+        // démarre le moteur et lance l'association automatiquement.
+        ICTRLAutoSetup.shared.activate()
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             // Fix launching app if user opens JIT waiting dialog and kills the app. Won't trigger normally.
@@ -39,15 +41,6 @@ import Intents
         return true
     }
     
-    func applicationDidEnterBackground(_ application: UIApplication) {
-        // Sidequest LQHM-X « Note's intégré » : Note's quittée ou iPhone verrouillé -> retour LQHM.
-        LqhmHost.applicationDidEnterBackground()
-    }
-
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        LqhmHost.applicationWillEnterForeground()
-    }
-
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         configuration.delegateClass = SceneDelegate.self
