@@ -693,7 +693,8 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.8.0" or str(info.get("CFBundleVersion")) != "298":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 8, 0) or int(str(info.get("CFBundleVersion", "0"))) < 298:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"in a gap, shorter"):
               if marker not in fw_binary:
@@ -701,12 +702,39 @@ jobs:
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper = z.read(helper_dir + "JITHelper")
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.8.0" or str(helper_info.get("CFBundleVersion")) != "298":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 8, 0) or int(str(helper_info.get("CFBundleVersion", "0"))) < 298:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
           for marker in (b"prepare_memory_region", "pages préparées".encode()):
               if marker not in helper:
                   raise SystemExit("JITHelper : marqueur absent du binaire : " + marker.decode("utf-8", "replace"))
           print("guard 3.8.0 OK — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
+          PYEOF
+
+      - name: Guard — 3.9.0 (séquences enregistrées : gestes + pauses automatiques, pause entre répétitions, import/export JSON)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"pauseBetweenLoops", "Séquence à enregistrer".encode(), "● Enregistrer".encode(), "■ Arrêter".encode(), "Lancer la séquence".encode(), "Appui long ".encode(), "pause entre répétitions".encode(), "Séquences iCTRL".encode(), "Importer un JSON".encode(), "Exporter (.json)".encode(), "Importer le fichier".encode(), "Séquence arrêtée sur erreur".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Apps Android : région JIT choisie par Note's, alias à portée d'adrp".encode(), "Mode runner iCTRL : verdict clair quand l'interface est bloquée".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.9.0" or str(info.get("CFBundleVersion")) != "299":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"in a gap, shorter", "Limite connue (3.8.0)".encode(), b"notes.macro/1", b"macro.run", b"macro.stop"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.0 (fonctionnalités conservées) absent du framework : " + marker.decode("utf-8", "replace"))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.9.0" or str(helper_info.get("CFBundleVersion")) != "299":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.9.0 OK — séquences enregistrées (gestes + pauses, pause entre répétitions, import/export JSON), version 3.9.0/299")
           PYEOF
 
       - name: Upload Artifact

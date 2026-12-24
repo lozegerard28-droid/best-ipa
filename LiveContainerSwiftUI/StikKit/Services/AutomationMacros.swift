@@ -2,10 +2,13 @@
 //  AutomationMacros.swift
 //  Note's (StikKit)
 //
-//  Macros iCTRL (2.10.0) — format JSON `notes.macro/1`.
-//  Une macro enchaîne des étapes natives (lancer une app, l'attendre,
-//  fermer un processus, prendre une capture), répétées N fois ou en boucle
-//  jusqu'à Stop. Stockage local : Application Support/NotesAutomation/macros.json.
+//  Séquences iCTRL (2.10.0) — format JSON `notes.macro/1`.
+//  Une séquence enchaîne des étapes natives (lancer une app, l'attendre,
+//  fermer un processus, prendre une capture) et des gestes iCTRL (toucher,
+//  appui long, glissement, saisie, maison, lien…), répétées N fois ou en
+//  boucle jusqu'à Stop. Stockage local : Application Support/NotesAutomation/macros.json.
+//  3.9.0 : enregistrement dans /remote avec pauses automatiques, pause entre
+//  répétitions (`pauseBetweenLoops`), import/export JSON.
 //
 
 import Combine
@@ -31,22 +34,27 @@ struct AutomationMacro: Codable, Identifiable, Equatable {
     var name: String
     var repeatCount: Int?
     var loop: Bool?
+    /// Pause entre deux répétitions (secondes) — enregistrée à l'arrêt de
+    /// l'enregistrement dans /remote, modifiable dans l'éditeur.
+    var pauseBetweenLoops: Double?
     var steps: [AutomationMacroStep]
 
     var id: String { name }
     var isLooping: Bool { loop == true }
     var effectiveRepeatCount: Int { max(1, repeatCount ?? 1) }
+    var effectivePauseBetweenLoops: Double { max(0, min(3600, pauseBetweenLoops ?? 0)) }
 
     static let template = """
     {
       "format": "notes.macro/1",
       "name": "Ma macro",
-      "repeatCount": 1,
+      "repeatCount": 3,
       "loop": false,
+      "pauseBetweenLoops": 0.5,
       "steps": [
-        { "action": "launch", "bundleId": "com.apple.Preferences" },
-        { "action": "wait", "seconds": 2 },
-        { "action": "screenshot" }
+        { "action": "ictrl", "method": "home", "params": "{}" },
+        { "action": "ictrl", "method": "tap", "params": "{\\"x\\":200,\\"y\\":600}" },
+        { "action": "wait", "seconds": 1 }
       ]
     }
     """
@@ -60,6 +68,9 @@ struct AutomationMacro: Codable, Identifiable, Equatable {
         guard !steps.isEmpty else { throw AutomationMacroError.emptySteps }
         guard (repeatCount ?? 1) >= 1 || loop == true else {
             throw AutomationMacroError.badRepeat
+        }
+        if let pause = pauseBetweenLoops, (!pause.isFinite || pause < 0 || pause > 3600) {
+            throw AutomationMacroError.invalidLoopPause
         }
         for (index, step) in steps.enumerated() {
             let position = index + 1
@@ -97,6 +108,25 @@ struct AutomationMacro: Codable, Identifiable, Equatable {
         copy.name = trimmed
         return copy
     }
+
+    /// Décode un JSON `notes.macro/1` importé (objet seul, BOM UTF-8 toléré)
+    /// puis applique la validation complète.
+    static func decodeImported(_ data: Data) throws -> AutomationMacro {
+        var cleaned = data
+        if cleaned.count >= 3, cleaned[cleaned.startIndex] == 0xEF,
+           cleaned[cleaned.startIndex + 1] == 0xBB, cleaned[cleaned.startIndex + 2] == 0xBF {
+            cleaned = Data(cleaned.dropFirst(3))
+        }
+        let macro = try JSONDecoder().decode(AutomationMacro.self, from: cleaned)
+        return try macro.validated()
+    }
+
+    /// JSON lisible pour l'export (fichier .json, partage, copie).
+    func exportJSON() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(self)
+    }
 }
 
 enum AutomationMacroError: LocalizedError {
@@ -104,6 +134,7 @@ enum AutomationMacroError: LocalizedError {
     case emptyName
     case emptySteps
     case badRepeat
+    case invalidLoopPause
     case invalidStep(Int, String)
     case unknownAction(Int, String)
     case alreadyRunning
@@ -119,6 +150,8 @@ enum AutomationMacroError: LocalizedError {
             return "La macro doit contenir au moins une étape."
         case .badRepeat:
             return "repeatCount doit être ≥ 1 (ou loop: true)."
+        case .invalidLoopPause:
+            return "pauseBetweenLoops doit être entre 0 et 3600 secondes."
         case .invalidStep(let position, let detail):
             return "Étape \(position) invalide : \(detail)."
         case .unknownAction(let position, let action):
@@ -183,6 +216,19 @@ final class AutomationMacroStore: ObservableObject {
         publish(copy)
     }
 
+    /// Importe un JSON `notes.macro/1` (même nom : remplace la macro existante).
+    @discardableResult
+    func importData(_ data: Data) throws -> AutomationMacro {
+        let macro = try AutomationMacro.decodeImported(data)
+        return try save(macro)
+    }
+
+    /// Exporte la macro en JSON lisible.
+    func exportData(named name: String) throws -> Data {
+        guard let macro = macro(named: name) else { throw AutomationMacroError.notFound(name) }
+        return try macro.exportJSON()
+    }
+
     private func persist(_ macros: [AutomationMacro]) throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -216,6 +262,8 @@ final class AutomationMacroRunner: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var runningName: String?
     @Published private(set) var iteration = 0
+    /// Nombre total d'itérations ; nil quand la séquence tourne en boucle.
+    @Published private(set) var totalIterations: Int?
     @Published private(set) var log: [String] = []
 
     private let queue = DispatchQueue(label: "com.notes.automation.runner", qos: .userInitiated)
@@ -224,6 +272,7 @@ final class AutomationMacroRunner: ObservableObject {
     private var running = false
     private var currentName: String?
     private var currentIteration = 0
+    private var currentTotal: Int?
     private var logLines: [String] = []
 
     private init() {}
@@ -239,6 +288,7 @@ final class AutomationMacroRunner: ObservableObject {
         running = true
         currentName = valid.name
         currentIteration = 0
+        currentTotal = valid.isLooping ? nil : valid.effectiveRepeatCount
         logLines = []
         lock.unlock()
         append("Démarrage de « \(valid.name) »")
@@ -271,6 +321,8 @@ final class AutomationMacroRunner: ObservableObject {
             "running": running,
             "name": currentName ?? "",
             "iteration": currentIteration,
+            "total": currentTotal ?? 0,
+            "loop": currentTotal == nil,
             "log_tail": Array(logLines.suffix(20)),
         ]
     }
@@ -278,8 +330,15 @@ final class AutomationMacroRunner: ObservableObject {
     private func execute(_ macro: AutomationMacro) {
         let engine = AutomationEngine.shared
         let total = macro.isLooping ? Int.max : macro.effectiveRepeatCount
+        let pause = macro.effectivePauseBetweenLoops
+        let repeatLabel = macro.isLooping ? "en boucle jusqu'à Stop" : "×\(macro.effectiveRepeatCount)"
+        append("Séquence « \(macro.name) » : \(macro.steps.count) étape(s), \(repeatLabel)")
+        if pause > 0 {
+            append("Pause entre répétitions : \(secondsText(pause)) s")
+        }
         var iteration = 0
         var stop = false
+        var failureMessage: String?
         while iteration < total && !stop {
             if isCancelled() { break }
             iteration += 1
@@ -287,7 +346,8 @@ final class AutomationMacroRunner: ObservableObject {
             currentIteration = iteration
             lock.unlock()
             publishState()
-            append("Itération \(iteration)")
+            let counterSuffix = macro.isLooping ? "" : "/\(macro.effectiveRepeatCount)"
+            append("Itération \(iteration)\(counterSuffix)")
             for step in macro.steps {
                 if isCancelled() {
                     stop = true
@@ -324,16 +384,29 @@ final class AutomationMacroRunner: ObservableObject {
                     }
                 } catch {
                     append("Erreur : \(error.localizedDescription)")
+                    failureMessage = error.localizedDescription
                     stop = true
                     break
                 }
             }
+            // Pause entre deux répétitions (pas après la dernière d'un nombre fini).
+            if pause > 0, !stop, !isCancelled(), iteration < total {
+                append("Pause \(secondsText(pause)) s avant l'itération suivante")
+                waitInterruptible(pause)
+            }
         }
+        let cancelled = isCancelled()
         lock.lock()
         running = false
         cancelRequested = false
         lock.unlock()
-        append("Macro terminée")
+        if let failureMessage {
+            append("Séquence arrêtée sur erreur : \(failureMessage)")
+        } else if cancelled {
+            append("Séquence arrêtée")
+        } else {
+            append("Séquence terminée")
+        }
         publishState()
     }
 
@@ -345,6 +418,14 @@ final class AutomationMacroRunner: ObservableObject {
             if let count = object["total_returned"] as? NSNumber { return "\(count.intValue) élément(s)" }
         }
         return "ok"
+    }
+
+    private func secondsText(_ seconds: Double) -> String {
+        let rounded = (seconds * 10).rounded() / 10
+        if rounded == rounded.rounded() {
+            return String(format: "%.0f", rounded)
+        }
+        return String(format: "%.1f", rounded)
     }
 
     private func waitInterruptible(_ seconds: Double) {
@@ -378,11 +459,13 @@ final class AutomationMacroRunner: ObservableObject {
         let running = self.running
         let name = currentName
         let iteration = currentIteration
+        let total = currentTotal
         lock.unlock()
         DispatchQueue.main.async { [weak self] in
             self?.isRunning = running
             self?.runningName = name
             self?.iteration = iteration
+            self?.totalIterations = total
         }
     }
 }

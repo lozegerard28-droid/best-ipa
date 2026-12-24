@@ -13,9 +13,13 @@
 //    le moteur iCTRL (runner XCUITest installé à côté), relayé par ictrl.call ;
 //    (3.2.0) runner embarqué dans Note's : « Installer le moteur » (ictrl.install
 //    → SideStore) et « Monter la DDI » (ictrl.mount → tunnel StikKit) ;
-//  - enregistrement de macro : la case « Enregistrer la macro » ajoute chaque
-//    action au brouillon (notes.macro/1), puis « Enregistrer la macro » l'envoie
-//    au serveur (macro.save) ; lancer / arrêter (macro.run / macro.stop).
+//  - séquences (2.11.0, enrichi 3.9.0) : « ● Enregistrer » puis chaque action
+//    (toucher, appui long, glissement, saisie, app, lien, attente, capture…)
+//    s'ajoute au brouillon `notes.macro/1` avec la pause écoulée depuis la
+//    précédente ; « ■ Arrêter » règle la pause entre répétitions ; « Enregistrer
+//    la macro » l'envoie au serveur (macro.save) ; « ▶ Lancer la séquence »
+//    répète N fois ou en boucle jusqu'à Stop (macro.run / macro.stop) ;
+//    export/import JSON (fichier ou texte).
 //
 //  Le jeton se lit dans l'URL (?token=…) ou se saisit une fois (mémorisé dans
 //  le stockage local de Safari). Toutes les requêtes /rpc et /screenshot.png
@@ -50,7 +54,9 @@ button { font:inherit; font-weight:600; border-radius:10px; border:1px solid var
 button.primary { background:var(--acc); border-color:var(--acc); color:#1a1206; }
 button.danger { color:var(--err); border-color:var(--err); }
 button:disabled { opacity:.45; }
-input, select { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0; }
+button.recording { background:var(--err); border-color:var(--err); color:#fff; }
+input, select, textarea { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0; }
+textarea { font-family: ui-monospace, Menlo, monospace; font-size:12px; resize:vertical; }
 label.chk { display:flex; gap:6px; align-items:center; color:var(--mut); }
 #shot { display:block; width:100%; border-radius:10px; border:1px solid var(--line); background:#000; margin-top:8px; min-height:48px; }
 .mut { color:var(--mut); font-size:13px; margin:6px 0 0; }
@@ -63,7 +69,9 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 .toast.show { opacity:.95; }
 .hidden { display:none !important; }
 .rec-on { color:var(--err); }
+.recbar { margin:8px 0 2px; }
 #btnTerminate { margin-left:0; }
+summary { cursor:pointer; }
 /* 3.1.0 : pavé tactile iCTRL */
 .pad { touch-action:none; user-select:none; -webkit-user-select:none; height:220px; border:1.5px dashed var(--line); border-radius:12px; display:flex; align-items:center; justify-content:center; text-align:center; color:var(--mut); font-size:13px; padding:8px; margin-top:8px; }
 .pad:active { border-color:var(--acc); }
@@ -87,12 +95,8 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 
   <div class="card">
     <h2>Contrôle de l'iPhone</h2>
-    <p class="mut">Chaque bouton agit tout de suite sur l'iPhone. Coche « Enregistrer la macro » pour que chaque action s'ajoute à la macro en cours.</p>
+    <p class="mut">Chaque bouton agit tout de suite sur l'iPhone. Pendant l'enregistrement d'une séquence, chaque action s'ajoute au brouillon avec la pause écoulée depuis la précédente.</p>
     <div class="row" style="margin:8px 0">
-      <label class="chk"><input id="rec" type="checkbox"> <b>Enregistrer la macro</b></label>
-      <span id="recCount" class="mut" style="margin:0"></span>
-    </div>
-    <div class="row" style="margin-bottom:8px">
       <select id="apps" aria-label="Applications" style="flex:1 1 160px"></select>
       <button id="btnLaunch" class="primary">Ouvrir l'app</button>
       <label class="chk"><input id="killFirst" type="checkbox"> relancer si ouverte</label>
@@ -113,7 +117,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
 
   <div class="card">
     <h2>iCTRL — touchers, arbre, saisie <span id="icPill" class="pill">…</span></h2>
-    <p class="mut">Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », projet iCTRL, OpenMinis) est INCLUS dans Note's. Au premier lancement, Note's ouvre SideStore tout seul : appuie sur « Install » (iOS impose que le moteur soit une app XCUITest signée à part). Au retour, Note's monte la DDI, démarre le moteur iCTRL et lance l'association automatiquement (appuie sur « Autoriser » dans la notification sur l'iPhone). Mode runner (SP-1) : le moteur tourne déjà dans Note's, rien à installer — appuie sur « Associer » (ou attends l'association automatique) puis « Autoriser ». Les boutons ci-dessous restent là pour recommencer à la main : « Installer le moteur » (SideStore), « Monter la DDI » (tunnel de Note's), « Démarrer le moteur iCTRL », « Associer ». iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Touche ou glisse dans le cadre : le geste est envoyé à la même place sur l'écran.</p>
+    <p class="mut">Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », projet iCTRL, OpenMinis) est INCLUS dans Note's. Au premier lancement, Note's ouvre SideStore tout seul : appuie sur « Install » (iOS impose que le moteur soit une app XCUITest signée à part). Au retour, Note's monte la DDI, démarre le moteur iCTRL et lance l'association automatiquement (appuie sur « Autoriser » dans la notification sur l'iPhone). Mode runner (SP-1) : le moteur tourne déjà dans Note's, rien à installer — appuie sur « Associer » (ou attends l'association automatique) puis « Autoriser ». Les boutons ci-dessous restent là pour recommencer à la main : « Installer le moteur » (SideStore), « Monter la DDI » (tunnel de Note's), « Démarrer le moteur iCTRL », « Associer ». iOS ne donne ces droits qu'à ce runner, jamais à Note's : Note's le relaie par ictrl.call. Dans le cadre : un toucher (appui bref), un appui long (maintiens appuyé) ou un glissement (déplace le doigt) — le geste est envoyé à la même place sur l'écran.</p>
     <div class="row" style="margin:8px 0">
       <button id="btnIcInstall" class="primary">Installer le moteur</button>
       <button id="btnIcMount">Monter la DDI</button>
@@ -124,11 +128,16 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       <button id="btnIcPair" class="primary">Associer</button>
     </div>
     <p id="icInfo" class="mut"></p>
-    <div id="icPad" class="pad">Touchez ici : un toucher, ou glissez pour un glissement</div>
+    <div id="icPad" class="pad">Touchez ici : toucher, appui long (maintiens) ou glissement</div>
     <div class="row" style="margin:8px 0">
       <input id="icText" placeholder="Texte à écrire dans le champ actif" style="flex:1 1 140px" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <label class="chk"><input id="icSubmit" type="checkbox"> Entrée</label>
       <button id="btnIcType" class="primary">Écrire</button>
       <button id="btnIcHome">Maison</button>
+    </div>
+    <div class="row" style="margin:8px 0">
+      <input id="icUrl" placeholder="Lien ou URL (https://…, raccourci…)" style="flex:1 1 160px" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <button id="btnIcOpenUrl">Ouvrir le lien</button>
     </div>
     <div class="row">
       <button id="btnIcTree">Lire l'arbre d'accessibilité</button>
@@ -139,28 +148,56 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   </div>
 
   <div class="card">
-    <h2>Macro <span id="recDot" class="rec-on hidden">● enregistrement</span></h2>
+    <h2>Séquence à enregistrer <span id="recDot" class="rec-on hidden">● enregistrement</span></h2>
+    <p class="mut">Appuie sur « ● Enregistrer », puis fais ta séquence : touche, maintiens ou glisse dans le pavé tactile, saisis du texte, ouvre une app ou un lien, attends… Chaque action s'ajoute avec la pause écoulée depuis la précédente. « ■ Arrêter » termine l'enregistrement et règle la pause entre répétitions.</p>
+    <div class="row recbar">
+      <button id="btnRec" class="primary">● Enregistrer</button>
+      <button id="btnRecStop" disabled>■ Arrêter</button>
+      <span id="recState" class="mut" style="margin:0"></span>
+      <span id="recCount" class="mut" style="margin:0"></span>
+    </div>
+    <div class="row" style="margin:8px 0">
+      <input id="macroName" placeholder="Nom de la séquence" style="flex:1 1 150px" autocapitalize="off" autocomplete="off">
+    </div>
     <div class="row" style="margin-bottom:8px">
-      <input id="macroName" placeholder="Nom de la macro" style="flex:1 1 150px" autocapitalize="off" autocomplete="off">
+      <label class="mut" for="repeat" style="margin:0">Répéter</label>
       <input id="repeat" type="number" min="1" value="1" style="width:70px"> <span class="mut" style="margin:0">fois</span>
-      <label class="chk"><input id="loop" type="checkbox"> en boucle</label>
+      <label class="chk"><input id="loop" type="checkbox"> en boucle jusqu'à Stop</label>
+      <label class="mut" for="loopPause" style="margin:0">pause</label>
+      <input id="loopPause" type="number" inputmode="decimal" min="0" max="3600" step="0.1" value="0" style="width:72px"> <span class="mut" style="margin:0">s entre répétitions</span>
     </div>
     <ol id="steps"></ol>
-    <p id="stepsEmpty" class="mut">Aucune étape. Coche « Enregistrer la macro » puis utilise les boutons de contrôle ci-dessus : chaque action s'ajoute ici.</p>
+    <p id="stepsEmpty" class="mut">Aucune étape. Appuie sur « ● Enregistrer » puis utilise les boutons de contrôle et le pavé tactile ci-dessus : chaque action s'ajoute ici.</p>
     <div class="row" style="margin-top:8px">
       <button id="btnSave" class="primary">Enregistrer la macro</button>
-      <button id="btnNew">Nouvelle</button>
-      <button id="btnRun">Lancer la macro</button>
+      <button id="btnRun" class="primary">▶ Lancer la séquence</button>
       <button id="btnStop" class="danger">Arrêter</button>
+      <button id="btnNew">Nouvelle</button>
     </div>
     <pre id="log"></pre>
     <div class="row" style="margin-top:6px"><button id="btnCopyLog">Copier le journal</button></div>
   </div>
 
   <div class="card">
-    <h2>Macros enregistrées</h2>
-    <div class="row"><select id="saved" style="flex:1 1 170px"></select><button id="btnLoad">Charger</button><button id="btnRunSaved">Lancer</button><button id="btnDeleteSaved" class="danger">Supprimer</button></div>
+    <h2>Séquences enregistrées</h2>
+    <div class="row"><select id="saved" style="flex:1 1 170px"></select></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnLoad">Charger</button>
+      <button id="btnRunSaved" class="primary">▶ Lancer</button>
+      <button id="btnExport">Exporter (.json)</button>
+      <button id="btnCopySaved">Copier le JSON</button>
+      <button id="btnDeleteSaved" class="danger">Supprimer</button>
+    </div>
     <p id="savedInfo" class="mut"></p>
+    <details style="margin-top:8px">
+      <summary class="mut">Importer un JSON (fichier ou texte)</summary>
+      <div class="row" style="margin-top:8px">
+        <input id="importFile" type="file" accept=".json,application/json,text/plain" style="flex:1 1 170px">
+        <button id="btnImportFile">Importer le fichier</button>
+      </div>
+      <textarea id="importText" placeholder='{"format":"notes.macro/1","name":"…","repeatCount":1,"loop":false,"steps":[…]}' style="width:100%;min-height:90px;margin-top:8px"></textarea>
+      <div class="row" style="margin-top:8px"><button id="btnImportText">Importer le texte</button></div>
+    </details>
   </div>
 
 </main>
@@ -171,15 +208,17 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   "use strict";
   var q = new URLSearchParams(location.search);
   var token = q.get("token") || localStorage.getItem("notesToken") || "";
-  var draft = { name: "", repeatCount: 1, loop: false, steps: [] };
+  var draft = { name: "", repeatCount: 1, loop: false, pauseBetweenLoops: 0, steps: [] };
   var recording = false;
+  var lastActionAt = 0;
   var pollTimer = null;
   var shotTimer = null;
   var retryTimer = null;
+  var icPadBusy = false;
   function $(id) { return document.getElementById(id); }
   function toast(msg) {
     var t = $("toast"); t.textContent = msg; t.classList.add("show");
-    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 1900);
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 2200);
   }
   function setState(on, text) {
     var s = $("state"); s.textContent = text || (on ? "en ligne" : "hors ligne");
@@ -209,14 +248,33 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     if (!retryTimer) { setState(false, "jeton requis"); }
   }
   function showMain() { $("auth").classList.add("hidden"); $("main").classList.remove("hidden"); }
+  function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  function fmtSec(v) {
+    var r = round1(v);
+    return (r === Math.round(r)) ? String(Math.round(r)) : r.toFixed(1);
+  }
 
-  /* ---- Brouillon de macro ---- */
+  /* ---- Brouillon de séquence (notes.macro/1) ---- */
   function describeStep(s) {
     if (s.action === "launch") return "Ouvrir l'app " + (s.bundleId || "?");
     if (s.action === "terminate") return "Fermer le processus " + (s.pid || "?");
     if (s.action === "wait") return "Attendre " + (s.seconds != null ? s.seconds : "?") + " s";
     if (s.action === "screenshot") return "Capture d'écran";
-    if (s.action === "ictrl") return "iCTRL " + (s.method || "?") + (s.params && s.params !== "{}" ? " " + s.params : "");
+    if (s.action === "ictrl") {
+      var m = s.method || "?";
+      var p = {};
+      try { p = s.params ? JSON.parse(s.params) : {}; } catch (e) { p = {}; }
+      if (m === "tap") return "Toucher " + p.x + ", " + p.y;
+      if (m === "double_tap") return "Double toucher " + p.x + ", " + p.y;
+      if (m === "long_press") return "Appui long " + p.x + ", " + p.y + (p.duration != null ? " (" + p.duration + " s)" : "");
+      if (m === "drag") return "Glisser " + p.from_x + ", " + p.from_y + " → " + p.to_x + ", " + p.to_y + (p.duration != null ? " (" + p.duration + " s)" : "");
+      if (m === "type") return "Écrire « " + (p.text || "") + " »" + (p.submit ? " + Entrée" : "");
+      if (m === "home") return "Maison";
+      if (m === "open_url") return "Ouvrir le lien " + (p.url || "?");
+      return "iCTRL " + m + (s.params && s.params !== "{}" ? " " + s.params : "");
+    }
     return String(s.action || "?");
   }
   function updateDraftUI() {
@@ -230,11 +288,55 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     $("stepsEmpty").classList.toggle("hidden", draft.steps.length > 0);
     $("recCount").textContent = draft.steps.length ? (draft.steps.length + " étape(s)") : "";
     $("recDot").classList.toggle("hidden", !recording);
-    $("rec").checked = recording;
+    $("btnRec").disabled = recording;
+    $("btnRecStop").disabled = !recording;
+    $("btnRec").classList.toggle("recording", recording);
+    if (recording) {
+      $("recState").textContent = "enregistrement…";
+    } else if (draft.pauseBetweenLoops > 0) {
+      $("recState").textContent = "pause entre répétitions : " + fmtSec(draft.pauseBetweenLoops) + " s";
+    } else {
+      $("recState").textContent = "";
+    }
   }
-  function record(step) {
+  /* Ajoute une étape au brouillon. startedAt = instant (performance.now) du
+     début de l'action : la pause écoulée depuis la fin de l'action précédente
+     devient une étape « wait » (0,35 s minimum). */
+  function record(step, startedAt) {
     if (!recording) return;
-    draft.steps.push(step); updateDraftUI(); toast("Étape enregistrée (" + draft.steps.length + ")");
+    if (step.action !== "wait" && lastActionAt > 0 && typeof startedAt === "number") {
+      var gap = (startedAt - lastActionAt) / 1000;
+      if (gap >= 0.35) {
+        draft.steps.push({ action: "wait", seconds: round1(clamp(gap, 0, 60)) });
+      }
+    }
+    draft.steps.push(step);
+    lastActionAt = nowMs();
+    updateDraftUI();
+    toast("Étape enregistrée (" + draft.steps.length + ")");
+  }
+  function startRecording() {
+    if (recording) return;
+    draft.steps = [];
+    draft.pauseBetweenLoops = 0;
+    $("loopPause").value = "0";
+    recording = true;
+    lastActionAt = nowMs();
+    updateDraftUI();
+    planShot();
+    toast("Enregistrement démarré : chaque action s'ajoute avec sa pause");
+  }
+  function stopRecording() {
+    if (!recording) return;
+    recording = false;
+    var tail = lastActionAt > 0 ? (nowMs() - lastActionAt) / 1000 : 0;
+    if (tail >= 0.35) {
+      draft.pauseBetweenLoops = round1(clamp(tail, 0, 60));
+      $("loopPause").value = fmtSec(draft.pauseBetweenLoops);
+    }
+    updateDraftUI();
+    planShot();
+    toast("Enregistrement terminé : " + draft.steps.length + " étape(s)" + (draft.pauseBetweenLoops > 0 ? " · pause " + fmtSec(draft.pauseBetweenLoops) + " s" : ""));
   }
 
   /* ---- Capture d'écran ---- */
@@ -245,7 +347,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   }
   function planShot() {
     if (shotTimer) { clearInterval(shotTimer); shotTimer = null; }
-    if ($("autoShot").checked) shotTimer = setInterval(takeShot, 4000);
+    if ($("autoShot").checked) shotTimer = setInterval(takeShot, recording ? 2000 : 4000);
   }
 
   /* ---- Listes ---- */
@@ -274,26 +376,31 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   /* ---- Actions de contrôle ---- */
   function doLaunch() {
     var id = $("apps").value; if (!id) { toast("Choisis une app"); return; }
+    var startedAt = nowMs();
     rpc("app.launch", { bundle_id: id, kill_existing: $("killFirst").checked }).then(function (r) {
-      toast("Lancée (PID " + r.pid + ")"); record({ action: "launch", bundleId: id });
+      toast("Lancée (PID " + r.pid + ")"); record({ action: "launch", bundleId: id }, startedAt);
     }).catch(fail);
   }
   function doTerminate() {
     var pid = parseInt($("procs").value, 10); if (!pid) { toast("Choisis un processus"); return; }
+    var startedAt = nowMs();
     rpc("app.terminate", { pid: pid }).then(function () {
-      toast("Processus " + pid + " fermé"); record({ action: "terminate", pid: pid });
+      toast("Processus " + pid + " fermé"); record({ action: "terminate", pid: pid }, startedAt);
     }).catch(fail);
   }
   function doWait() {
     var s = parseFloat($("waitSec").value);
     if (isNaN(s) || s < 0 || s > 3600) { toast("Durée invalide (0 à 3600 s)"); return; }
-    if (!recording) { toast("Coche « Enregistrer la macro » pour ajouter l'attente"); return; }
-    record({ action: "wait", seconds: s });
+    if (!recording) { toast("Appuie d'abord sur « ● Enregistrer » pour ajouter l'attente"); return; }
+    draft.steps.push({ action: "wait", seconds: round1(s) });
+    lastActionAt = nowMs();
+    updateDraftUI(); toast("Attente ajoutée (" + fmtSec(s) + " s)");
   }
   function doShotStep() {
+    var startedAt = nowMs();
     rpc("screenshot").then(function (r) {
       toast("Capture " + (r.width || "?") + "×" + (r.height || "?"));
-      record({ action: "screenshot" });
+      record({ action: "screenshot" }, startedAt);
     }).catch(fail);
   }
   function doOrient() {
@@ -378,45 +485,75 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     var size = icScreenSize();
     return { x: Math.round(fx * size.w), y: Math.round(fy * size.h), px: fx * r.width, py: fy * r.height };
   }
-  function icSendGesture(start, end) {
+  function icSendGesture(start, end, heldSeconds) {
+    if (!ic.found || !ic.paired) { toast(ic.found ? "Associe d'abord le moteur iCTRL" : "Moteur iCTRL introuvable"); return; }
+    if (icPadBusy) { toast("Geste précédent en cours…"); return; }
+    icPadBusy = true;
+    function done() { icPadBusy = false; }
     var dist = Math.hypot(end.px - start.px, end.py - start.py);
+    var hold = isFinite(heldSeconds) ? heldSeconds : 0;
     if (dist < 10) {
-      var tp = { x: start.x, y: start.y };
-      icCall("tap", tp).then(function (r) {
-        toast("Toucher " + tp.x + "," + tp.y + (r.message ? " — " + r.message : ""));
-        record({ action: "ictrl", method: "tap", params: JSON.stringify(tp) });
-      }).catch(fail);
+      if (hold >= 0.55) {
+        var lp = { x: start.x, y: start.y, duration: round1(clamp(hold, 0.5, 5)) };
+        icCall("long_press", lp).then(function (r) {
+          done();
+          toast("Appui long " + lp.x + "," + lp.y + " (" + lp.duration + " s)" + (r.message ? " — " + r.message : ""));
+          record({ action: "ictrl", method: "long_press", params: JSON.stringify(lp) }, start.t);
+        }).catch(function (e) { done(); fail(e); });
+      } else {
+        var tp = { x: start.x, y: start.y };
+        icCall("tap", tp).then(function (r) {
+          done();
+          toast("Toucher " + tp.x + "," + tp.y + (r.message ? " — " + r.message : ""));
+          record({ action: "ictrl", method: "tap", params: JSON.stringify(tp) }, start.t);
+        }).catch(function (e) { done(); fail(e); });
+      }
     } else {
-      var dp = { from_x: start.x, from_y: start.y, to_x: end.x, to_y: end.y, duration: 0.4 };
+      var dp = { from_x: start.x, from_y: start.y, to_x: end.x, to_y: end.y, duration: round1(clamp(hold, 0.1, 3)) };
       icCall("drag", dp).then(function (r) {
+        done();
         toast("Glissement " + start.x + "," + start.y + " → " + end.x + "," + end.y + (r.message ? " — " + r.message : ""));
-        record({ action: "ictrl", method: "drag", params: JSON.stringify(dp) });
-      }).catch(fail);
+        record({ action: "ictrl", method: "drag", params: JSON.stringify(dp) }, start.t);
+      }).catch(function (e) { done(); fail(e); });
     }
   }
   function icType() {
     var text = $("icText").value || "";
     if (!text) { toast("Texte vide"); return; }
-    icCall("type", { text: text }).then(function (r) {
+    var startedAt = nowMs();
+    var params = { text: text };
+    if ($("icSubmit") && $("icSubmit").checked) params.submit = true;
+    icCall("type", params).then(function (r) {
       toast("Texte écrit" + (r.message ? " — " + r.message : "")); $("icText").value = "";
-      record({ action: "ictrl", method: "type", params: JSON.stringify({ text: text }) });
+      record({ action: "ictrl", method: "type", params: JSON.stringify(params) }, startedAt);
     }).catch(fail);
   }
   function icHome() {
+    var startedAt = nowMs();
     icCall("home", {}).then(function (r) {
       toast("Maison" + (r.message ? " — " + r.message : ""));
-      record({ action: "ictrl", method: "home", params: "{}" });
+      record({ action: "ictrl", method: "home", params: "{}" }, startedAt);
+    }).catch(fail);
+  }
+  function icOpenUrl() {
+    var url = ($("icUrl").value || "").trim();
+    if (!url) { toast("Lien vide"); return; }
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) url = "https://" + url;
+    var startedAt = nowMs();
+    icCall("open_url", { url: url }).then(function (r) {
+      toast("Lien ouvert" + (r.message ? " — " + r.message : ""));
+      $("icUrl").value = "";
+      record({ action: "ictrl", method: "open_url", params: JSON.stringify({ url: url }) }, startedAt);
     }).catch(fail);
   }
   function icTree() {
     $("icTree").textContent = "Lecture de l'arbre d'accessibilité…";
     icCall("page_source", { max_elements: 400 }).then(function (r) {
       $("icTree").textContent = r.source || JSON.stringify(r);
-      record({ action: "ictrl", method: "page_source", params: "{}" });
     }).catch(function (e) { $("icTree").textContent = ""; fail(e); });
   }
 
-  /* ---- Macros ---- */
+  /* ---- Séquences : enregistrement, répétition, import/export ---- */
   function refreshSaved(select) {
     return rpc("macro.list").then(function (res) {
       var sel = $("saved"), cur = select || sel.value; sel.innerHTML = "";
@@ -425,21 +562,38 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
         o.textContent = m.name + " · " + m.steps + " étape(s) · " + (m.loop ? "boucle" : "×" + m.repeat); sel.appendChild(o);
       });
       if (cur) sel.value = cur;
-      $("savedInfo").textContent = res.count ? (res.count + " macro(s) enregistrée(s).") : "Aucune macro enregistrée.";
+      $("savedInfo").textContent = res.count ? (res.count + " séquence(s) enregistrée(s).") : "Aucune séquence enregistrée.";
     });
   }
-  function saveMacro() {
-    var name = ($("macroName").value || "").trim();
-    if (!name) { toast("Donne un nom à la macro"); return; }
-    if (!draft.steps.length) { toast("Aucune étape : active Enregistrer puis utilise les boutons"); return; }
-    var macro = {
-      format: "notes.macro/1", name: name,
-      repeatCount: Math.max(1, parseInt($("repeat").value, 10) || 1),
-      loop: $("loop").checked, steps: draft.steps
+  function readDraftFromInputs() {
+    draft.name = ($("macroName").value || "").trim();
+    draft.repeatCount = Math.max(1, parseInt($("repeat").value, 10) || 1);
+    draft.loop = $("loop").checked;
+    var p = parseFloat($("loopPause").value);
+    if (isNaN(p) || p < 0) p = 0;
+    draft.pauseBetweenLoops = round1(clamp(p, 0, 3600));
+  }
+  function macroObject() {
+    readDraftFromInputs();
+    return {
+      format: "notes.macro/1", name: draft.name,
+      repeatCount: draft.repeatCount, loop: draft.loop,
+      pauseBetweenLoops: draft.pauseBetweenLoops, steps: draft.steps
     };
-    rpc("macro.save", { macro: macro }).then(function (r) {
-      draft.name = r.saved; toast("Macro « " + r.saved + " » enregistrée"); return refreshSaved(r.saved);
-    }).catch(fail);
+  }
+  function saveMacro() {
+    return new Promise(function (resolve, reject) {
+      var name = ($("macroName").value || "").trim();
+      if (!name) { toast("Donne un nom à la séquence"); reject(new Error("nom vide")); return; }
+      if (!draft.steps.length) { toast("Aucune étape : appuie sur « ● Enregistrer » puis fais ta séquence"); reject(new Error("aucune étape")); return; }
+      var macro = macroObject();
+      macro.name = name;
+      rpc("macro.save", { macro: macro }).then(function (r) {
+        draft.name = r.saved; $("macroName").value = r.saved;
+        toast("Séquence « " + r.saved + " » enregistrée");
+        refreshSaved(r.saved).then(function () { resolve(r.saved); }, function () { resolve(r.saved); });
+      }).catch(function (e) { fail(e); reject(e); });
+    });
   }
   function loadSaved() {
     var name = $("saved").value; if (!name) return;
@@ -447,37 +601,86 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
       var m = r.macro || {};
       draft = {
         name: m.name || name, repeatCount: m.repeatCount || 1, loop: !!m.loop,
+        pauseBetweenLoops: (typeof m.pauseBetweenLoops === "number") ? m.pauseBetweenLoops : 0,
         steps: (m.steps || []).map(function (s) { return Object.assign({}, s); })
       };
+      recording = false;
       $("macroName").value = draft.name; $("repeat").value = draft.repeatCount; $("loop").checked = draft.loop;
-      updateDraftUI(); toast("Macro « " + draft.name + " » chargée dans l'éditeur");
+      $("loopPause").value = fmtSec(draft.pauseBetweenLoops || 0);
+      updateDraftUI(); toast("Séquence « " + draft.name + " » chargée dans l'éditeur");
     }).catch(fail);
   }
   function newMacro() {
-    draft = { name: "", repeatCount: 1, loop: false, steps: [] };
-    $("macroName").value = ""; $("repeat").value = 1; $("loop").checked = false;
+    if (recording) recording = false;
+    draft = { name: "", repeatCount: 1, loop: false, pauseBetweenLoops: 0, steps: [] };
+    $("macroName").value = ""; $("repeat").value = 1; $("loop").checked = false; $("loopPause").value = "0";
     updateDraftUI();
   }
   function deleteSaved() {
     var name = $("saved").value; if (!name) return;
-    rpc("macro.delete", { name: name }).then(function () { toast("Macro « " + name + " » supprimée"); return refreshSaved(); }).catch(fail);
+    rpc("macro.delete", { name: name }).then(function () { toast("Séquence « " + name + " » supprimée"); return refreshSaved(); }).catch(fail);
   }
   function runNamed(name) {
-    if (!name) { toast("Aucune macro"); return; }
-    rpc("macro.run", { name: name }).then(function (r) { toast("Macro « " + r.started + " » lancée"); }).catch(fail);
+    if (!name) { toast("Aucune séquence"); return; }
+    rpc("macro.run", { name: name }).then(function (r) { toast("Séquence « " + r.started + " » lancée"); }).catch(fail);
   }
   function runDraft() {
-    var name = ($("macroName").value || "").trim();
-    if (!name) { toast("Nomme et enregistre d'abord la macro"); return; }
-    runNamed(name);
+    if (recording) stopRecording();
+    saveMacro().then(function (name) {
+      rpc("macro.run", { name: name }).then(function (r) { toast("Séquence « " + r.started + " » lancée"); }).catch(fail);
+    }).catch(function () {});
+  }
+  function exportSaved() {
+    var name = $("saved").value; if (!name) { toast("Aucune séquence"); return; }
+    rpc("macro.get", { name: name }).then(function (r) {
+      var m = r.macro || {};
+      var blob = new Blob([JSON.stringify(m, null, 2)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = String(m.name || name).replace(/[\/:*?"<>| ]+/g, "_") + ".json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      toast("Séquence exportée en JSON");
+    }).catch(fail);
+  }
+  function copySaved() {
+    var name = $("saved").value; if (!name) { toast("Aucune séquence"); return; }
+    rpc("macro.get", { name: name }).then(function (r) {
+      copyText(JSON.stringify(r.macro || {}, null, 2), "JSON de la séquence");
+    }).catch(fail);
+  }
+  function importText(text) {
+    var value = (text || "").trim();
+    if (!value) { toast("JSON vide"); return; }
+    var obj;
+    try { obj = JSON.parse(value); } catch (e) { toast("JSON invalide : " + e.message); return; }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) { toast("JSON invalide : un objet notes.macro/1 est attendu"); return; }
+    rpc("macro.save", { macro: obj }).then(function (r) {
+      toast("Séquence « " + r.saved + " » importée");
+      $("importText").value = "";
+      return refreshSaved(r.saved);
+    }).catch(fail);
+  }
+  function importFile() {
+    var input = $("importFile");
+    var file = input.files && input.files[0];
+    if (!file) { toast("Choisis un fichier .json"); return; }
+    var reader = new FileReader();
+    reader.onload = function () { importText(String(reader.result || "")); };
+    reader.onerror = function () { toast("Lecture du fichier impossible"); };
+    reader.readAsText(file);
   }
 
   /* ---- État (journal + iCTRL) ---- */
   function poll() {
     if (!token) return;
     rpc("macro.status").then(function (st) {
+      var head = "";
+      if (st.running) {
+        head = "▶ " + (st.name || "") + " — itération " + st.iteration + (st.total > 0 ? "/" + st.total : " (boucle)") + "\n";
+      }
       var tail = (st.log_tail || []).slice(-6).join("\n");
-      $("log").textContent = (st.running ? ("▶ " + (st.name || "") + " — itération " + st.iteration + "\n") : "") + tail;
+      $("log").textContent = head + tail;
       return rpc("ictrl.status");
     }).then(function (st) {
       icApply(st);
@@ -518,7 +721,8 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
     $("shotInfo").textContent = "Capture " + $("shot").naturalWidth + "×" + $("shot").naturalHeight + " px — " + new Date().toLocaleTimeString();
   };
   $("shot").onerror = function () { $("shotInfo").textContent = "Capture impossible (serveur arrêté ou jeton refusé)."; };
-  $("rec").onchange = function () { recording = $("rec").checked; updateDraftUI(); if (recording) toast("Enregistrement activé"); };
+  $("btnRec").onclick = startRecording;
+  $("btnRecStop").onclick = function () { stopRecording(); };
   $("btnLaunch").onclick = doLaunch;
   $("btnApps").onclick = function () { loadApps().then(function () { toast("Apps chargées"); }).catch(fail); };
   $("btnProcs").onclick = function () { loadProcesses().then(function () { toast("Processus chargés"); }).catch(fail); };
@@ -526,25 +730,42 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   $("btnWait").onclick = doWait;
   $("btnShotStep").onclick = doShotStep;
   $("btnOrient").onclick = doOrient;
-  $("btnSave").onclick = saveMacro;
+  $("btnSave").onclick = function () { saveMacro().catch(function () {}); };
   $("btnNew").onclick = newMacro;
   $("btnRun").onclick = runDraft;
   $("btnStop").onclick = function () { rpc("macro.stop").then(function () { toast("Arrêt demandé"); }).catch(fail); };
   $("btnLoad").onclick = loadSaved;
   $("btnRunSaved").onclick = function () { runNamed($("saved").value); };
   $("btnDeleteSaved").onclick = deleteSaved;
+  $("btnExport").onclick = exportSaved;
+  $("btnCopySaved").onclick = copySaved;
+  $("btnImportFile").onclick = importFile;
+  $("btnImportText").onclick = function () { importText($("importText").value); };
+  $("loop").onchange = function () { draft.loop = $("loop").checked; };
+  $("repeat").onchange = function () {
+    draft.repeatCount = Math.max(1, parseInt($("repeat").value, 10) || 1);
+    $("repeat").value = draft.repeatCount;
+  };
+  $("loopPause").onchange = function () {
+    var p = parseFloat($("loopPause").value);
+    draft.pauseBetweenLoops = isNaN(p) ? 0 : round1(clamp(p, 0, 3600));
+    $("loopPause").value = fmtSec(draft.pauseBetweenLoops);
+    updateDraftUI();
+  };
 
   /* ---- iCTRL : pavé tactile + boutons ---- */
   var icPadDown = null;
   $("icPad").addEventListener("pointerdown", function (ev) {
     ev.preventDefault();
     icPadDown = icPadEvent(ev);
+    icPadDown.t = nowMs();
     try { $("icPad").setPointerCapture(ev.pointerId); } catch (e) {}
   });
   $("icPad").addEventListener("pointerup", function (ev) {
     if (!icPadDown) return;
     var start = icPadDown; icPadDown = null;
-    icSendGesture(start, icPadEvent(ev));
+    var end = icPadEvent(ev);
+    icSendGesture(start, end, (nowMs() - start.t) / 1000);
   });
   $("icPad").addEventListener("pointercancel", function () { icPadDown = null; });
   $("btnIcProbe").onclick = icProbe;
@@ -554,10 +775,11 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; margin:8px 0 
   $("btnIcPair").onclick = icPair;
   $("btnIcType").onclick = icType;
   $("btnIcHome").onclick = icHome;
+  $("btnIcOpenUrl").onclick = icOpenUrl;
   $("btnIcTree").onclick = icTree;
   $("btnIcClearTree").onclick = function () { $("icTree").textContent = ""; };
 
-  /* ---- Copier : arbre, journal de macro ---- */
+  /* ---- Copier : arbre, journal de séquence ---- */
   function copyText(text, label) {
     var value = (text || "").trim();
     if (!value) { toast("Rien à copier"); return; }

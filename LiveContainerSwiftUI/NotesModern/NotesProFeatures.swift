@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.8.0"
+    static let currentFeatureVersion = "3.9.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "memorychip", color: .purple, title: "Apps Android : région JIT choisie par Note's, alias à portée d'adrp",
-                detail: "QuartHeureMaths s'arrêtait au démarrage : la région JIT de 256 Mio allouée par le débogueur tombait tout en bas de la mémoire (rx 0x16fc68000, un garde de 16 Kio puis le cache partagé), son alias inscriptible atterrissait à 448 Gio (« too far for adrp » ×3, bibliothèques natives non chargées, java.lang.System en échec). Note's alloue maintenant lui-même la région (deux vues adjacentes, RX puis RW à +256 Mio) et demande à l'aide JIT de bénir cette adresse (brk #0xf00d avec x0 = adresse) ; l'auto-test exécute un stub dans la première et la dernière page. Si la bénédiction échoue, l'ancien chemin reste utilisé. Les paquets de bénédiction et P0= écrivent désormais les adresses sur 64 bits (16 chiffres), et l'exploration des trous autour de la région tient compte des sous-cartes mémoire."),
-        Feature(icon: "figure.run", color: .orange, title: "Mode runner iCTRL : verdict clair quand l'interface est bloquée",
-                detail: "Le diagnostic du mode runner (SP-1) dit maintenant pourquoi le moteur semble figé : 25 s après le lancement du test, si le journal iCTRL montre le serveur (« Server started on 127.0.0.1:8200 ») sans jamais atteindre « entering run loop », une ligne d'erreur explique que le test est bloqué dans waitUntilTestable (XCUIApplication.state de SpringBoard, canal d'automatisation de testmanagerd) et rappelle le chemin qui pilote l'interface : le moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer). La note du mode runner le dit aussi.")
+        Feature(icon: "record.circle", color: .red, title: "Séquences : enregistre tes gestes, puis répète-les N fois ou en boucle",
+                detail: "Dans l'interface /remote (Safari sur l'iPhone ou un ordinateur du même Wi-Fi), appuie sur « ● Enregistrer » puis fais ta séquence : toucher, appui long (maintiens appuyé) ou glissement dans le pavé tactile (avec la durée réelle du geste), texte à écrire (+ Entrée), ouverture d'une app ou d'un lien, attente, capture. Chaque action s'ajoute à la séquence avec la pause écoulée depuis la précédente (étape « attendre »), et « ■ Arrêter » règle la pause entre répétitions d'après le temps écoulé depuis la dernière action. Règle « Répéter N fois » ou « en boucle jusqu'à Stop », puis « ▶ Lancer la séquence ». Les gestes passent par le moteur iCTRL associé (moteur séparé : Installer le moteur → Monter la DDI → Démarrer le moteur → Associer)."),
+        Feature(icon: "square.and.arrow.up.on.square", color: .blue, title: "Séquences : import/export JSON et écran repensé",
+                detail: "L'écran Outils › Contrôle à distance (iCTRL) › Macros iCTRL devient « Séquences iCTRL » : liste avec résumé lisible de chaque étape, itération X/N pendant la lecture (ou X en boucle), lancement/arrêt, modification JSON, duplication, copie, export en fichier .json (partage), import d'un fichier .json ou d'un texte collé. Dans /remote : « Exporter (.json) », « Copier le JSON » et « Importer un JSON » (fichier ou texte). Une séquence du même nom est remplacée. Le format reste notes.macro/1 ; le champ optionnel pauseBetweenLoops (secondes) est nouveau.")
     ]
 
     var body: some View {

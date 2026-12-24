@@ -442,7 +442,7 @@ struct RemoteAutomationView: View {
 
             Section(
                 header: Text("Macros"),
-                footer: Text("Les macros enchaînent des étapes natives (lancer une app, attendre, fermer un processus, capture, et depuis 3.1.0 les étapes iCTRL : toucher, glisser, écrire, maison, arbre) en boucle ou N fois, depuis l'app, depuis l'interface /remote (case « Enregistrer la macro ») ou via POST /rpc (macro.run).")
+                footer: Text("Séquences (macros) : enchaîne des étapes natives (ouvrir une app, attendre, fermer un processus, capture) et des gestes iCTRL (toucher, appui long, glisser, écrire, maison, lien), répétées N fois ou en boucle jusqu'à Stop, avec une pause entre répétitions. Enregistrement : « Ouvrir /remote » (Safari sur l'iPhone, ou un ordinateur du même Wi-Fi), « ● Enregistrer », fais ta séquence (pavé tactile, texte, app, lien…) — chaque action s'ajoute avec la pause écoulée depuis la précédente — puis « ■ Arrêter », nomme et « ▶ Lancer la séquence ». Ici : liste, lancement, édition JSON, export/import.")
             ) {
                 NavigationLink(destination: AutomationMacrosView()) {
                     Label("Macros iCTRL", systemImage: "record.circle")
