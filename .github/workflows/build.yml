@@ -712,7 +712,7 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("LQHM-X : le code secret ne doit pas vivre dans Note's : " + forbidden.decode("utf-8", "replace"))
           shared_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerShared.framework/LiveContainerShared")
-          for marker in (b"LCLqhmSoumettreCode", "LQHM : code du leurre accepté, retour à Note's".encode()):
+          for marker in (b"LCLqhmSoumettreCode", "LQHM: code du leurre accepte, retour a Note's".encode()):
               if marker not in shared_binary:
                   raise SystemExit("MARQUEUR LQHM-X (vérification du code) absent de LiveContainerShared : " + marker.decode("utf-8", "replace"))
           if b"LCLqhmReturnToHost" in shared_binary:

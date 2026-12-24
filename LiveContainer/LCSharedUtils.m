@@ -625,7 +625,7 @@ int LCLqhmSoumettreCode(const char *codeUTF8) {
         NSString *flagPath = [documents stringByAppendingPathComponent:@".lqhm_unlocked"];
         NSDictionary *flag = @{@"unlocked": @YES, @"date": [NSDate date]};
         [flag writeToFile:flagPath atomically:YES];
-        NSLog(@"LQHM : code du leurre accepté, retour à Note's");
+        NSLog(@"LQHM: code du leurre accepte, retour a Note's");
     } @catch (NSException *e) { return 0; }
     void (^completionHandler)(BOOL) = ^(BOOL success) {
         __asm__ __volatile__ (
