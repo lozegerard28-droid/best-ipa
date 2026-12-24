@@ -711,7 +711,7 @@ jobs:
           print("guard 3.8.0 OK — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
           PYEOF
 
-      - name: Guard — 3.9.0 (séquences enregistrées : gestes + pauses automatiques, pause entre répétitions, import/export JSON)
+      - name: Guard — 3.9.0 (séquences enregistrées — gestes et pauses automatiques, pause entre répétitions, import/export JSON)
         run: |
           python3 - <<'PYEOF'
           import plistlib, zipfile
