@@ -320,12 +320,18 @@ final class ICTRLEngine: ObservableObject {
     // MARK: - État (pour le serveur local et l'interface)
 
     func status(probe: Bool = true) -> [String: Any] {
-        let info = probe ? self.probe() : runner
-        let paired = info.map { keyMatches($0) } ?? (loadKey() != nil)
+        // 3.9.1 : le moteur intégré (tout dans Note's) est le chemin normal.
+        let automation = NotesUIAutomation.shared
+        let integratedReady = automation.isReady
+        let integratedPhase = automation.statusPhase
+        let integratedTitle = automation.statusPhaseTitle
+        let integratedError = automation.statusError
+        let info = (probe && !integratedReady) ? self.probe() : runner
+        let paired = integratedReady || (info.map { keyMatches($0) } ?? (loadKey() != nil))
         let pairing = onMain { isPairing }
         let message = onMain { pairMessage }
         let error = onMain { lastError ?? "" }
-        let installed = runnerAppInstalled()
+        let installed = integratedReady || runnerAppInstalled()
         let bundled = runnerIPAURL() != nil
         let installer = installerScheme() ?? ""
         let installNote = onMain { installMessage }
@@ -335,13 +341,18 @@ final class ICTRLEngine: ObservableObject {
         let ddiMounted = onMain { MountingProgress.shared.coolisMounted }
         let ddiMounting = onMain { MountingProgress.shared.isMounting }
         return [
+            "integrated": true,
+            "integrated_phase": integratedPhase,
+            "integrated_phase_title": integratedTitle,
+            "integrated_ready": integratedReady,
+            "integrated_error": integratedError,
             "runner_app_installed": installed,
-            "runner_found": info != nil,
+            "runner_found": integratedReady || info != nil,
             "port": info.map { Int($0.port) } ?? 0,
-            "address": info.map { "127.0.0.1:\($0.port)" } ?? "",
-            "device_id": info?.deviceID ?? "",
-            "server_version": info?.serverVersion ?? "",
-            "protocol_version": info?.protocolVersion ?? 0,
+            "address": info.map { "127.0.0.1:\($0.port)" } ?? (integratedReady ? "moteur intégré Note's" : ""),
+            "device_id": info?.deviceID ?? (integratedReady ? "notes-integrated" : ""),
+            "server_version": info?.serverVersion ?? (integratedReady ? "Note's (intégré)" : ""),
+            "protocol_version": info?.protocolVersion ?? (integratedReady ? 1 : 0),
             "paired": paired,
             "pairing": pairing,
             "message": message,
@@ -418,7 +429,23 @@ final class ICTRLEngine: ObservableObject {
     // MARK: - Appels JSON-RPC sous enveloppe scellée (POST /rpc)
 
     /// Appel synchrone (ne jamais appeler depuis le thread principal).
+    /// 3.9.1 : le moteur intégré (tout dans Note's, aucune app séparée) exécute
+    /// les gestes, la saisie et l'arbre directement dans le processus de Note's.
+    /// L'ancien relais HTTP vers un runner séparé ne sert plus que de secours.
     func call(method: String, params: [String: Any] = [:], timeout: TimeInterval = 45) throws -> Any {
+        let automation = NotesUIAutomation.shared
+        if automation.handles(method) {
+            do {
+                return try automation.call(method: method, params: params, timeout: timeout)
+            } catch let error as NotesUIAutomationError where error.kind == .unavailable {
+                // Secours : ancien moteur séparé associé (s'il tourne encore).
+                if let info = runner ?? probe(), loadKey() != nil, keyMatches(info) {
+                    // continue vers le relais HTTP ci-dessous
+                } else {
+                    throw error
+                }
+            }
+        }
         guard let info = runner ?? probe() else { throw ICTRLError.runnerNotFound }
         guard let key = loadKey() else { throw ICTRLError.notPaired }
         if let stored = storedDeviceID(), stored != info.deviceID {

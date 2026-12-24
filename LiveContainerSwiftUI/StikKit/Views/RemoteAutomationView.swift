@@ -141,8 +141,7 @@ struct RemoteAutomationView: View {
     @StateObject private var probe = RemoteAutomationProbe.shared
     @StateObject private var server = AutomationServer.shared
     @StateObject private var runner = AutomationMacroRunner.shared
-    @StateObject private var ictrl = ICTRLEngine.shared
-    @StateObject private var runnerMode = ICTRLRunnerMode.shared
+    @StateObject private var integrated = NotesUIAutomation.shared
     @StateObject private var tunnel = TunnelManager.shared
     @StateObject private var mounting = MountingProgress.shared
     @State private var lastCapture: UIImage?
@@ -152,69 +151,72 @@ struct RemoteAutomationView: View {
     var body: some View {
         List {
             Section(
-                header: Text("Mode runner (SP-1) — Note's est le moteur iCTRL"),
-                footer: Text("Mode runner (SP-1) : Note's ouvre lui-même la session XCTest (testmanagerd, DDI montée), charge le module iCTRL officiel embarqué (PlugIns/iCTRLUITests.xctest) et démarre le serveur 127.0.0.1:8200 dans son propre processus. Aucune seconde app à installer. Comme le runner XCTest officiel, Note's prend une assertion anti-suspension (BKSProcessAssertion + tâche de fond, mode d'arrière-plan continu) : il reste joignable quand iCTRL le met en arrière-plan. Autorise les notifications pour Note's : l'association iCTRL s'approuve depuis la notification « Autoriser ». Le diagnostic recopie aussi le journal iCTRL persisté (Library/Logs/iCTRL). iOS peut demander le code de l'iPhone et afficher la bannière « Automation Running » : c'est normal. Quand le port 8200 répond, l'association se lance toute seule. Si l'ancien moteur séparé tourne encore, arrête-le d'abord (il occupe le port 8200). Le port 8200 est le serveur interne du moteur iCTRL : l'interface /remote, elle, est sur le port 8201 pour Note's (section « Serveur local et interface /remote » ci-dessous). Limite connue (3.8.0) : dans le processus de Note's, le serveur 8200 répond mais l'automatisation d'interface reste bloquée (XCUIApplication.state de SpringBoard et appels UI de device_info sur testmanagerd) — ce mode ne peut pas piloter l'interface ; pour cela, utilise le moteur iCTRL séparé (section « Moteur iCTRL » ci-dessous : Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).")
+                header: Text("Moteur intégré (tout dans Note's)"),
+                footer: Text("Tout est intégré à Note's : aucune autre app à installer, ni SideStore, ni runner séparé. Note's ouvre lui-même la session d'automatisation auprès d'iOS (la DDI doit être montée : « Monter la DDI »), puis exécute les touchers, l'appui long, le glissement, la saisie, le bouton Maison, le lancement d'apps, l'ouverture de liens, l'arbre d'accessibilité et la capture. Au premier démarrage, iOS demande le code de l'iPhone (une fois par redémarrage) et affiche « Automation Running » : c'est normal. Les gestes sont synthétisés par testmanagerd directement depuis Note's, sans XCUIApplication : le blocage « Limite connue (3.8.0) » du mode runner est contourné. L'interface /remote, les séquences et les macros utilisent ce moteur automatiquement (il démarre au premier geste). L'ancien moteur séparé (SideStore + runner) n'est plus nécessaire : il reste rangé dans « Ancien moteur séparé » pour compatibilité.")
             ) {
                 HStack {
                     Text("État")
                     Spacer()
-                    Text(runnerMode.phase.title)
+                    Text(integrated.phase.title)
                         .font(.caption)
-                        .foregroundColor(runnerMode.phase.color)
+                        .foregroundColor(integratedColor)
                         .multilineTextAlignment(.trailing)
                 }
                 HStack {
                     Text("Processus")
                     Spacer()
-                    Text("Note's (cette app) · PID \(runnerMode.pidText)")
+                    Text("Note's (cette app) · PID \(String(getpid()))")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
                 HStack {
-                    Text("Port 127.0.0.1:8200")
+                    Text("Tunnel et DDI")
                     Spacer()
-                    Text(runnerMode.port8200OK ? "Répond (GET /whoami)" : (runnerMode.phase == .failed ? "Pas de réponse" : "En attente"))
+                    Text(ddiStatusText())
                         .font(.caption)
-                        .foregroundColor(runnerMode.port8200OK ? .green : .secondary)
+                        .foregroundColor(mounting.coolisMounted ? .green : .secondary)
                 }
-                if !runnerMode.sessionID.isEmpty {
-                    HStack {
-                        Text("Session id")
-                        Spacer()
-                        Text(runnerMode.sessionID)
-                            .font(.caption2.monospaced())
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
+                if !integrated.lastError.isEmpty {
+                    Text(integrated.lastError)
+                        .font(.caption)
+                        .foregroundColor(.red)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                AutomationBar(title: "Démarrer le mode runner (SP-1)", systemImage: "figure.run", prominent: true, disabled: runnerMode.isStarting) {
-                    runnerMode.start()
+                AutomationBar(title: "Démarrer le moteur intégré", systemImage: "bolt.fill", prominent: true, disabled: integrated.isBusy) {
+                    integrated.start()
                 }
-                if runnerMode.isStarting {
+                if integrated.isBusy {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text("Session XCTest / chargement du module iCTRL…")
+                        Text("Session testmanagerd / autorisation iOS (code de l'iPhone)…")
                             .font(.caption)
                             .foregroundColor(.secondary)
+                    }
+                }
+                if !mounting.coolisMounted {
+                    AutomationBar(title: "Monter la DDI", systemImage: "externaldrive.badge.plus") {
+                        mountDDI()
                     }
                 }
                 NavigationLink(destination: ConsoleLogsView()) {
                     Label("Ouvrir la console (diagnostic)", systemImage: "terminal")
                 }
-                if !runnerMode.lines.isEmpty {
+                if !integrated.lines.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Diagnostic du mode runner (mêmes lignes dans Console › App)")
+                        Text("Diagnostic du moteur intégré (mêmes lignes dans Console › App)")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
-                        ForEach(Array(runnerMode.lines.suffix(14).enumerated()), id: \.offset) { _, line in
+                        ForEach(Array(integrated.lines.suffix(14).enumerated()), id: \.offset) { _, line in
                             Text(line)
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundColor(.primary.opacity(0.85))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        DiagnosticActionsRow(text: runnerMode.diagnosticText, name: "mode-runner")
+                        DiagnosticActionsRow(text: integrated.diagnosticText, name: "moteur-integre")
                     }
+                }
+                NavigationLink(destination: LegacyEngineView()) {
+                    Label("Ancien moteur séparé (optionnel, plus nécessaire)", systemImage: "archivebox")
                 }
             }
 
@@ -339,8 +341,290 @@ struct RemoteAutomationView: View {
             }
 
             Section(
+                header: Text("Macros"),
+                footer: Text("Séquences (macros) : enchaîne des étapes natives (ouvrir une app, attendre, fermer un processus, capture) et des gestes iCTRL (toucher, appui long, glisser, écrire, maison, lien), répétées N fois ou en boucle jusqu'à Stop, avec une pause entre répétitions. Enregistrement : « Ouvrir /remote » (Safari sur l'iPhone, ou un ordinateur du même Wi-Fi), « ● Enregistrer », fais ta séquence (pavé tactile, texte, app, lien…) — chaque action s'ajoute avec la pause écoulée depuis la précédente — puis « ■ Arrêter », nomme et « ▶ Lancer la séquence ». Ici : liste, lancement, édition JSON, export/import.")
+            ) {
+                NavigationLink(destination: AutomationMacrosView()) {
+                    Label("Macros iCTRL", systemImage: "record.circle")
+                }
+                if runner.isRunning {
+                    HStack {
+                        ProgressView()
+                        Text("\(runner.runningName ?? "Macro") — itération \(runner.iteration)")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+
+            Section(
+                header: Text("Diagnostic du socle natif"),
+                footer: Text("Le contrôle à distance de Note's (iCTRL) utilise les services natifs de l'appareil : arbre d'accessibilité, touchers HID, capture d'écran, presse-papiers, affichage et lancement d'apps. Ce diagnostic vérifie qu'ils sont présents et joignables depuis le tunnel de Note's. Aucune commande n'est envoyée à tes apps.")
+            ) {
+                Button {
+                    probe.run()
+                } label: {
+                    HStack {
+                        Label("Lancer le diagnostic", systemImage: "waveform.path.ecg")
+                        if probe.isRunning {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(probe.isRunning)
+
+                if !probe.summary.isEmpty {
+                    Text(probe.summary)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !probe.summary.isEmpty || !probe.checks.isEmpty {
+                    DiagnosticActionsRow(text: probe.diagnosticText, name: "socle-natif")
+                }
+            }
+
+            if !probe.checks.isEmpty {
+                Section(header: Text("Résultats")) {
+                    ForEach(probe.checks) { check in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: check.ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundColor(check.ok ? .green : .red)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(check.title)
+                                    .font(.subheadline.weight(.semibold))
+                                Text(check.detail)
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Contrôle à distance")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Le serveur démarre tout seul au lancement de Note's (AppDelegate).
+            // Ici on ne le relance pas : s'il a été arrêté exprès, il reste arrêté.
+            if probe.checks.isEmpty && !probe.isRunning {
+                probe.run()
+            }
+        }
+    }
+
+    // MARK: - Serveur local
+
+    private var serverStatusText: String {
+        guard server.isRunning else { return "Arrêté" }
+        if server.lanEnabled {
+            return "En écoute sur 127.0.0.1:\(server.port) et le Wi-Fi · \(server.requestCount) requête(s)"
+        }
+        return "En écoute sur 127.0.0.1:\(server.port) (Wi-Fi coupé) · \(server.requestCount) requête(s)"
+    }
+
+    private func startServer() {
+        actionMessage = "Démarrage du serveur local…"
+        server.start { ok in
+            if ok {
+                if server.lanEnabled, let ip = server.lanAddress {
+                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port) et http://\(ip):\(server.port)/remote."
+                } else {
+                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port)."
+                }
+            } else {
+                actionMessage = server.lastError ?? "Impossible de démarrer le serveur local."
+            }
+        }
+    }
+
+    // MARK: - Moteur intégré (DDI)
+
+    private var integratedColor: Color {
+        switch integrated.phase {
+        case .ready: return .green
+        case .failed: return .red
+        case .idle: return .gray
+        default: return .orange
+        }
+    }
+
+    private func ddiStatusText() -> String {
+        if mounting.coolisMounted { return "DDI montée — prêt" }
+        if mounting.isMounting { return "Montage de la DDI…" }
+        if tunnel.isConnected { return "Tunnel connecté, DDI non montée" }
+        if tunnel.isStarting { return "Connexion au tunnel…" }
+        return "Non montée"
+    }
+
+    private func mountDDI() {
+        if ICTRLEngine.shared.prepareDDI() {
+            actionMessage = "DDI déjà montée — appuie sur « Démarrer le moteur intégré »."
+        } else if TunnelManager.shared.isConnected {
+            actionMessage = "Montage de la DDI en cours…"
+        } else {
+            actionMessage = "Connexion au tunnel de Note's puis montage de la DDI (LocalDevVPN connecté et fichier d'appairage importé dans Note's)…"
+        }
+    }
+
+    // MARK: - Interface /remote
+
+    private var remoteURL: URL? {
+        URL(string: "http://127.0.0.1:\(server.port)/remote?token=\(server.token)")
+    }
+
+    private func openRemote() {
+        server.start { ok in
+            guard ok else {
+                actionMessage = server.lastError ?? "Le serveur local n'est pas en écoute : appuie sur « Démarrer le serveur local »."
+                return
+            }
+            if let url = remoteURL {
+                UIApplication.shared.open(url)
+            }
+        }
+    }
+
+    private func copyRemoteLink() {
+        if server.lanEnabled, let url = server.lanRemoteURL {
+            UIPasteboard.general.string = url.absoluteString
+            actionMessage = "Lien /remote pour l'ordinateur copié (http://\(url.host ?? ""):\(server.port)/remote avec le jeton) — colle-le dans le navigateur du PC sur le même Wi-Fi."
+            return
+        }
+        guard let url = remoteURL else { return }
+        UIPasteboard.general.string = url.absoluteString
+        actionMessage = "Lien /remote copié — à ouvrir dans Safari sur cet iPhone."
+    }
+
+    // MARK: - Actions du moteur
+
+    private func captureScreenshot() {
+        guard !isWorking else { return }
+        isWorking = true
+        actionMessage = "Capture en cours…"
+        AutomationEngine.shared.queue.async {
+            let result = Result { try AutomationEngine.shared.screenshotPNG() }
+            DispatchQueue.main.async {
+                isWorking = false
+                switch result {
+                case .success(let data):
+                    if let image = UIImage(data: data) {
+                        lastCapture = image
+                        actionMessage = "Capture OK — \(Int(image.size.width))×\(Int(image.size.height)) pt, \(data.count) octets."
+                    } else {
+                        actionMessage = "Capture reçue (\(data.count) octets) mais illisible."
+                    }
+                case .failure(let error):
+                    actionMessage = "Capture impossible : \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+    private func listApps() {
+        guard !isWorking else { return }
+        isWorking = true
+        actionMessage = "Lecture des applications…"
+        AutomationEngine.shared.queue.async {
+            let result = Result { try AutomationEngine.shared.listApps() }
+            DispatchQueue.main.async {
+                isWorking = false
+                switch result {
+                case .success(let apps):
+                    actionMessage = "\(apps.count) application(s) listée(s)."
+                case .failure(let error):
+                    actionMessage = "Liste des apps impossible : \(error.localizedDescription)"
+                }
+            }
+        }
+    }
+
+}
+
+// MARK: - Ancien moteur séparé (conservé pour compatibilité, plus nécessaire)
+
+private struct LegacyEngineView: View {
+    @StateObject private var server = AutomationServer.shared
+    @StateObject private var ictrl = ICTRLEngine.shared
+    @StateObject private var runnerMode = ICTRLRunnerMode.shared
+    @StateObject private var tunnel = TunnelManager.shared
+    @StateObject private var mounting = MountingProgress.shared
+    @State private var actionMessage = ""
+
+    var body: some View {
+        List {
+            Section(
+                header: Text("Mode runner (SP-1) — Note's est le moteur iCTRL"),
+                footer: Text("Ancien mode runner (SP-1) : Note's ouvrait la session XCTest, chargeait le module iCTRL embarqué (PlugIns/iCTRLUITests.xctest) et son serveur 8200. Conservé pour compatibilité ; le moteur intégré (écran précédent) le remplace. Limite connue (3.8.0) : dans ce mode, XCUIApplication.state bloquait l'automatisation d'interface ; le moteur intégré ne passe pas par XCUIApplication et n'a plus ce blocage.")
+            ) {
+                HStack {
+                    Text("État")
+                    Spacer()
+                    Text(runnerMode.phase.title)
+                        .font(.caption)
+                        .foregroundColor(runnerMode.phase.color)
+                        .multilineTextAlignment(.trailing)
+                }
+                HStack {
+                    Text("Processus")
+                    Spacer()
+                    Text("Note's (cette app) · PID \(runnerMode.pidText)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                HStack {
+                    Text("Port 127.0.0.1:8200")
+                    Spacer()
+                    Text(runnerMode.port8200OK ? "Répond (GET /whoami)" : (runnerMode.phase == .failed ? "Pas de réponse" : "En attente"))
+                        .font(.caption)
+                        .foregroundColor(runnerMode.port8200OK ? .green : .secondary)
+                }
+                if !runnerMode.sessionID.isEmpty {
+                    HStack {
+                        Text("Session id")
+                        Spacer()
+                        Text(runnerMode.sessionID)
+                            .font(.caption2.monospaced())
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                AutomationBar(title: "Démarrer le mode runner (SP-1)", systemImage: "figure.run", prominent: true, disabled: runnerMode.isStarting) {
+                    runnerMode.start()
+                }
+                if runnerMode.isStarting {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Session XCTest / chargement du module iCTRL…")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                NavigationLink(destination: ConsoleLogsView()) {
+                    Label("Ouvrir la console (diagnostic)", systemImage: "terminal")
+                }
+                if !runnerMode.lines.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Diagnostic du mode runner (mêmes lignes dans Console › App)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.secondary)
+                        ForEach(Array(runnerMode.lines.suffix(14).enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundColor(.primary.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        DiagnosticActionsRow(text: runnerMode.diagnosticText, name: "mode-runner")
+                    }
+                }
+            }
+
+            Section(
                 header: Text("Moteur iCTRL (touchers, arbre, saisie)"),
-                footer: Text("Le moteur iCTRL (runner XCUITest « iCTRLUITests-Runner », OpenMinis, Apache-2.0) est INCLUS dans Note's : rien à télécharger. iOS n'autorise les touchers, la saisie et l'arbre d'accessibilité que dans une app XCUITest signée et installée à part (même l'app iCTRL ne peut pas l'installer elle-même). Au premier lancement, Note's ouvre SideStore tout seul : appuie sur « Install », c'est le seul geste qu'iOS impose en plus de l'installation de Note's. Au retour, Note's monte la DDI (LocalDevVPN connecté et fichier d'appairage importé), démarre le moteur et lance l'association automatiquement : tire la notification iCTRL et appuie sur « Autoriser ». Les boutons ci-dessous restent là pour recommencer à la main.")
+                footer: Text("Ancien moteur séparé (runner XCUITest « iCTRLUITests-Runner », OpenMinis, Apache-2.0, IPA incluse dans Note's) : plus nécessaire depuis le moteur intégré (tout dans Note's, aucune app séparée). Boutons conservés pour compatibilité : « Installer le moteur iCTRL » (SideStore), « Monter la DDI », « Démarrer le moteur », « Associer », « Partager l'IPA du moteur ».")
             ) {
                 HStack {
                     Text("Runner embarqué")
@@ -439,114 +723,11 @@ struct RemoteAutomationView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-
-            Section(
-                header: Text("Macros"),
-                footer: Text("Séquences (macros) : enchaîne des étapes natives (ouvrir une app, attendre, fermer un processus, capture) et des gestes iCTRL (toucher, appui long, glisser, écrire, maison, lien), répétées N fois ou en boucle jusqu'à Stop, avec une pause entre répétitions. Enregistrement : « Ouvrir /remote » (Safari sur l'iPhone, ou un ordinateur du même Wi-Fi), « ● Enregistrer », fais ta séquence (pavé tactile, texte, app, lien…) — chaque action s'ajoute avec la pause écoulée depuis la précédente — puis « ■ Arrêter », nomme et « ▶ Lancer la séquence ». Ici : liste, lancement, édition JSON, export/import.")
-            ) {
-                NavigationLink(destination: AutomationMacrosView()) {
-                    Label("Macros iCTRL", systemImage: "record.circle")
-                }
-                if runner.isRunning {
-                    HStack {
-                        ProgressView()
-                        Text("\(runner.runningName ?? "Macro") — itération \(runner.iteration)")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-
-            Section(
-                header: Text("Diagnostic du socle natif"),
-                footer: Text("Le contrôle à distance de Note's (iCTRL) utilise les services natifs de l'appareil : arbre d'accessibilité, touchers HID, capture d'écran, presse-papiers, affichage et lancement d'apps. Ce diagnostic vérifie qu'ils sont présents et joignables depuis le tunnel de Note's. Aucune commande n'est envoyée à tes apps.")
-            ) {
-                Button {
-                    probe.run()
-                } label: {
-                    HStack {
-                        Label("Lancer le diagnostic", systemImage: "waveform.path.ecg")
-                        if probe.isRunning {
-                            Spacer()
-                            ProgressView()
-                        }
-                    }
-                }
-                .disabled(probe.isRunning)
-
-                if !probe.summary.isEmpty {
-                    Text(probe.summary)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !probe.summary.isEmpty || !probe.checks.isEmpty {
-                    DiagnosticActionsRow(text: probe.diagnosticText, name: "socle-natif")
-                }
-            }
-
-            if !probe.checks.isEmpty {
-                Section(header: Text("Résultats")) {
-                    ForEach(probe.checks) { check in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: check.ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-                                .foregroundColor(check.ok ? .green : .red)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(check.title)
-                                    .font(.subheadline.weight(.semibold))
-                                Text(check.detail)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
-            }
         }
-        .navigationTitle("Contrôle à distance")
+        .navigationTitle("Ancien moteur séparé")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            // Le serveur démarre tout seul au lancement de Note's (AppDelegate).
-            // Ici on ne le relance pas : s'il a été arrêté exprès, il reste arrêté.
-            if probe.checks.isEmpty && !probe.isRunning {
-                probe.run()
-            }
-            if ictrl.runner == nil && !ictrl.isPairing {
-                probeRunner()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            probeRunner()
-        }
     }
 
-    // MARK: - Serveur local
-
-    private var serverStatusText: String {
-        guard server.isRunning else { return "Arrêté" }
-        if server.lanEnabled {
-            return "En écoute sur 127.0.0.1:\(server.port) et le Wi-Fi · \(server.requestCount) requête(s)"
-        }
-        return "En écoute sur 127.0.0.1:\(server.port) (Wi-Fi coupé) · \(server.requestCount) requête(s)"
-    }
-
-    private func startServer() {
-        actionMessage = "Démarrage du serveur local…"
-        server.start { ok in
-            if ok {
-                if server.lanEnabled, let ip = server.lanAddress {
-                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port) et http://\(ip):\(server.port)/remote."
-                } else {
-                    actionMessage = "Serveur local en écoute sur 127.0.0.1:\(server.port)."
-                }
-            } else {
-                actionMessage = server.lastError ?? "Impossible de démarrer le serveur local."
-            }
-        }
-    }
-
-    // MARK: - Moteur iCTRL (runner XCUITest embarqué + DDI)
 
     private func ddiStatusText() -> String {
         if mounting.coolisMounted { return "DDI montée — prêt" }
@@ -632,77 +813,4 @@ struct RemoteAutomationView: View {
             }
         }
     }
-
-    // MARK: - Interface /remote
-
-    private var remoteURL: URL? {
-        URL(string: "http://127.0.0.1:\(server.port)/remote?token=\(server.token)")
-    }
-
-    private func openRemote() {
-        server.start { ok in
-            guard ok else {
-                actionMessage = server.lastError ?? "Le serveur local n'est pas en écoute : appuie sur « Démarrer le serveur local »."
-                return
-            }
-            if let url = remoteURL {
-                UIApplication.shared.open(url)
-            }
-        }
-    }
-
-    private func copyRemoteLink() {
-        if server.lanEnabled, let url = server.lanRemoteURL {
-            UIPasteboard.general.string = url.absoluteString
-            actionMessage = "Lien /remote pour l'ordinateur copié (http://\(url.host ?? ""):\(server.port)/remote avec le jeton) — colle-le dans le navigateur du PC sur le même Wi-Fi."
-            return
-        }
-        guard let url = remoteURL else { return }
-        UIPasteboard.general.string = url.absoluteString
-        actionMessage = "Lien /remote copié — à ouvrir dans Safari sur cet iPhone."
-    }
-
-    // MARK: - Actions du moteur
-
-    private func captureScreenshot() {
-        guard !isWorking else { return }
-        isWorking = true
-        actionMessage = "Capture en cours…"
-        AutomationEngine.shared.queue.async {
-            let result = Result { try AutomationEngine.shared.screenshotPNG() }
-            DispatchQueue.main.async {
-                isWorking = false
-                switch result {
-                case .success(let data):
-                    if let image = UIImage(data: data) {
-                        lastCapture = image
-                        actionMessage = "Capture OK — \(Int(image.size.width))×\(Int(image.size.height)) pt, \(data.count) octets."
-                    } else {
-                        actionMessage = "Capture reçue (\(data.count) octets) mais illisible."
-                    }
-                case .failure(let error):
-                    actionMessage = "Capture impossible : \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
-    private func listApps() {
-        guard !isWorking else { return }
-        isWorking = true
-        actionMessage = "Lecture des applications…"
-        AutomationEngine.shared.queue.async {
-            let result = Result { try AutomationEngine.shared.listApps() }
-            DispatchQueue.main.async {
-                isWorking = false
-                switch result {
-                case .success(let apps):
-                    actionMessage = "\(apps.count) application(s) listée(s)."
-                case .failure(let error):
-                    actionMessage = "Liste des apps impossible : \(error.localizedDescription)"
-                }
-            }
-        }
-    }
-
 }

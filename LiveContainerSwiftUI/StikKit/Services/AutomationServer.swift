@@ -584,7 +584,7 @@ final class AutomationServer: ObservableObject {
             "ictrl": [
                 "runner": "iCTRLUITests-Runner (OpenMinis/iCTRL) sur 127.0.0.1:8200 (ou 8201…8205)",
                 "bundled": "l'IPA du runner (v1.98.16) est incluse dans Note's 3.2.0 : GET /ictrl/runner.ipa la sert sur 127.0.0.1 ; ictrl.install ouvre SideStore (sidestore://install?url=…) qui la signe et l'installe ; ictrl.mount monte la DDI (tunnel StikKit) requise par testmanagerd.",
-                "note": "Les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le runner XCUITest iCTRL : Note's le relaie par ictrl.call.",
+                "note": "3.9.1 : les touchers, la saisie et l'arbre d'accessibilité sont exécutés par le moteur intégré de Note's lui-même (aucune app séparée à installer) ; ictrl.call les déclenche, ictrl.start démarre le moteur intégré.",
             ],
         ]
     }
@@ -748,8 +748,13 @@ final class AutomationServer: ObservableObject {
                 "message": "Demande d'association envoyée — sur l'iPhone, tire la notification du moteur iCTRL et appuie sur « Autoriser ».",
             ]
         case "ictrl.start":
-            guard ICTRLEngine.shared.openRunner() else { throw ICTRLError.runnerNotFound }
-            return ["requested": true]
+            // 3.9.1 : moteur intégré (tout dans Note's, aucune app séparée).
+            NotesUIAutomation.shared.start()
+            return [
+                "requested": true,
+                "integrated": true,
+                "message": "Démarrage du moteur intégré Note's (aucune app séparée) — réponds au code de l'iPhone s'il est demandé.",
+            ]
         case "ictrl.call":
             guard let subMethod = params["method"] as? String, !subMethod.isEmpty else {
                 throw AutomationFfiError(code: -32602, message: "Paramètre method requis (ex. « tap », « drag », « type », « page_source »).")
