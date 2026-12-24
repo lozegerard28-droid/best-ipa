@@ -137,11 +137,11 @@ final class NotesUIAutomation: ObservableObject {
     // MARK: - État protégé (thread de préparation, fils d'appel, UI)
 
     private let stateCond = NSCondition()
-    private var _phase: Phase = .idle
+    private var phaseValue: Phase = .idle
     private var _ready = false
     private var _starting = false
     private var _invalidated = false
-    private var _lastError = ""
+    private var errorValue = ""
     private var _session: AnyObject?
     private var invalidationToken: AnyObject?
     private var automationEnabled = false
@@ -178,25 +178,25 @@ final class NotesUIAutomation: ObservableObject {
     var statusPhase: String {
         stateCond.lock()
         defer { stateCond.unlock() }
-        return _phase.rawValue
+        return phaseValue.rawValue
     }
 
     var statusPhaseTitle: String {
         stateCond.lock()
         defer { stateCond.unlock() }
-        return _phase.title
+        return phaseValue.title
     }
 
     var statusError: String {
         stateCond.lock()
         defer { stateCond.unlock() }
-        return _lastError
+        return errorValue
     }
 
     var isBusy: Bool {
         stateCond.lock()
         defer { stateCond.unlock() }
-        return _starting || _phase.isBusy
+        return _starting || phaseValue.isBusy
     }
 
     var diagnosticText: String {
@@ -229,7 +229,7 @@ final class NotesUIAutomation: ObservableObject {
             return
         }
         _starting = true
-        _lastError = ""
+        errorValue = ""
         if _invalidated {
             _invalidated = false
             _session = nil
@@ -239,8 +239,8 @@ final class NotesUIAutomation: ObservableObject {
             axLoadFailed = false
         }
         let mounted = onMain { MountingProgress.shared.coolisMounted }
-        _phase = mounted ? .opening : .waitingDDI
-        let phaseNow = _phase
+        phaseValue = mounted ? .opening : .waitingDDI
+        let phaseNow = phaseValue
         stateCond.broadcast()
         stateCond.unlock()
         publishPhase(phaseNow)
@@ -264,7 +264,7 @@ final class NotesUIAutomation: ObservableObject {
         stateCond.lock()
         defer { stateCond.unlock() }
         while !(_ready && !_invalidated) {
-            if _phase == .failed && !_starting { break }
+            if phaseValue == .failed && !_starting { break }
             if !stateCond.wait(until: deadline) { break }
         }
         return _ready && !_invalidated
@@ -325,8 +325,8 @@ final class NotesUIAutomation: ObservableObject {
         stateCond.lock()
         _starting = false
         _ready = true
-        _phase = .ready
-        _lastError = ""
+        phaseValue = .ready
+        errorValue = ""
         stateCond.broadcast()
         stateCond.unlock()
         publishPhase(.ready)
@@ -338,8 +338,8 @@ final class NotesUIAutomation: ObservableObject {
         stateCond.lock()
         _starting = false
         _ready = false
-        _phase = .failed
-        _lastError = message
+        phaseValue = .failed
+        errorValue = message
         stateCond.broadcast()
         stateCond.unlock()
         publishPhase(.failed)
@@ -514,7 +514,7 @@ final class NotesUIAutomation: ObservableObject {
         }
         let initName = "initForTextInput"
         guard class_getInstanceMethod(cls, NSSelectorFromString(initName)) != nil,
-              let raw = allocObject(cls), let sig = methodSignature(raw, initName), matches(sig, "@", []),
+              let raw = allocObject(cls), let types = methodTypes(raw, initName), matches(types, "@", []),
               let imp = instanceIMP(raw, initName) else {
             throw NotesUIAutomationError("Saisie : XCPointerEventPath(forTextInput:) indisponible sur cette version d'iOS.")
         }
@@ -530,14 +530,14 @@ final class NotesUIAutomation: ObservableObject {
 
     private func typeOnPath(_ path: AnyObject, text: String) throws {
         let name = "typeText:atOffset:typingSpeed:shouldRedact:"
-        guard let imp = instanceIMP(path, name), let sig = methodSignature(path, name), Int(sig.numberOfArguments) == 6 else {
+        guard let imp = instanceIMP(path, name), let types = methodTypes(path, name), types.count == 7 else {
             throw NotesUIAutomationError("Saisie : typeText:atOffset:typingSpeed:shouldRedact: indisponible sur cette version d'iOS.")
         }
-        let returnType = String(cString: sig.methodReturnType)
-        let textType = String(cString: sig.getArgumentType(at: 2))
-        let offsetType = String(cString: sig.getArgumentType(at: 3))
-        let speedType = String(cString: sig.getArgumentType(at: 4))
-        let boolType = String(cString: sig.getArgumentType(at: 5))
+        let returnType = types[0]
+        let textType = types[3]
+        let offsetType = types[4]
+        let speedType = types[5]
+        let boolType = types[6]
         guard returnType == "v", textType == "@", offsetType == "d",
               ["Q", "q"].contains(speedType), ["B", "c"].contains(boolType) else {
             throw NotesUIAutomationError("Saisie : signature de typeText:… inattendue sur cette version d'iOS (\(textType), \(offsetType), \(speedType), \(boolType)).")
@@ -559,15 +559,15 @@ final class NotesUIAutomation: ObservableObject {
         var failureDetail: String?
         if let eventCls = NSClassFromString("XCDeviceEvent"),
            let makeImp = classIMP(eventCls, "deviceEventWithPage:usage:duration:"),
-           let makeSig = methodSignature(eventCls as AnyObject, "deviceEventWithPage:usage:duration:"),
-           matches(makeSig, "@", ["I", "I", "d"]),
+           let makeTypes = methodTypes(eventCls as AnyObject, "deviceEventWithPage:usage:duration:"),
+           matches(makeTypes, "@", ["I", "I", "d"]),
            let deviceCls = NSClassFromString("XCUIDevice"), let device = callClassObject(deviceCls, "sharedDevice"),
            let performImp = instanceIMP(device, "performDeviceEvent:error:"),
-           let performSig = methodSignature(device, "performDeviceEvent:error:"),
-           Int(performSig.numberOfArguments) == 4,
-           String(cString: performSig.getArgumentType(at: 2)) == "@",
-           String(cString: performSig.getArgumentType(at: 3)) == "^@",
-           ["B", "c"].contains(String(cString: performSig.methodReturnType)) {
+           let performTypes = methodTypes(device, "performDeviceEvent:error:"),
+           performTypes.count == 5,
+           performTypes[3] == "@",
+           performTypes[4] == "^@",
+           ["B", "c"].contains(performTypes[0]) {
             typealias Make = @convention(c) (AnyObject, Selector, UInt32, UInt32, Double) -> Unmanaged<AnyObject>?
             let makeSel = NSSelectorFromString("deviceEventWithPage:usage:duration:")
             if let event = unsafeBitCast(makeImp, to: Make.self)(eventCls as AnyObject, makeSel, 0x0C, 0x40, 0.1)?.takeUnretainedValue() {
@@ -639,7 +639,7 @@ final class NotesUIAutomation: ObservableObject {
         var detail = ""
         if let session = currentSession() {
             let name = "openDefaultApplicationForURL:completion:"
-            if let imp = instanceIMP(session, name), let sig = methodSignature(session, name), matches(sig, "v", ["@", "@?"]) {
+            if let imp = instanceIMP(session, name), let types = methodTypes(session, name), matches(types, "v", ["@", "@?"]) {
                 typealias Completion = @convention(block) (Bool, NSError?) -> Void
                 typealias Fn = @convention(c) (AnyObject, Selector, NSURL, Completion) -> Void
                 let semaphore = DispatchSemaphore(value: 0)
@@ -676,8 +676,8 @@ final class NotesUIAutomation: ObservableObject {
             throw NotesUIAutomationError("testmanagerd : session ou daemonProxy absent.")
         }
         let name = "_XCT_launchApplicationWithBundleID:arguments:environment:completion:"
-        guard let imp = instanceIMP(proxy, name), let sig = methodSignature(proxy, name),
-              matches(sig, "v", ["@", "@", "@", "@?"]) else {
+        guard let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name),
+              matches(types, "v", ["@", "@", "@", "@?"]) else {
             throw NotesUIAutomationError("testmanagerd : lancement d'app indisponible sur cette version d'iOS.")
         }
         typealias Completion = @convention(block) (NSError?) -> Void
@@ -705,8 +705,8 @@ final class NotesUIAutomation: ObservableObject {
             throw NotesUIAutomationError("testmanagerd : session ou daemonProxy absent.")
         }
         let name = "_XCT_terminateApplicationWithBundleID:completion:"
-        guard let imp = instanceIMP(proxy, name), let sig = methodSignature(proxy, name),
-              matches(sig, "v", ["@", "@?"]) else {
+        guard let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name),
+              matches(types, "v", ["@", "@?"]) else {
             throw NotesUIAutomationError("testmanagerd : arrêt d'app indisponible sur cette version d'iOS.")
         }
         typealias Completion = @convention(block) (NSError?) -> Void
@@ -769,19 +769,19 @@ final class NotesUIAutomation: ObservableObject {
         }
         var display: Int64 = 0
         if let screenCls = NSClassFromString("XCUIScreen"), let screen = callClassObject(screenCls, "mainScreen"),
-           let imp = instanceIMP(screen, "displayID"), let sig = methodSignature(screen, "displayID"),
-           ["q", "Q"].contains(String(cString: sig.methodReturnType)) {
+           let imp = instanceIMP(screen, "displayID"), let types = methodTypes(screen, "displayID"),
+           let displayType = types.first, ["q", "Q"].contains(displayType) {
             typealias Fn = @convention(c) (AnyObject, Selector) -> Int64
             display = unsafeBitCast(imp, to: Fn.self)(screen, NSSelectorFromString("displayID"))
         }
         let name = "_XCT_requestScreenshotOfScreenWithID:withRect:uti:compressionQuality:withReply:"
-        guard let imp = instanceIMP(proxy, name), let sig = methodSignature(proxy, name), Int(sig.numberOfArguments) == 7 else {
+        guard let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name), types.count == 8 else {
             throw NotesUIAutomationError("testmanagerd : capture d'écran indisponible sur cette version d'iOS.")
         }
-        let args = (2...6).map { String(cString: sig.getArgumentType(at: $0)) }
+        let args = Array(types[3...7])
         let rectType = "{CGRect={CGPoint=dd}{CGSize=dd}}"
         guard ["q", "Q"].contains(args[0]), args[1] == rectType, args[2] == "@", args[3] == "d",
-              String(cString: sig.methodReturnType) == "v" else {
+              types[0] == "v" else {
             throw NotesUIAutomationError("testmanagerd : signature de capture inattendue sur cette version d'iOS (\(args.joined(separator: ", "))).")
         }
         typealias Reply = @convention(block) (NSData?, NSError?) -> Void
@@ -860,7 +860,7 @@ final class NotesUIAutomation: ObservableObject {
         }
         if !axLoaded && !axLoadFailed {
             let name = "loadAccessibility:"
-            if let imp = instanceIMP(ax, name), let sig = methodSignature(ax, name), Int(sig.numberOfArguments) == 3 {
+            if let imp = instanceIMP(ax, name), let types = methodTypes(ax, name), types.count == 4 {
                 typealias Fn = @convention(c) (AnyObject, Selector, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
                 var error: NSError?
                 let ok = unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(name), &error)
@@ -881,8 +881,8 @@ final class NotesUIAutomation: ObservableObject {
         let target = pickTarget(ax: ax, active: active)
         let attributes = snapshotAttributes()
         let requestName = "requestSnapshotForElement:attributes:parameters:error:"
-        guard let imp = instanceIMP(ax, requestName), let sig = methodSignature(ax, requestName),
-              matches(sig, "@", ["@", "@", "@", "^@"]) else {
+        guard let imp = instanceIMP(ax, requestName), let types = methodTypes(ax, requestName),
+              matches(types, "@", ["@", "@", "@", "^@"]) else {
             throw NotesUIAutomationError("Arbre : requestSnapshotForElement:… indisponible sur cette version d'iOS.")
         }
         var base: [String: Any] = [:]
@@ -931,9 +931,8 @@ final class NotesUIAutomation: ObservableObject {
         let fallback: [AnyObject] = keyPaths.map { $0 as AnyObject }
         guard let cls = NSClassFromString("XCElementSnapshot") else { return fallback }
         let name = "axAttributesForElementSnapshotKeyPaths:isMacOS:"
-        guard let imp = classIMP(cls, name), let sig = methodSignature(cls as AnyObject, name),
-              String(cString: sig.methodReturnType) == "@", Int(sig.numberOfArguments) == 4,
-              String(cString: sig.getArgumentType(at: 2)) == "@" else { return fallback }
+        guard let imp = classIMP(cls, name), let types = methodTypes(cls as AnyObject, name),
+              types.count == 5, types[0] == "@", types[3] == "@" else { return fallback }
         typealias Fn = @convention(c) (AnyObject, Selector, NSArray, Bool) -> Unmanaged<AnyObject>?
         guard let mapped = unsafeBitCast(imp, to: Fn.self)(cls as AnyObject, NSSelectorFromString(name), keyPaths as NSArray, false)?.takeUnretainedValue() else {
             return fallback
@@ -973,8 +972,8 @@ final class NotesUIAutomation: ObservableObject {
 
     private func hitTestElement(_ ax: AnyObject) -> AnyObject? {
         let name = "accessibilityElementForElementAtPoint:error:"
-        guard let imp = instanceIMP(ax, name), let sig = methodSignature(ax, name),
-              matches(sig, "@", ["{CGPoint=dd}", "^@"]) else { return nil }
+        guard let imp = instanceIMP(ax, name), let types = methodTypes(ax, name),
+              matches(types, "@", ["{CGPoint=dd}", "^@"]) else { return nil }
         let bounds = UIScreen.main.bounds
         let point = CGPoint(x: bounds.midX, y: bounds.midY)
         typealias Fn = @convention(c) (AnyObject, Selector, CGPoint, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Unmanaged<AnyObject>?
@@ -1055,15 +1054,14 @@ final class NotesUIAutomation: ObservableObject {
     // MARK: - Lecture de l'instantané (XCElementSnapshot) sans exception
 
     private func callReturnsObject(_ target: AnyObject, _ name: String) -> AnyObject? {
-        guard let imp = instanceIMP(target, name), let sig = methodSignature(target, name),
-              String(cString: sig.methodReturnType) == "@" else { return nil }
+        guard let imp = instanceIMP(target, name), let types = methodTypes(target, name),
+              types.first == "@" else { return nil }
         typealias Fn = @convention(c) (AnyObject, Selector) -> Unmanaged<AnyObject>?
         return unsafeBitCast(imp, to: Fn.self)(target, NSSelectorFromString(name))?.takeUnretainedValue()
     }
 
     private func callReturnsInt64(_ target: AnyObject, _ name: String) -> Int64? {
-        guard let imp = instanceIMP(target, name), let sig = methodSignature(target, name) else { return nil }
-        let type = String(cString: sig.methodReturnType)
+        guard let imp = instanceIMP(target, name), let types = methodTypes(target, name), let type = types.first else { return nil }
         let sel = NSSelectorFromString(name)
         switch type {
         case "q":
@@ -1084,15 +1082,14 @@ final class NotesUIAutomation: ObservableObject {
     }
 
     private func callReturnsCGRect(_ target: AnyObject, _ name: String) -> CGRect? {
-        guard let imp = instanceIMP(target, name), let sig = methodSignature(target, name),
-              String(cString: sig.methodReturnType).hasPrefix("{CGRect") else { return nil }
+        guard let imp = instanceIMP(target, name), let types = methodTypes(target, name),
+              (types.first ?? "").hasPrefix("{CGRect") else { return nil }
         typealias Fn = @convention(c) (AnyObject, Selector) -> CGRect
         return unsafeBitCast(imp, to: Fn.self)(target, NSSelectorFromString(name))
     }
 
     private func callReturnsBool(_ target: AnyObject, _ name: String) -> Bool? {
-        guard let imp = instanceIMP(target, name), let sig = methodSignature(target, name) else { return nil }
-        let type = String(cString: sig.methodReturnType)
+        guard let imp = instanceIMP(target, name), let types = methodTypes(target, name), let type = types.first else { return nil }
         guard type == "B" || type == "c" else { return nil }
         typealias Fn = @convention(c) (AnyObject, Selector) -> Bool
         return unsafeBitCast(imp, to: Fn.self)(target, NSSelectorFromString(name))
@@ -1109,7 +1106,7 @@ final class NotesUIAutomation: ObservableObject {
         }
         let oriented = "initWithName:interfaceOrientation:"
         if class_getInstanceMethod(cls, NSSelectorFromString(oriented)) != nil,
-           let sig = methodSignature(raw, oriented), matches(sig, "@", ["@", "q"]),
+           let types = methodTypes(raw, oriented), matches(types, "@", ["@", "q"]),
            let imp = instanceIMP(raw, oriented) {
             typealias Fn = @convention(c) (AnyObject, Selector, NSString, Int) -> Unmanaged<AnyObject>?
             if let record = unsafeBitCast(imp, to: Fn.self)(raw, NSSelectorFromString(oriented), name as NSString, 1)?.takeUnretainedValue() {
@@ -1117,9 +1114,9 @@ final class NotesUIAutomation: ObservableObject {
             }
         }
         let plain = "initWithName:"
-        if let sig = methodSignature(raw, plain), matches(sig, "@", ["@"]), let imp = instanceIMP(raw, plain) {
+        if let types = methodTypes(raw, plain), matches(types, "@", ["@"]), let imp = instanceIMP(raw, plain) {
             typealias Fn = @convention(c) (AnyObject, Selector, NSString) -> Unmanaged<AnyObject>?
-            if let record = unsafeBitCast(imp, to: Fn.self)(raw, plain, name as NSString)?.takeUnretainedValue() {
+            if let record = unsafeBitCast(imp, to: Fn.self)(raw, NSSelectorFromString(plain), name as NSString)?.takeUnretainedValue() {
                 return record
             }
         }
@@ -1132,7 +1129,7 @@ final class NotesUIAutomation: ObservableObject {
         }
         let name = "initForTouchAtPoint:offset:"
         guard class_getInstanceMethod(cls, NSSelectorFromString(name)) != nil,
-              let raw = allocObject(cls), let sig = methodSignature(raw, name), matches(sig, "@", ["{CGPoint=dd}", "d"]),
+              let raw = allocObject(cls), let types = methodTypes(raw, name), matches(types, "@", ["{CGPoint=dd}", "d"]),
               let imp = instanceIMP(raw, name) else {
             throw NotesUIAutomationError("XCPointerEventPath inattendu sur cette version d'iOS (initForTouchAtPoint:offset:).")
         }
@@ -1145,7 +1142,7 @@ final class NotesUIAutomation: ObservableObject {
 
     private func pressDown(_ path: AnyObject, at offset: Double) throws {
         let name = "pressDownAtOffset:"
-        guard let imp = instanceIMP(path, name), let sig = methodSignature(path, name), matches(sig, "v", ["d"]) else {
+        guard let imp = instanceIMP(path, name), let types = methodTypes(path, name), matches(types, "v", ["d"]) else {
             throw NotesUIAutomationError("XCPointerEventPath.pressDownAtOffset: indisponible sur cette version d'iOS.")
         }
         typealias Fn = @convention(c) (AnyObject, Selector, Double) -> Void
@@ -1154,7 +1151,7 @@ final class NotesUIAutomation: ObservableObject {
 
     private func move(_ path: AnyObject, to point: CGPoint, at offset: Double) throws {
         let name = "moveToPoint:atOffset:"
-        guard let imp = instanceIMP(path, name), let sig = methodSignature(path, name), matches(sig, "v", ["{CGPoint=dd}", "d"]) else {
+        guard let imp = instanceIMP(path, name), let types = methodTypes(path, name), matches(types, "v", ["{CGPoint=dd}", "d"]) else {
             throw NotesUIAutomationError("XCPointerEventPath.moveToPoint:atOffset: indisponible sur cette version d'iOS.")
         }
         typealias Fn = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
@@ -1163,7 +1160,7 @@ final class NotesUIAutomation: ObservableObject {
 
     private func liftUp(_ path: AnyObject, at offset: Double) throws {
         let name = "liftUpAtOffset:"
-        guard let imp = instanceIMP(path, name), let sig = methodSignature(path, name), matches(sig, "v", ["d"]) else {
+        guard let imp = instanceIMP(path, name), let types = methodTypes(path, name), matches(types, "v", ["d"]) else {
             throw NotesUIAutomationError("XCPointerEventPath.liftUpAtOffset: indisponible sur cette version d'iOS.")
         }
         typealias Fn = @convention(c) (AnyObject, Selector, Double) -> Void
@@ -1172,7 +1169,7 @@ final class NotesUIAutomation: ObservableObject {
 
     private func addPath(_ record: AnyObject, _ path: AnyObject) throws {
         let name = "addPointerEventPath:"
-        guard let imp = instanceIMP(record, name), let sig = methodSignature(record, name), matches(sig, "v", ["@"]) else {
+        guard let imp = instanceIMP(record, name), let types = methodTypes(record, name), matches(types, "v", ["@"]) else {
             throw NotesUIAutomationError("XCSynthesizedEventRecord.addPointerEventPath: indisponible sur cette version d'iOS.")
         }
         typealias Fn = @convention(c) (AnyObject, Selector, AnyObject) -> Void
@@ -1187,9 +1184,9 @@ final class NotesUIAutomation: ObservableObject {
             throw NotesUIAutomationError("testmanagerd : daemonProxy absent de la session.")
         }
         let name = "_XCT_synthesizeEvent:implicitConfirmationInterval:completion:"
-        guard let imp = instanceIMP(proxy, name), let sig = methodSignature(proxy, name),
-              matches(sig, "v", ["@", "d", "@?"]) else {
-            let detail = methodSignature(proxy, name).map { "retour \(String(cString: $0.methodReturnType)), \($0.numberOfArguments) arguments" } ?? "sélecteur absent"
+        guard let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name),
+              matches(types, "v", ["@", "d", "@?"]) else {
+            let detail = methodTypes(proxy, name).map { "retour \($0.first ?? "?"), \(max(0, $0.count - 3)) arguments" } ?? "sélecteur absent"
             throw NotesUIAutomationError("testmanagerd : _XCT_synthesizeEvent:… a une signature inattendue sur cette version d'iOS (\(detail)).")
         }
         typealias Completion = @convention(block) (NSError?) -> Void
@@ -1312,9 +1309,9 @@ final class NotesUIAutomation: ObservableObject {
     private func rebindLocalDevice() {
         guard let cls = NSClassFromString("XCUIDevice") else { return }
         let makeName = "initLocalDeviceWithPlatform:"
-        guard let raw = allocObject(cls), let sig = methodSignature(raw, makeName), Int(sig.numberOfArguments) == 3,
-              String(cString: sig.methodReturnType) == "@", let imp = instanceIMP(raw, makeName) else { return }
-        let argType = String(cString: sig.getArgumentType(at: 2))
+        guard let raw = allocObject(cls), let types = methodTypes(raw, makeName), types.count == 4,
+              types[0] == "@", let imp = instanceIMP(raw, makeName) else { return }
+        let argType = types[3]
         let sel = NSSelectorFromString(makeName)
         var fresh: AnyObject?
         switch argType {
@@ -1335,8 +1332,8 @@ final class NotesUIAutomation: ObservableObject {
         }
         guard let fresh else { return }
         let setName = "setLocalDevice:"
-        guard let setImp = classIMP(cls, setName), let setSig = methodSignature(cls as AnyObject, setName),
-              matches(setSig, "v", ["@"]) else { return }
+        guard let setImp = classIMP(cls, setName), let setTypes = methodTypes(cls as AnyObject, setName),
+              matches(setTypes, "v", ["@"]) else { return }
         if let old = callClassObject(cls, "localDevice") { retiredDevices.append(old) }
         typealias SetFn = @convention(c) (AnyObject, Selector, AnyObject) -> Void
         unsafeBitCast(setImp, to: SetFn.self)(cls as AnyObject, NSSelectorFromString(setName), fresh)
@@ -1345,9 +1342,8 @@ final class NotesUIAutomation: ObservableObject {
 
     private func registerInvalidationHandler(_ session: AnyObject) {
         let name = "registerInvalidationHandler:"
-        guard let imp = instanceIMP(session, name), let sig = methodSignature(session, name),
-              String(cString: sig.methodReturnType) == "@", Int(sig.numberOfArguments) == 3,
-              String(cString: sig.getArgumentType(at: 2)) == "@?" else {
+        guard let imp = instanceIMP(session, name), let types = methodTypes(session, name),
+              types.count == 4, types[0] == "@", types[3] == "@?" else {
             log("registerInvalidationHandler: indisponible — la fermeture de session par iOS ne sera pas signalée.")
             return
         }
@@ -1366,8 +1362,8 @@ final class NotesUIAutomation: ObservableObject {
         _invalidated = true
         _ready = false
         _session = nil
-        _phase = .idle
-        _lastError = "Session d'automatisation fermée par iOS — relance le moteur intégré."
+        phaseValue = .idle
+        errorValue = "Session d'automatisation fermée par iOS — relance le moteur intégré."
         stateCond.broadcast()
         stateCond.unlock()
         publishPhase(.idle)
@@ -1636,22 +1632,97 @@ final class NotesUIAutomation: ObservableObject {
         return unsafeBitCast(imp, to: Fn.self)(target, sel)?.takeUnretainedValue()
     }
 
-    /// Signature d'une méthode sur un objet (instance ou proxy) ou une méthode de
-    /// classe sur un objet classe (-[NSObject methodSignatureForSelector:]).
-    private func methodSignature(_ target: AnyObject, _ name: String) -> NSMethodSignature? {
-        let lookup = NSSelectorFromString("methodSignatureForSelector:")
-        guard let cls = object_getClass(target), let imp = class_getMethodImplementation(cls, lookup) else { return nil }
-        typealias Fn = @convention(c) (AnyObject, Selector, Selector) -> Unmanaged<NSMethodSignature>?
-        return unsafeBitCast(imp, to: Fn.self)(target, lookup, NSSelectorFromString(name))?.takeUnretainedValue()
+    /// Types ABI d'une méthode (retour, self, _cmd, puis arguments), lus dans
+    /// l'encodage runtime (method_getTypeEncoding) : « v32@0:8@16@?24 » donne
+    /// ["v", "@", ":", "@", "@?"]. NSMethodSignature n'est pas disponible en Swift.
+    private func methodTypes(_ target: AnyObject, _ name: String) -> [String]? {
+        let sel = NSSelectorFromString(name)
+        guard let cls = object_getClass(target), let method = class_getInstanceMethod(cls, sel),
+              let encoding = method_getTypeEncoding(method) else { return nil }
+        return parseMethodEncoding(encoding)
     }
 
-    private func matches(_ signature: NSMethodSignature?, _ result: String, _ arguments: [String]) -> Bool {
-        guard let signature else { return false }
-        if String(cString: signature.methodReturnType) != result { return false }
-        if Int(signature.numberOfArguments) != arguments.count + 2 { return false }
-        for (index, expected) in arguments.enumerated() {
-            if String(cString: signature.getArgumentType(at: index + 2)) != expected { return false }
+    private func parseMethodEncoding(_ pointer: UnsafePointer<CChar>) -> [String]? {
+        let chars = Array(String(cString: pointer).unicodeScalars)
+        let count = chars.count
+        var index = 0
+        var types: [String] = []
+
+        func skipDigits(_ i: inout Int) {
+            while i < count, chars[i].value >= 48, chars[i].value <= 57 { i += 1 }
         }
+        func skipQuoted(_ i: inout Int) {
+            guard i < count, chars[i] == "\"" else { return }
+            i += 1
+            while i < count, chars[i] != "\"" { i += 1 }
+            if i < count { i += 1 }
+        }
+        func parseType(_ i: inout Int) -> String? {
+            guard i < count else { return nil }
+            let c = chars[i]
+            switch c {
+            case "{", "(", "[":
+                let start = i
+                var depth = 0
+                while i < count {
+                    let ch = chars[i]
+                    if ch == "{" || ch == "(" || ch == "[" { depth += 1 }
+                    else if ch == "}" || ch == ")" || ch == "]" {
+                        depth -= 1
+                        if depth == 0 { i += 1; break }
+                    }
+                    i += 1
+                }
+                let end = i
+                skipDigits(&i)
+                return String(String.UnicodeScalarView(chars[start..<end]))
+            case "^":
+                i += 1
+                guard let inner = parseType(&i) else { return nil }
+                return "^" + inner
+            case "@":
+                i += 1
+                if i < count, chars[i] == "?" {
+                    i += 1
+                    if i < count, chars[i] == "<" {
+                        var depth = 0
+                        while i < count {
+                            if chars[i] == "<" { depth += 1 }
+                            else if chars[i] == ">" {
+                                depth -= 1
+                                if depth == 0 { i += 1; break }
+                            }
+                            i += 1
+                        }
+                    }
+                    skipDigits(&i)
+                    return "@?"
+                }
+                skipQuoted(&i)
+                skipDigits(&i)
+                return "@"
+            case "b":
+                i += 1
+                skipDigits(&i)
+                return "b"
+            default:
+                i += 1
+                skipDigits(&i)
+                return String(c)
+            }
+        }
+
+        while index < count {
+            guard let type = parseType(&index) else { return nil }
+            types.append(type)
+        }
+        return types.isEmpty ? nil : types
+    }
+
+    /// Vérifie le type de retour et les types des arguments (hors self et _cmd).
+    private func matches(_ types: [String]?, _ result: String, _ arguments: [String]) -> Bool {
+        guard let types, types.count == arguments.count + 3, types[0] == result else { return false }
+        for (index, expected) in arguments.enumerated() where types[index + 3] != expected { return false }
         return true
     }
 
@@ -1707,7 +1778,7 @@ final class NotesUIAutomation: ObservableObject {
 
     private func updatePhase(_ value: Phase) {
         stateCond.lock()
-        _phase = value
+        phaseValue = value
         stateCond.broadcast()
         stateCond.unlock()
         publishPhase(value)
