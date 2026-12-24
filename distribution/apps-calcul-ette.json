@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.0",
+          "buildVersion": "299",
+          "date": "2026-12-24T16:55:00Z",
+          "localizedDescription": "**Note's 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, puis répète-les N fois ou en boucle ; écran Séquences iCTRL repensé, export/import JSON\n\n• Enregistrement dans /remote (Safari sur l'iPhone ou un ordinateur du même Wi-Fi) : « ● Enregistrer », puis fais ta séquence. Pavé tactile : toucher, appui long (maintiens appuyé, 0,5 à 5 s) ou glissement (avec la durée réelle du geste, 0,1 à 3 s). Champ texte : écrire (+ case « Entrée »). Boutons : ouvrir une app, maison, ouvrir un lien (https ajouté si absent), attendre N secondes, capture d'écran. Chaque action réussie s'ajoute à la séquence avec la pause écoulée depuis la fin de la précédente (étape « attendre » automatique dès 0,35 s, plafonnée à 60 s) ; un geste ou une saisie en échec n'est pas enregistré. « ■ Arrêter » termine l'enregistrement et règle la pause entre répétitions d'après le temps écoulé depuis la dernière action (modifiable ensuite). Règle le nombre de répétitions (N) ou coche « en boucle jusqu'à Stop », nomme la séquence, puis « ▶ Lancer la séquence » (elle est enregistrée et lancée).\n• Écran Outils › Contrôle à distance (iCTRL) › Macros iCTRL, renommé « Séquences iCTRL » : bouton « Ouvrir /remote pour enregistrer » (le serveur local démarre tout seul), liste des séquences avec résumé lisible des étapes, itération X/N pendant la lecture (ou X en boucle), bouton Arrêter, journal des 8 dernières lignes. Chaque séquence : Modifier (nom, N fois / boucle, pause entre répétitions, étapes JSON), Exporter (.json, partage), Dupliquer, Copier le JSON, Supprimer. « Nouvelle séquence » et « Importer un JSON » (fichier .json ou texte collé).\n• Dans /remote : liste des séquences enregistrées à charger ou lancer, « Exporter (.json) », « Copier le JSON », « Importer un JSON » (fichier ou texte). Une séquence du même nom est remplacée. Le format reste notes.macro/1 ; nouveau champ optionnel pauseBetweenLoops (secondes, 0 à 3600), exécuté entre deux répétitions (pas après la dernière d'un nombre fini).\n• Rappel : les gestes passent par le moteur iCTRL associé. Le mode runner SP-1 de Note's (sans seconde app) ne peut pas piloter l'interface ; pour cela utilise le moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.0.ipa",
+          "size": 107562109,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.8.0",
           "buildVersion": "298",
           "date": "2026-12-23T14:10:00Z",
@@ -596,11 +605,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.8.0",
-      "versionDate": "2026-12-23T14:10:00Z",
-      "versionDescription": "**Note's 3.8.0** (298) — apps Android : QuartHeureMaths ne s'arrête plus au démarrage (région JIT choisie par Note's, alias inscriptible à +256 Mio) ; mode runner iCTRL : verdict clair quand l'interface est bloquée\n\n• Lancement des apps Android (QuartHeureMaths) : la région JIT de 256 Mio allouée par le débogueur tombait tout en bas de la mémoire (rx 0x16fc68000, un garde de 16 Kio puis le cache partagé) et son alias inscriptible atterrissait à 448 Gio → « ld: the writable and executable views are 452867 MiB apart: too far for adrp » ×3, bibliothèques natives non chargées (libcore, ICU), java.lang.System en échec. Note's alloue maintenant elle-même la région (deux vues adjacentes : RX puis RW à +256 Mio) et demande à l'aide JIT de bénir cette adresse (brk #0xf00d avec x0 = adresse) ; l'auto-test exécute un stub dans la première et la dernière page. Si la bénédiction échoue, l'ancien chemin reste utilisé (journal : « région JIT choisie par l'app prête » ou « indisponible … repli sur la région du débogueur (_M) »).\n• Adresses 64 bits : les paquets de bénédiction du JITHelper ($M<adresse>,1:69#cksum) et P0= de universal.js écrivent 16 chiffres hexadécimaux (9 chiffres tronquaient toute adresse ≥ 64 Gio) ; l'exploration des trous autour de la région tient compte des sous-cartes mémoire (vm_region_recurse_64) et journalise « xmem: near scan: … ».\n• Mode runner iCTRL (SP-1) : 25 s après le lancement du test, si le journal iCTRL montre le serveur (« Server started on 127.0.0.1:8200 ») sans jamais atteindre « entering run loop », une ligne d'erreur du diagnostic explique que le test est bloqué dans waitUntilTestable (XCUIApplication.state de SpringBoard, canal d'automatisation de testmanagerd, qui ne répond pas dans le processus hôte de Note's). Ce mode ne peut pas piloter l'interface ; la note de l'écran renvoie au moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.8.0.ipa",
-      "size": 107526470
+      "version": "3.9.0",
+      "versionDate": "2026-12-24T16:55:00Z",
+      "versionDescription": "**Note's 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, puis répète-les N fois ou en boucle ; écran Séquences iCTRL repensé, export/import JSON\n\n• Enregistrement dans /remote (Safari sur l'iPhone ou un ordinateur du même Wi-Fi) : « ● Enregistrer », puis fais ta séquence. Pavé tactile : toucher, appui long (maintiens appuyé, 0,5 à 5 s) ou glissement (avec la durée réelle du geste, 0,1 à 3 s). Champ texte : écrire (+ case « Entrée »). Boutons : ouvrir une app, maison, ouvrir un lien (https ajouté si absent), attendre N secondes, capture d'écran. Chaque action réussie s'ajoute à la séquence avec la pause écoulée depuis la fin de la précédente (étape « attendre » automatique dès 0,35 s, plafonnée à 60 s) ; un geste ou une saisie en échec n'est pas enregistré. « ■ Arrêter » termine l'enregistrement et règle la pause entre répétitions d'après le temps écoulé depuis la dernière action (modifiable ensuite). Règle le nombre de répétitions (N) ou coche « en boucle jusqu'à Stop », nomme la séquence, puis « ▶ Lancer la séquence » (elle est enregistrée et lancée).\n• Écran Outils › Contrôle à distance (iCTRL) › Macros iCTRL, renommé « Séquences iCTRL » : bouton « Ouvrir /remote pour enregistrer » (le serveur local démarre tout seul), liste des séquences avec résumé lisible des étapes, itération X/N pendant la lecture (ou X en boucle), bouton Arrêter, journal des 8 dernières lignes. Chaque séquence : Modifier (nom, N fois / boucle, pause entre répétitions, étapes JSON), Exporter (.json, partage), Dupliquer, Copier le JSON, Supprimer. « Nouvelle séquence » et « Importer un JSON » (fichier .json ou texte collé).\n• Dans /remote : liste des séquences enregistrées à charger ou lancer, « Exporter (.json) », « Copier le JSON », « Importer un JSON » (fichier ou texte). Une séquence du même nom est remplacée. Le format reste notes.macro/1 ; nouveau champ optionnel pauseBetweenLoops (secondes, 0 à 3600), exécuté entre deux répétitions (pas après la dernière d'un nombre fini).\n• Rappel : les gestes passent par le moteur iCTRL associé. Le mode runner SP-1 de Note's (sans seconde app) ne peut pas piloter l'interface ; pour cela utilise le moteur iCTRL séparé (Installer le moteur → Monter la DDI → Démarrer le moteur → Associer).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.0.ipa",
+      "size": 107562109
     },
     {
       "name": "Note's 2",
@@ -612,12 +621,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.8.0",
-      "versionDate": "2026-12-23T14:10:00Z",
-      "versionDescription": "**Note's 2 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.8.0.ipa",
-      "size": 107509764,
+      "version": "3.9.0",
+      "versionDate": "2026-12-24T16:55:00Z",
+      "versionDescription": "**Note's 2 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, répète-les N fois ou en boucle, export/import JSON. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.0.ipa",
+      "size": 107545449,
       "versions": [
+        {
+          "version": "3.9.0",
+          "buildVersion": "299",
+          "date": "2026-12-24T16:55:00Z",
+          "localizedDescription": "**Note's 2 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, répète-les N fois ou en boucle, export/import JSON. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.0.ipa",
+          "size": 107545449,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.8.0",
           "buildVersion": "298",
@@ -819,12 +837,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.8.0",
-      "versionDate": "2026-12-23T14:10:00Z",
-      "versionDescription": "**Note's 3 3.8.0** (298) — apps Android : région JIT choisie par Note's (QuartHeureMaths ne s'arrête plus au démarrage, alias inscriptible à +256 Mio, adresses 64 bits) ; mode runner iCTRL : verdict clair quand l'interface est bloquée (utiliser le moteur iCTRL séparé pour piloter). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.8.0.ipa",
-      "size": 107510514,
+      "version": "3.9.0",
+      "versionDate": "2026-12-24T16:55:00Z",
+      "versionDescription": "**Note's 3 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, répète-les N fois ou en boucle, export/import JSON. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.0.ipa",
+      "size": 107545404,
       "versions": [
+        {
+          "version": "3.9.0",
+          "buildVersion": "299",
+          "date": "2026-12-24T16:55:00Z",
+          "localizedDescription": "**Note's 3 3.9.0** (299) — séquences iCTRL : enregistre tes gestes dans /remote, répète-les N fois ou en boucle, export/import JSON. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.0.ipa",
+          "size": 107545404,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.8.0",
           "buildVersion": "298",
