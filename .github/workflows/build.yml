@@ -706,7 +706,8 @@ jobs:
           qd = open("LiveContainerSwiftUI/LQHMDecoy/QHMDecoyView.swift").read()
           if "unlockFromDecoy" not in qd:
               raise SystemExit("LEURRE : QHMDecoyView non branché sur unlockFromDecoy")
-          print("guard leurre vue intégrée OK — QHMDecoyView + Content, aucun invité")          print("guard 3.8.0 conservée OK (3.8.2 sidequest) — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
+          print("guard leurre vue intégrée OK — QHMDecoyView + Content, aucun invité")
+          print("guard 3.8.0 conservée OK (3.8.2 sidequest) — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
           PYEOF
 
       - name: Guard — 3.8.1 (sidequest LQHM-X « leurre QHM » — hôte + invité embarqué, toutes extensions)
