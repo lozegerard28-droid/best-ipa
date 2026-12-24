@@ -17,15 +17,13 @@
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
-	<string>3.8.1</string>
+	<string>3.8.2</string>
 	<key>CFBundleVersion</key>
-	<string>299</string>
+	<string>300</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotepairing._tcp</string>
 	</array>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>L'aide JIT de Note's se connecte à l'appareil pour accorder la mémoire exécutable du moteur.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>
@@ -42,6 +40,8 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>JITHelperHandler</string>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>L'aide JIT de Note's se connecte à l'appareil pour accorder la mémoire exécutable du moteur.</string>
 	<key>XPCService</key>
 	<dict>
 		<key>ServiceType</key>

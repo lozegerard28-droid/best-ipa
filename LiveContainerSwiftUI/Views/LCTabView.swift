@@ -39,8 +39,9 @@ struct LCTabView: View {
                     .transition(.opacity)
 
             case .decoyNotes:
-                // Leurre QHM : la vraie app Quart d'Heure Maths, invitée lancée par Note's.
-                LqhmDecoyView()
+                // Leurre QHM : l'app Quart d'Heure Maths comme VUE INTÉGRÉE
+                // (zéro lancement d'invité — même mécanisme que le leurre notes).
+                QHMDecoyView()
                     .transition(.opacity)
 
             case .unlocked:

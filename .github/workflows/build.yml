@@ -142,17 +142,14 @@ jobs:
           du -sh "$DEST/android-system" "$DEST/java-runtime" "$DEST/Frameworks"
           ls -lh "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/libANGLE-shared.dylib"
 
-      - name: Embed LQHM guest IPA (sidequest LQHM-X intégré)
-        run: |
-          set -euo pipefail
-          test -f LqhmGuest.ipa
-          cp LqhmGuest.ipa "archive.xcarchive/Products/Applications/LiveContainer.app/LqhmGuest.ipa"
-          ls -lh "archive.xcarchive/Products/Applications/LiveContainer.app/LqhmGuest.ipa"
-
       - name: Package Unsigned IPA
         run: |
           rm -rf Payload Notes.ipa Notes-2.ipa Notes-3.ipa Notes-LiveContainer.ipa
           mv "archive.xcarchive/Products/Applications" Payload
+
+          # Leurre QHM vue intégrée : contenus de l'app maths (façade hors ligne)
+          cp -R LqhmContent "Payload/LiveContainer.app/Content"
+          du -sh "Payload/LiveContainer.app/Content"
 
           # Remove SideStoreSupport.framework for standalone IPA packaging
           rm -rf Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
@@ -681,7 +678,7 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.8.1" or str(info.get("CFBundleVersion")) != "299":
+          if info.get("CFBundleShortVersionString") != "3.8.2" or str(info.get("CFBundleVersion")) != "300":
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           for marker in (b"NOTES_REMOTE_UI_V1", "Recherche du lien actuel dans la source".encode(), b"in a gap, shorter"):
               if marker not in fw_binary:
@@ -689,12 +686,23 @@ jobs:
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper = z.read(helper_dir + "JITHelper")
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.8.1" or str(helper_info.get("CFBundleVersion")) != "299":
+          if helper_info.get("CFBundleShortVersionString") != "3.8.2" or str(helper_info.get("CFBundleVersion")) != "300":
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
           for marker in (b"prepare_memory_region", "pages préparées".encode()):
               if marker not in helper:
                   raise SystemExit("JITHelper : marqueur absent du binaire : " + marker.decode("utf-8", "replace"))
-          print("guard 3.8.0 conservée OK (3.8.1 sidequest) — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
+          # Leurre QHM vue intégrée (variante) : pas d'invité, façade = vue QHM
+          if any(n == "Payload/LiveContainer.app/LqhmGuest.ipa" for n in names):
+              raise SystemExit("LEURRE : LqhmGuest.ipa encore dans l'IPA (vue intégrée uniquement)")
+          if "Payload/LiveContainer.app/Content/site.json" not in names:
+              raise SystemExit("LEURRE : Content/site.json absent (façade QHM hors ligne)")
+          lct = open("LiveContainerSwiftUI/Views/LCTabView.swift").read()
+          if "QHMDecoyView()" not in lct or "LqhmDecoyView()" in lct:
+              raise SystemExit("LEURRE : LCTabView ne pose pas QHMDecoyView")
+          qd = open("LiveContainerSwiftUI/LQHMDecoy/QHMDecoyView.swift").read()
+          if "unlockFromDecoy" not in qd:
+              raise SystemExit("LEURRE : QHMDecoyView non branché sur unlockFromDecoy")
+          print("guard leurre vue intégrée OK — QHMDecoyView + Content, aucun invité")          print("guard 3.8.0 conservée OK (3.8.2 sidequest) — région JIT choisie par Note's (notes_tl_jit_prepare, xmem own pair), adresses 64 bits, verdict du mode runner iCTRL")
           PYEOF
 
       - name: Guard — 3.8.1 (sidequest LQHM-X « leurre QHM » — hôte + invité embarqué, toutes extensions)
@@ -722,10 +730,10 @@ jobs:
               raise SystemExit("bundle id hôte inattendu : " + str(info.get("CFBundleIdentifier")))
           if info.get("CFBundleDisplayName") != "Quart d\u2019Heure Maths":
               raise SystemExit("nom affiché inattendu : " + str(info.get("CFBundleDisplayName")))
-          if info.get("CFBundleShortVersionString") != "3.8.1" or str(info.get("CFBundleVersion")) != "299":
+          if info.get("CFBundleShortVersionString") != "3.8.2" or str(info.get("CFBundleVersion")) != "300":
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_info = plistlib.loads(z.read("Payload/LiveContainer.app/PlugIns/JITHelper.appex/Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.8.1" or str(helper_info.get("CFBundleVersion")) != "299":
+          if helper_info.get("CFBundleShortVersionString") != "3.8.2" or str(helper_info.get("CFBundleVersion")) != "300":
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
           # Toutes les extensions de la dernière version de Note's sont conservées (dont iCTRL).
           for ext in ("LiveProcess.appex", "JITHelper.appex", "ShareExtension.appex", "LaunchAppExtension.appex", "iCTRLUITests.xctest"):

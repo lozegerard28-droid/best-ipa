@@ -1,0 +1,71 @@
+{
+ "niveau": "6e",
+ "chapitre": "Calcul mental",
+ "maj": 1796053831,
+ "exercices": [
+  {
+   "sousPartie": "Additions et soustractions d’entiers",
+   "type": "completer",
+   "enonce": "Séquence 1 · Compléments à 10. Calcule de tête.",
+   "reponse": "",
+   "tolerance": "",
+   "unite": "",
+   "choix": "{a} + [{10-a}] = 10\n{b} + [{10-b}] = 10\n[{10-c}] + {c} = 10\n[{10-d}] + {d} = 10\n{e} + [{8-e}] + 2 = 10\n[{6-g}] + {g} + 4 = 10\nEn chiffres romains :\nII + [*VIII ; VII ; IIX ; IX] = X\n[IV ; *V ; VI ; IIIII] + V = X\nIX + [*I ; II ; X ; IIX] = X",
+   "correction": "Les compléments à 10 à connaître par cœur : 1 + 9 ; 2 + 8 ; 3 + 7 ; 4 + 6 ; 5 + 5.\n{a} + {10-a} = 10\n{b} + {10-b} = 10\n{10-c} + {c} = 10\n{10-d} + {d} = 10.\n{e} + {8-e} + 2 = 10 car {e} + {8-e}\n= 8\n{6-g} + {g} + 4 = 10 car {6-g} + {g}\n= 6.\nEn chiffres romains, X = 10 et V = 5.\nII + VIII = X\nV + V = X\nIX + I = X.",
+   "image": "",
+   "variables": "a=1..9 ; b=1..9 ; c=1..9 ; d=1..9 ; e=1..7 ; g=1..5",
+   "figure": "",
+   "palier": "",
+   "aide": "",
+   "ref": "d1f58d2f"
+  },
+  {
+   "sousPartie": "Additions et soustractions d’entiers",
+   "type": "completer",
+   "enonce": "Séquence 2 · Tables d’addition. Calcule de tête.",
+   "reponse": "",
+   "tolerance": "",
+   "unite": "",
+   "choix": "{a} + {b} = [{a+b}]\n{c} + {d} = [{c+d}]\n{e} + [{g}] = {e+g}\n{h} + [{m}] = {h+m}\n[{p}] + {q} = {p+q}\n[{r}] + {s} = {r+s}\n## Carré magique\nComplète le carré : chaque ligne, chaque colonne et chaque diagonale doit faire 15.\n| 8 | [3] | 4 |\n| [1] | [5] | [9] |\n| [6] | [7] | 2 |",
+   "correction": "Pour retrouver un nombre manquant, on soustrait : {e} + ? = {e+g}, donc ? = {e+g} − {e} = {g}.\n{a} + {b} = {a+b}\n{c} + {d} = {c+d}\n{h} + {m} = {h+m}\n{p} + {q} = {p+q}\n{r} + {s} = {r+s}.\nCarré magique : 8 + 3 + 4 = 15.\nLa diagonale 8 + ? + 2 = 15 donne 5 au centre.\nLa diagonale 4 + 5 + ? = 15 donne 6.\nPuis 6 + ? + 2 = 15 donne 7, 8 + ? + 6 = 15 donne 1, et 1 + 5 + ? = 15 donne 9.",
+   "image": "",
+   "variables": "a=2..9 ; b=2..9 ; c=3..9 ; d=4..9 ; e=2..9 ; g=3..9 ; h=4..9 ; m=2..9 ; p=3..9 ; q=2..9 ; r=2..9 ; s=5..9",
+   "figure": "",
+   "palier": "",
+   "aide": "",
+   "ref": "fbad7143"
+  },
+  {
+   "sousPartie": "Additions et soustractions d’entiers",
+   "type": "completer",
+   "enonce": "Séquence 3 · Ajouter 9. Calcule de tête.",
+   "reponse": "",
+   "tolerance": "",
+   "unite": "",
+   "choix": "{a} + 9 = [{a+9}]\n9 + {b} = [{b+9}]\n{c} + 9 = [{c+9}]\n9 + {d} = [{d+9}]\n{e} + 9 = [{e+9}]\n9 + {g} = [{g+9}]\n## Suite de nombres\nOn ajoute 9 à chaque fois. Complète :\n{s} ; {s+9} ; {s+18} ; [{s+27}] ; [{s+36}] ; [{s+45}]",
+   "correction": "Ajouter 9, c’est ajouter 10 puis enlever 1.\n{a} + 9 = {a} + 10 − 1\n= {a+10} − 1\n= {a+9}.\n9 + {b} = {b+9}\n{c} + 9 = {c+9}\n9 + {d} = {d+9}\n{e} + 9 = {e+9}\n9 + {g} = {g+9}.\nSuite : {s+18} + 9 = {s+27}\n{s+27} + 9 = {s+36}\n{s+36} + 9 = {s+45}.",
+   "image": "",
+   "variables": "a=11..39 ; b=21..59 ; c=61..98 ; d=81..99 ; e=101..195 ; g=301..499 ; s=12..90",
+   "figure": "",
+   "palier": "",
+   "aide": "",
+   "ref": "ec20dbe4"
+  },
+  {
+   "sousPartie": "Additions et soustractions d’entiers",
+   "type": "completer",
+   "enonce": "Séquence 4 · Ajouter 11. Calcule de tête.",
+   "reponse": "",
+   "tolerance": "",
+   "unite": "",
+   "choix": "{a} + 11 = [{a+11}]\n11 + {b} = [{b+11}]\n{c} + 11 = [{c+11}]\n11 + {d} = [{d+11}]\n{e} + 11 = [{e+11}]\n11 + {g} = [{g+11}]\n## Suite de nombres\nOn ajoute 11 à chaque fois. Complète :\n{s} ; {s+11} ; {s+22} ; [{s+33}] ; [{s+44}] ; [{s+55}]",
+   "correction": "Ajouter 11, c’est ajouter 10 puis ajouter 1.\n{a} + 11 = {a} + 10 + 1\n= {a+10} + 1\n= {a+11}.\n11 + {b} = {b+11}\n{c} + 11 = {c+11}\n11 + {d} = {d+11}\n{e} + 11 = {e+11}\n11 + {g} = {g+11}.\nSuite : {s+22} + 11 = {s+33}\n{s+33} + 11 = {s+44}\n{s+44} + 11 = {s+55}.",
+   "image": "",
+   "variables": "a=11..39 ; b=21..59 ; c=61..98 ; d=89..99 ; e=101..195 ; g=301..499 ; s=40..940",
+   "figure": "",
+   "palier": "",
+   "aide": "",
+   "ref": "bb8bdc20"
+  }
+ ]
+}
