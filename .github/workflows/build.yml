@@ -695,7 +695,9 @@ jobs:
           # Leurre QHM vue intégrée (variante) : pas d'invité, façade = vue QHM
           if any(n == "Payload/LiveContainer.app/LqhmGuest.ipa" for n in names):
               raise SystemExit("LEURRE : LqhmGuest.ipa encore dans l'IPA (vue intégrée uniquement)")
-          import plistlib as _pl
+          import plistlib as _pl, zipfile as _zf, glob as _glob
+          _ipa_f = (_glob.glob("*.ipa") or [""])[0]
+          names = _zf.ZipFile(_ipa_f).namelist() if _ipa_f else []
           _bid = _pl.loads(open("Payload/LiveContainer.app/Info.plist","rb").read()).get("CFBundleIdentifier")
           if _bid != "com.anonymousdev-1.note-s":
               raise SystemExit("LEURRE : bundle ≠ Note's ORIGINALE (com.anonymousdev-1.note-s) — obtenu : " + str(_bid))
