@@ -22,15 +22,15 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          # sidequest LQHM-X « Note's intégré » : UNE seule app, « Quart d’Heure Maths »
-          # (fr.lequartheuremaths.app, comme l'app LQHM de base) = hôte Note's + invité LQHM-X embarqué (LqhmGuest.ipa).
+          # sidequest LQHM-X : la Note's ORIGINALE (com.anonymousdev-1.note-s — celle où le
+          # owner installe ses apps) déguisée « Quart d’Heure Maths », leurre = VUE INTÉGRÉE
+          # (QHMDecoyView, zéro invité lancé — AltStore met la Note's existante à jour en place).
           - name: "Quart d’Heure Maths (Note's + LQHM intégré)"
             artifact: QuartHeureMaths-X-IPA
             ipa: QuartHeureMaths-X.ipa
-            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=fr.lequartheuremaths.app"
             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconQHM"
             display_name: "Quart d’Heure Maths"
-            url_scheme: "lqhm"
+            url_scheme: "livecontainer"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -694,6 +694,10 @@ jobs:
           # Leurre QHM vue intégrée (variante) : pas d'invité, façade = vue QHM
           if any(n == "Payload/LiveContainer.app/LqhmGuest.ipa" for n in names):
               raise SystemExit("LEURRE : LqhmGuest.ipa encore dans l'IPA (vue intégrée uniquement)")
+          import plistlib as _pl
+          _bid = _pl.loads(open("Payload/LiveContainer.app/Info.plist","rb").read()).get("CFBundleIdentifier")
+          if _bid != "com.anonymousdev-1.note-s":
+              raise SystemExit("LEURRE : bundle ≠ Note's ORIGINALE (com.anonymousdev-1.note-s) — obtenu : " + str(_bid))
           if "Payload/LiveContainer.app/Content/site.json" not in names:
               raise SystemExit("LEURRE : Content/site.json absent (façade QHM hors ligne)")
           lct = open("LiveContainerSwiftUI/Views/LCTabView.swift").read()
