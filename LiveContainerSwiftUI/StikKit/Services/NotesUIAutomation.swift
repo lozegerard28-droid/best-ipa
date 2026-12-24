@@ -874,29 +874,48 @@ final class NotesUIAutomation: ObservableObject {
                 axLoadFailed = true
             }
         }
-        let apps = objectArray(callObject(ax, "activeApplications"))
-        guard let target = apps.first else {
+        let active = objectArray(callObject(ax, "activeApplications")).filter { (elementPID($0) ?? 0) > 0 }
+        guard !active.isEmpty else {
             throw NotesUIAutomationError("Arbre : aucune application active (écran verrouillé ?).")
         }
+        let target = pickTarget(ax: ax, active: active)
         let attributes = snapshotAttributes()
         let requestName = "requestSnapshotForElement:attributes:parameters:error:"
         guard let imp = instanceIMP(ax, requestName), let sig = methodSignature(ax, requestName),
-              matches(sig, "@", ["@", "@", "@", "^@"]),
-              let defaults = callObject(ax, "defaultParameters") as? [String: Any] else {
+              matches(sig, "@", ["@", "@", "@", "^@"]) else {
             throw NotesUIAutomationError("Arbre : requestSnapshotForElement:… indisponible sur cette version d'iOS.")
         }
-        let query = NSMutableDictionary()
-        for (key, value) in defaults { query[key] = value }
-        query["maxDepth"] = maxDepth
-        query["maxChildren"] = maxElements
-        query["maxArrayCount"] = maxElements
-        query["traverseFromParentsToChildren"] = true
-        typealias Fn = @convention(c) (AnyObject, Selector, AnyObject, NSArray, NSDictionary, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Unmanaged<AnyObject>?
-        var error: NSError?
-        guard let result = unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(requestName), target, attributes as NSArray, query, &error)?.takeUnretainedValue() else {
-            throw NotesUIAutomationError("Arbre : testmanagerd n'a pas renvoyé d'instantané (\(error?.localizedDescription ?? "sans détail")).")
+        var base: [String: Any] = [:]
+        if let defaults = callObject(ax, "defaultParameters") as? NSDictionary {
+            for (key, value) in defaults { if let key = key as? String { base[key] = value } }
         }
-        let root = callObject(result, "_rootElementSnapshot") ?? callObject(result, "rootElementSnapshot") ?? result
+        typealias Fn = @convention(c) (AnyObject, Selector, AnyObject, NSArray, NSDictionary, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Unmanaged<AnyObject>?
+        // Un serveur AX chargé peut refuser une profondeur : chaque profondeur plus
+        // petite est tentée une fois (comme Poki) avant de déclarer l'arbre indisponible.
+        var depths: [Int] = []
+        for candidate in [maxDepth, 24, 12, 6] where candidate >= 2 && candidate <= maxDepth && !depths.contains(candidate) {
+            depths.append(candidate)
+        }
+        var root: AnyObject?
+        var lastFailure = ""
+        for depth in depths {
+            var query = base
+            query["maxDepth"] = depth
+            query["maxChildren"] = maxElements
+            query["maxArrayCount"] = maxElements
+            query["traverseFromParentsToChildren"] = true
+            var error: NSError?
+            if let result = unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(requestName), target, attributes as NSArray, query as NSDictionary, &error)?.takeUnretainedValue() {
+                root = callObject(result, "_rootElementSnapshot") ?? callObject(result, "rootElementSnapshot") ?? result
+                if root != nil { break }
+                lastFailure = "instantané vide"
+            } else {
+                lastFailure = error?.localizedDescription ?? "sans détail"
+            }
+        }
+        guard let root else {
+            throw NotesUIAutomationError("Arbre : testmanagerd n'a pas renvoyé d'instantané (\(lastFailure)).")
+        }
         var count = 0
         let text = renderTree(root, depth: 0, maxDepth: maxDepth, cap: maxElements, count: &count)
         return [
@@ -928,6 +947,39 @@ final class NotesUIAutomation: ObservableObject {
             if !list.isEmpty { return list }
         }
         return fallback
+    }
+
+    private func elementPID(_ element: AnyObject) -> Int32? {
+        for name in ["processIdentifier", "pid"] {
+            if let value = callReturnsInt64(element, name) { return Int32(truncatingIfNeeded: value) }
+        }
+        return nil
+    }
+
+    /// App cible de l'arbre : celle sous le centre de l'écran (testmanagerd), sinon la
+    /// première app active qui n'est ni Note's ni SpringBoard (comme Poki).
+    private func pickTarget(ax: AnyObject, active: [AnyObject]) -> AnyObject {
+        let own = Int32(getpid())
+        let springPid = callObject(ax, "systemApplication").flatMap { elementPID($0) }
+        if let hit = hitTestElement(ax), let pid = elementPID(hit), pid > 0,
+           let match = active.first(where: { elementPID($0) == pid }) {
+            return match
+        }
+        let nonOwn = active.filter { elementPID($0) != own }
+        if let front = nonOwn.first(where: { springPid == nil || elementPID($0) != springPid }) { return front }
+        if let other = nonOwn.first { return other }
+        return active.first(where: { elementPID($0) == own }) ?? active[0]
+    }
+
+    private func hitTestElement(_ ax: AnyObject) -> AnyObject? {
+        let name = "accessibilityElementForElementAtPoint:error:"
+        guard let imp = instanceIMP(ax, name), let sig = methodSignature(ax, name),
+              matches(sig, "@", ["{CGPoint=dd}", "^@"]) else { return nil }
+        let bounds = UIScreen.main.bounds
+        let point = CGPoint(x: bounds.midX, y: bounds.midY)
+        typealias Fn = @convention(c) (AnyObject, Selector, CGPoint, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Unmanaged<AnyObject>?
+        var error: NSError?
+        return unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(name), point, &error)?.takeUnretainedValue()
     }
 
     private func renderTree(_ node: AnyObject, depth: Int, maxDepth: Int, cap: Int, count: inout Int) -> String {
@@ -1022,6 +1074,9 @@ final class NotesUIAutomation: ObservableObject {
             return Int64(bitPattern: unsafeBitCast(imp, to: Fn.self)(target, sel))
         case "i":
             typealias Fn = @convention(c) (AnyObject, Selector) -> Int32
+            return Int64(unsafeBitCast(imp, to: Fn.self)(target, sel))
+        case "I":
+            typealias Fn = @convention(c) (AnyObject, Selector) -> UInt32
             return Int64(unsafeBitCast(imp, to: Fn.self)(target, sel))
         default:
             return nil
@@ -1167,7 +1222,12 @@ final class NotesUIAutomation: ObservableObject {
             return nil
         }
         openedWithOwnConnection = false
-        if let imp = classIMP(cls, "sharedSessionPromiseAndImplicitlyInitiateSession:") {
+        // La promesse partagée n'est lue qu'une fois : après une fermeture de session,
+        // elle garde la session morte (y réactiver l'automatisation bloque une minute).
+        // Toute session suivante est une session propre (même choix que Poki).
+        let trySharedPromise = !sharedSessionConsumed
+        sharedSessionConsumed = true
+        if trySharedPromise, let imp = classIMP(cls, "sharedSessionPromiseAndImplicitlyInitiateSession:") {
             let sel = NSSelectorFromString("sharedSessionPromiseAndImplicitlyInitiateSession:")
             typealias Fn = @convention(c) (AnyObject, Selector, Bool) -> Unmanaged<AnyObject>?
             if let promise = unsafeBitCast(imp, to: Fn.self)(cls as AnyObject, sel, true)?.takeUnretainedValue() {
@@ -1223,6 +1283,7 @@ final class NotesUIAutomation: ObservableObject {
         if let opened {
             openedWithOwnConnection = true
             installSharedSessionOverride(cls, session: opened)
+            rebindLocalDevice()
             log("session propre ouverte (sessionWithConnection:) ; +sharedSession pointe dessus.")
             return opened
         }
@@ -1244,6 +1305,42 @@ final class NotesUIAutomation: ObservableObject {
             Unmanaged.passUnretained(session)
         }
         method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+
+    /// XCUIDevice garde le périphérique local créé avec l'ancienne session : on le
+    /// recrée pour qu'il suive +sharedSession (même recette que Poki).
+    private func rebindLocalDevice() {
+        guard let cls = NSClassFromString("XCUIDevice") else { return }
+        let makeName = "initLocalDeviceWithPlatform:"
+        guard let raw = allocObject(cls), let sig = methodSignature(raw, makeName), Int(sig.numberOfArguments) == 3,
+              String(cString: sig.methodReturnType) == "@", let imp = instanceIMP(raw, makeName) else { return }
+        let argType = String(cString: sig.getArgumentType(at: 2))
+        let sel = NSSelectorFromString(makeName)
+        var fresh: AnyObject?
+        switch argType {
+        case "q":
+            typealias Fn = @convention(c) (AnyObject, Selector, Int64) -> Unmanaged<AnyObject>?
+            fresh = unsafeBitCast(imp, to: Fn.self)(raw, sel, 2)?.takeUnretainedValue()
+        case "Q":
+            typealias Fn = @convention(c) (AnyObject, Selector, UInt64) -> Unmanaged<AnyObject>?
+            fresh = unsafeBitCast(imp, to: Fn.self)(raw, sel, 2)?.takeUnretainedValue()
+        case "i":
+            typealias Fn = @convention(c) (AnyObject, Selector, Int32) -> Unmanaged<AnyObject>?
+            fresh = unsafeBitCast(imp, to: Fn.self)(raw, sel, 2)?.takeUnretainedValue()
+        case "I":
+            typealias Fn = @convention(c) (AnyObject, Selector, UInt32) -> Unmanaged<AnyObject>?
+            fresh = unsafeBitCast(imp, to: Fn.self)(raw, sel, 2)?.takeUnretainedValue()
+        default:
+            return
+        }
+        guard let fresh else { return }
+        let setName = "setLocalDevice:"
+        guard let setImp = classIMP(cls, setName), let setSig = methodSignature(cls as AnyObject, setName),
+              matches(setSig, "v", ["@"]) else { return }
+        if let old = callClassObject(cls, "localDevice") { retiredDevices.append(old) }
+        typealias SetFn = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+        unsafeBitCast(setImp, to: SetFn.self)(cls as AnyObject, NSSelectorFromString(setName), fresh)
+        log("périphérique local XCUIDevice recréé pour la session propre.")
     }
 
     private func registerInvalidationHandler(_ session: AnyObject) {
@@ -1308,6 +1405,8 @@ final class NotesUIAutomation: ObservableObject {
     // MARK: - Frameworks développeur (DDI)
 
     private var openedWithOwnConnection = false
+    private var sharedSessionConsumed = false
+    private var retiredDevices: [AnyObject] = []
 
     private func loadDeveloperFrameworks() -> Bool {
         let fm = FileManager.default
