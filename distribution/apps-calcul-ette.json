@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.2",
+          "buildVersion": "301",
+          "date": "2026-12-25T22:43:00Z",
+          "localizedDescription": "**Note's 3.9.2** (301) — import/export .zip fiabilisé : la sauvegarde et la restauration de toutes les données ne plantent plus à mi-chemin\n\n• Cause du plantage vers 60 % : la mémoire n'était pas libérée pendant l'écriture de l'archive et l'extraction (objets temporaires accumulés dans une seule tâche de fond, un NSData par bloc écrit, état de reprise réécrit en plist XML), et une erreur de stockage plein pendant la copie déclenchait une exception non rattrapée.\n• Correctifs : mémoire libérée au fil de l'eau (pools par entrée et par bloc, écriture POSIX sans allocation par bloc, état de reprise binaire), copie de l'archive avec des API qui remontent une erreur claire au lieu de faire planter l'app, espace libre vérifié avant l'export et avant l'import (message précis avec la taille nécessaire et l'espace restant), erreur d'extraction signalée proprement au lieu d'un faux succès.\n• Restauration : les liens symboliques des bacs à sable (par exemple tmp des apps invitées) sont restaurés tels quels et ne sont plus suivis ; les fichiers identiques restent ignorés ; un stockage plein pendant la fusion échoue avec un message au lieu d'être compté comme « fichier ignoré ».\n• Reprise après interruption : toujours par fichier, mais le compteur d'essais est enregistré AVANT exécution et limité à 3 essais pour ne plus boucler au lancement ; un nouvel export/import manuel repart proprement de zéro.\n• Export : plus de doublement de la sauvegarde ni d'auto-suppression quand le dossier partagé entre variants est indisponible (lcGroupDocPath = Documents).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.2.ipa",
+          "size": 107685192,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.9.1",
           "buildVersion": "300",
           "date": "2026-12-24T20:09:00Z",
@@ -614,11 +623,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.9.1",
-      "versionDate": "2026-12-24T20:09:00Z",
-      "versionDescription": "**Note's 3.9.1** (300) — moteur intégré : TOUT dans Note's, aucune installation tierce (ni SideStore, ni app séparée) ; /remote et Contrôle à distance simplifiés\n\n• Le moteur d'automatisation est maintenant DANS Note's : Note's ouvre lui-même la session auprès de testmanagerd (comme un runner, mais dans son propre processus) et exécute directement les touchers, appuis longs, glissements, la saisie de texte, le bouton Maison, le lancement d'apps, l'ouverture de liens, l'arbre d'accessibilité (source de la page), la capture d'écran et l'état courant. Plus de runner iCTRL séparé, plus d'installation par SideStore, plus d'association : rien à installer en plus de Note's.\n• Outils › Contrôle à distance : l'écran principal devient « Moteur intégré (tout dans Note's) » avec l'état, le journal, le diagnostic et 3 boutons : « Démarrer le moteur intégré » (l'iPhone peut demander le code, une fois par redémarrage), « Monter la DDI » (tunnel de Note's, si besoin) et « Actualiser l'état ». L'ancien moteur séparé (mode runner SP-1 + moteur iCTRL/SideStore) reste accessible par le lien « Ancien moteur séparé (optionnel, plus nécessaire) ».\n• /remote : la carte « iCTRL — touchers, arbre, saisie » fonctionne directement avec le moteur intégré (plus de boutons Installer / Associer) ; si le moteur n'est pas encore démarré, le premier geste le démarre (réponds au code de l'iPhone s'il est demandé). Le pavé tactile, l'arbre, la capture et les séquences enregistrées utilisent le même moteur.\n• Séquences iCTRL : enregistrement dans /remote, répétition N fois ou en boucle, export/import JSON — inchangé, exécuté par le moteur intégré.\n• Si le moteur intégré échoue : le message et le diagnostic précisent la cause (DDI non montée, autorisation refusée, signature iOS inattendue).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.1.ipa",
-      "size": 107674390
+      "version": "3.9.2",
+      "versionDate": "2026-12-25T22:43:00Z",
+      "versionDescription": "**Note's 3.9.2** (301) — import/export .zip fiabilisé : la sauvegarde et la restauration de toutes les données ne plantent plus à mi-chemin\n\n• Cause du plantage vers 60 % : la mémoire n'était pas libérée pendant l'écriture de l'archive et l'extraction (objets temporaires accumulés dans une seule tâche de fond, un NSData par bloc écrit, état de reprise réécrit en plist XML), et une erreur de stockage plein pendant la copie déclenchait une exception non rattrapée.\n• Correctifs : mémoire libérée au fil de l'eau (pools par entrée et par bloc, écriture POSIX sans allocation par bloc, état de reprise binaire), copie de l'archive avec des API qui remontent une erreur claire au lieu de faire planter l'app, espace libre vérifié avant l'export et avant l'import (message précis avec la taille nécessaire et l'espace restant), erreur d'extraction signalée proprement au lieu d'un faux succès.\n• Restauration : les liens symboliques des bacs à sable (par exemple tmp des apps invitées) sont restaurés tels quels et ne sont plus suivis ; les fichiers identiques restent ignorés ; un stockage plein pendant la fusion échoue avec un message au lieu d'être compté comme « fichier ignoré ».\n• Reprise après interruption : toujours par fichier, mais le compteur d'essais est enregistré AVANT exécution et limité à 3 essais pour ne plus boucler au lancement ; un nouvel export/import manuel repart proprement de zéro.\n• Export : plus de doublement de la sauvegarde ni d'auto-suppression quand le dossier partagé entre variants est indisponible (lcGroupDocPath = Documents).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.2.ipa",
+      "size": 107685192
     },
     {
       "name": "Note's 2",
@@ -630,12 +639,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.1",
-      "versionDate": "2026-12-24T20:09:00Z",
-      "versionDescription": "**Note's 2 3.9.1** (300) — moteur intégré : tout dans Note's, rien à installer ; /remote simplifié ; séquences iCTRL. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.1.ipa",
-      "size": 107657678,
+      "version": "3.9.2",
+      "versionDate": "2026-12-25T22:43:00Z",
+      "versionDescription": "**Note's 2 3.9.2** (301) — import/export .zip fiabilisé : sauvegarde et restauration de toutes les données sans plantage à mi-chemin. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.2.ipa",
+      "size": 107668572,
       "versions": [
+        {
+          "version": "3.9.2",
+          "buildVersion": "301",
+          "date": "2026-12-25T22:43:00Z",
+          "localizedDescription": "**Note's 2 3.9.2** (301) — import/export .zip fiabilisé : sauvegarde et restauration de toutes les données sans plantage à mi-chemin. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.2.ipa",
+          "size": 107668572,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.1",
           "buildVersion": "300",
@@ -855,12 +873,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.1",
-      "versionDate": "2026-12-24T20:09:00Z",
-      "versionDescription": "**Note's 3 3.9.1** (300) — moteur intégré : tout dans Note's, rien à installer ; /remote simplifié ; séquences iCTRL. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.1.ipa",
-      "size": 107657584,
+      "version": "3.9.2",
+      "versionDate": "2026-12-25T22:43:00Z",
+      "versionDescription": "**Note's 3 3.9.2** (301) — import/export .zip fiabilisé : sauvegarde et restauration de toutes les données sans plantage à mi-chemin. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.2.ipa",
+      "size": 107668431,
       "versions": [
+        {
+          "version": "3.9.2",
+          "buildVersion": "301",
+          "date": "2026-12-25T22:43:00Z",
+          "localizedDescription": "**Note's 3 3.9.2** (301) — import/export .zip fiabilisé : sauvegarde et restauration de toutes les données sans plantage à mi-chemin. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.2.ipa",
+          "size": 107668431,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.1",
           "buildVersion": "300",
