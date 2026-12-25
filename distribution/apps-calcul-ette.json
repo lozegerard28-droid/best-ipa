@@ -1215,12 +1215,21 @@
       "tintColor": "#4CAF50",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "1.31.2",
-      "versionDate": "2026-12-25T01:14:30Z",
-      "versionDescription": "Tower War 1.31.2 (1327) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "1.31.3",
+      "versionDate": "2026-12-25T09:38:33Z",
+      "versionDescription": "Tower War 1.31.3 (1328) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
-      "size": 187363204,
+      "size": 187363202,
       "versions": [
+        {
+          "version": "1.31.3",
+          "buildVersion": "1328",
+          "date": "2026-12-25T09:38:33Z",
+          "localizedDescription": "**Tower War 1.31.3 (1328) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Correctif du lancement** : la version 1.31.2 ne démarrait pas dans Note's (« not a mach-o »). Cause : en-tête des binaires périmé après la chirurgie anti-pubs — corrigé dans tous les binaires.\n• **Aucune publicité** — tous les SDK de pub supprimés\n• **Aucun compte, aucune connexion** — jeu original pur, hors ligne\n• IMPORTANT : supprimer l'invité planté dans Note's puis réimporter cette version",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.3.ipa",
+          "size": 187363202,
+          "minOSVersion": "15.5"
+        },
         {
           "version": "1.31.2",
           "buildVersion": "1327",
@@ -1251,12 +1260,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.2",
-      "versionDate": "2026-12-25T01:14:30Z",
-      "versionDescription": "State.io 4.6.2 (208) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "4.6.3",
+      "versionDate": "2026-12-25T09:38:33Z",
+      "versionDescription": "State.io 4.6.3 (209) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
-      "size": 118291908,
+      "size": 118291909,
       "versions": [
+        {
+          "version": "4.6.3",
+          "buildVersion": "209",
+          "date": "2026-12-25T09:38:33Z",
+          "localizedDescription": "**State.io 4.6.3 (209) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Correctif du lancement** : la version 4.6.2 ne démarrait pas dans Note's (« not a mach-o »). Cause : en-tête des binaires périmé après la chirurgie anti-pubs — corrigé dans tous les binaires.\n• **Aucune publicité** — tous les SDK de pub supprimés\n• **Aucun compte, aucune connexion** — jeu original pur, hors ligne\n• IMPORTANT : supprimer l'invité planté dans Note's puis réimporter cette version",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.3.ipa",
+          "size": 118291909,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.2",
           "buildVersion": "208",

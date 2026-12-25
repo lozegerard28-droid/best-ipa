@@ -209,11 +209,15 @@ const RELEASE_FILES = {
   "/the-final-earth-2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/the-final-earth-2.ipa",
   "/towerwar.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1327.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree4-1328.ipa",
+  "/towerwar-1.31.3.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree4-1328.ipa",
   "/towerwar-1.31.2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1327.ipa",
   "/stateio.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree3-208.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree4-209.ipa",
+  "/stateio-4.6.3.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree4-209.ipa",
   "/stateio-4.6.2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree3-208.ipa",
 };

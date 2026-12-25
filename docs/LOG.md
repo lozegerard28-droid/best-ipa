@@ -1195,3 +1195,16 @@ Agent: B
 - **Non testé** : appareil — la MAJ doit apparaître dans Note's (tirer pour rafraîchir la source) ; les binaires sont inchangés (si un crash v3 persiste, il n'est pas lié au numéro de version).
 
 Agent: A
+
+## [2026-12-25 09:45 UTC] Agent A — Tower War 1.31.3 (1328) + State.io 4.6.3 (209) : fix « not a mach-o » — sizeofcmds périmés corrigés dans TOUS les binaires
+- **Retour propriétaire** : après la 1.31.2/4.6.2, « code signature is invalid » (certificat, réglé de son côté) puis à l'ouverture : `dlopen(.../Applications/io.state.fight.app/State.io): not a mach-o`.
+- **Diagnostic (code LiveContainer lu, reproduction locale)** : `LCAppInfo.patchExecAndSignIfNeed` → `LCPatchExecSlice` (LCMachOUtils.m:112) insère `LC_ID_DYLIB` + TweakLoader **à `header + sizeofcmds`** et fait un `memmove` de `sizeofcmds` octets pour la LC_ID. La chirurgie adfree3 (zero-pad) laissait **sizeofcmds périmé** (TW main +1592 o, TW UnityFramework +1320 o, ST main +152 o, ST UnityFramework +1304 o) → les LC insérées atterrissaient au fond du pad avec un trou de zéros au milieu de la chaîne → dyld refuse (« not a mach-o ») au dlopen JIT-Less. dyld seul tolérait le pad (il s'arrête après ncmds), le patch LC non.
+- **Simulation locale exacte** (Python, réplique de LCPatchExecSlice) : sans fix → LC#105/LC#27 = cmd 0 (trou) ; avec fix → chaîne continue. Pad suffisant (128 o requis, 4728/13984 o dispo).
+- **Fix (adfree4_fix_headers.py, appliqué aux IPA)** : pour chaque Mach-O arm64 (thin/fat) : `ncmds`/`sizeofcmds` recalculés sur la chaîne réelle des LC (suivre cmdsize jusqu'au padding) ; zero-pad conservé (géométrie/offsets intacts), taille fichier ±2 o. 4 binaires fixés au total ; chaînes re-vérifiées après réécriture du zip. Plist bumpés : 1.31.3/1328 et 4.6.3/209 (règle : bump à chaque nouveau contenu).
+- **Publication** : assets `TowerWar-adfree4-1328.ipa` (187 363 202 o) + `State.io-adfree4-209.ipa` (118 291 909 o) sur loose-apps-v1 (201) ; **1327/208 conservés** (rétention, entrées apps.json 1.31.2/4.6.2 toujours téléchargeables) ; worker : `/towerwar.ipa` + `/towerwar-1.31.3.ipa` → 1328, `/stateio.ipa` + `/stateio-4.6.3.ipa` → 209 (anciennes routes -1.31.2/-4.6.2 intactes vers leurs assets).
+- **Déploiements** : anonymousdev-1 `14f93985`, calcul-ette `cec2a5f0`. E2E verte : 12 apps, têtes 1.31.3/1328 + 4.6.3/209 + Note's 3.9.1/300, 9 routes aux tailles exactes (rétention incluse), portail 19 929 o, icônes 200, pont aligné.
+- **Pièges consignés** : (1) /tmp purge ses fichiers de travail en milieu de tour — régénérer depuis repo/live et grouper les étapes ; (2) WAF Cloudflare renvoie 403 à urllib (Python-urllib UA) sur apps.json — E2E avec curl ; (3) le script de chirurgie DOIT recalculer sizeofcmds (corrigé dans le workspace).
+- **À faire côté propriétaire** : dans Note's, SUPPRIMER les invités Tower War et State.io plantés (leur binaire est corrompu par le patch LC + LCPatchRevision déjà marqué : LC ne re-patchera pas), puis réimporter /towerwar.ipa et /stateio.ipa. Le lancement doit passer.
+- **Non testé** : appareil réel absent — la chaîne complète (patch LC → zsign → dlopen) est validée par reproduction locale exacte du code de LC, pas par un iPhone.
+
+Agent: A
