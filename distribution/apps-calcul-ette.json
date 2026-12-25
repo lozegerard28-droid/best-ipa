@@ -1215,12 +1215,21 @@
       "tintColor": "#4CAF50",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "1.31.1",
-      "versionDate": "2026-12-24T23:15:00Z",
-      "versionDescription": "Tower War 1.31.1 (1326) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "1.31.2",
+      "versionDate": "2026-12-25T01:14:30Z",
+      "versionDescription": "Tower War 1.31.2 (1327) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
       "size": 187363204,
       "versions": [
+        {
+          "version": "1.31.2",
+          "buildVersion": "1327",
+          "date": "2026-12-25T01:14:30Z",
+          "localizedDescription": "**Tower War 1.31.2 (1327) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — composants du mod et sa télémétrie retirés, jeu original pur\n• Nouveau numéro de version (1.31.2 / 1327) — même contenu que le 1.31.1 (1326) : Note's propose désormais la mise à jour",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.2.ipa",
+          "size": 187363204,
+          "minOSVersion": "15.5"
+        },
         {
           "version": "1.31.1",
           "buildVersion": "1326",
@@ -1242,12 +1251,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.1",
-      "versionDate": "2026-12-24T23:15:00Z",
-      "versionDescription": "State.io 4.6.1 (207) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "4.6.2",
+      "versionDate": "2026-12-25T01:14:30Z",
+      "versionDescription": "State.io 4.6.2 (208) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
-      "size": 118291909,
+      "size": 118291908,
       "versions": [
+        {
+          "version": "4.6.2",
+          "buildVersion": "208",
+          "date": "2026-12-25T01:14:30Z",
+          "localizedDescription": "**State.io 4.6.2 (208) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — composants du mod retirés, jeu original pur\n• Nouveau numéro de version (4.6.2 / 208) — même contenu que le 4.6.1 (207) : Note's propose désormais la mise à jour",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.2.ipa",
+          "size": 118291908,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.1",
           "buildVersion": "207",

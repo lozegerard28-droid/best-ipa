@@ -1181,3 +1181,17 @@ Agent: B
 - **À faire côté propriétaire** : dans AltStore, tirer pour rafraîchir la source (Note's doit passer en 3.9.1) ; l'autre chat/agent qui ajoute les jeux doit repartir de `main` (ou de la source en ligne actuelle) avant de redéployer, sinon il réécrit Note's en 3.5.5.
 
 Agent: B
+
+## [2026-12-25 01:25 UTC] Agent A — Tower War 1.31.2 (1327) + State.io 4.6.2 (208) : bump de version pour que Note's propose les MAJ
+- **Demande propriétaire** : « TOUJOURS PAS !! Fais évoluer les numéros de version pour que note's me propose des Maj !! » — la source annonçait 1.31.1/4.6.1, identique aux versions installées → aucune MAJ proposée par Note's.
+- **Méthode** : reparti de `main` (leçon de l'incident 3.5.5) ; apps.json live == `distribution/apps.json` vérifié identique avant édition ; formatage JSON préservé (diff = 32 lignes).
+- **IPA** : seul l'Info.plist racine change (CFBundleShortVersionString/CFBundleVersion → 1.31.2/1327 et 4.6.2/208) ; zip réécrit en streaming (`bump_version.py`), CRC de toutes les autres entrées vérifiés identiques — binaires adfree3 v3 intacts. TowerWar-adfree3-1327.ipa 187 363 204 o, State.io-adfree3-208.ipa 118 291 908 o.
+- **Release** loose-apps-v1 : assets 1327/208 uploadés (uploads.github.com, 201) ; 1326/207 supprimés après E2E.
+- **Worker** : `/towerwar.ipa` + `/towerwar-1.31.2.ipa` → 1327 ; `/stateio.ipa` + `/stateio-4.6.2.ipa` → 208 (nouvelle clé de cache edge).
+- **apps.json** : tête Tower War 1.31.2/1327 + State.io 4.6.2/208 (entrées versions[] insérées en tête + champs top-level), historique 1.31.1/4.6.1 conservé, Note's 3.9.1/300 intacte (51 versions), 12 apps.
+- **Déploiements** : anonymousdev-1 `e583758a` (index.html VIDE — piège : `/index.html` et `/add-source.html` répondent 308 en Pages, fetch sans `-L` = corps vide) corrigé par **`ac306239`** ; calcul-ette `b61193b1` → **`e0438d46`**. Portail 3.9.1 restauré depuis la preview du déploiement `335a08ab` ; notes-icon.png et snapfill-icon.png réintégrées au staging (référencées par apps.json).
+- **E2E** : source = pont (12 apps, têtes 1.31.2/1327 + 4.6.2/208 + 3.9.1/300) ; 13 routes IPA aux content-length exacts ; icônes et statiques 200 ; portail 19 929 o (mentions 3.9.1) ; rétention apps.json conservée.
+- **Règle enregistrée** : toute nouvelle IPA sur la source = bump de version (plist IPA + apps.json) pour que Note's propose la MAJ.
+- **Non testé** : appareil — la MAJ doit apparaître dans Note's (tirer pour rafraîchir la source) ; les binaires sont inchangés (si un crash v3 persiste, il n'est pas lié au numéro de version).
+
+Agent: A
