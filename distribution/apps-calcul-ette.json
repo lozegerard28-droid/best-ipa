@@ -1215,12 +1215,21 @@
       "tintColor": "#4CAF50",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "1.31.3",
-      "versionDate": "2026-12-25T09:38:33Z",
-      "versionDescription": "Tower War 1.31.3 (1328) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "1.31.5",
+      "versionDate": "2026-12-25T21:58:00Z",
+      "versionDescription": "Tower War 1.31.5 (1330) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
-      "size": 187363202,
+      "size": 187238644,
       "versions": [
+        {
+          "version": "1.31.5",
+          "buildVersion": "1330",
+          "date": "2026-12-25T21:58:00Z",
+          "localizedDescription": "**Tower War 1.31.5 (1330) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Correctif définitif du lancement** : les derniers composants du mod (moteur de hook) encore présents dans le bundle ont été supprimés — le jeu est maintenant 100 % original, sans aucun élément tiers.\n• **Téléchargement sans cache** : la version servie est toujours la dernière.\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — hors ligne",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.5.ipa",
+          "size": 187238644,
+          "minOSVersion": "15.5"
+        },
         {
           "version": "1.31.3",
           "buildVersion": "1328",
@@ -1260,12 +1269,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.3",
-      "versionDate": "2026-12-25T09:38:33Z",
-      "versionDescription": "State.io 4.6.3 (209) — sans pub, sans mod, compatible LiveContainer.",
+      "version": "4.6.5",
+      "versionDate": "2026-12-25T21:58:00Z",
+      "versionDescription": "State.io 4.6.5 (211) — sans pub, sans mod, compatible LiveContainer.",
       "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
       "size": 118291909,
       "versions": [
+        {
+          "version": "4.6.5",
+          "buildVersion": "211",
+          "date": "2026-12-25T21:58:00Z",
+          "localizedDescription": "**State.io 4.6.5 (211) — SANS PUB, compatible LiveContainer (25/12)**\n\n• **Correctif du lancement** : en-têtes des binaires corrigés (taille réelle des commandes de chargement).\n• **Téléchargement sans cache** : la version servie est toujours la dernière.\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — hors ligne",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.5.ipa",
+          "size": 118291909,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.3",
           "buildVersion": "209",

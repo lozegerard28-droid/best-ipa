@@ -209,13 +209,17 @@ const RELEASE_FILES = {
   "/the-final-earth-2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/the-final-earth-2.ipa",
   "/towerwar.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree4-1328.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree5-1330.ipa",
+  "/towerwar-1.31.5.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree5-1330.ipa",
   "/towerwar-1.31.3.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree4-1328.ipa",
   "/towerwar-1.31.2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1327.ipa",
   "/stateio.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree4-209.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree5-211.ipa",
+  "/stateio-4.6.5.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree5-211.ipa",
   "/stateio-4.6.3.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree4-209.ipa",
   "/stateio-4.6.2.ipa":
@@ -248,7 +252,7 @@ export default {
       }      const headers = new Headers();
       headers.set("Content-Type", "application/octet-stream");
       headers.set("Content-Disposition", 'attachment; filename="Notes.ipa"');
-      headers.set("Cache-Control", "public, max-age=86400");
+      headers.set("Cache-Control", "no-store");
       const len = upstream.headers.get("content-length");
       if (len) headers.set("Content-Length", len);
       return new Response(upstream.body, { status: 200, headers });
