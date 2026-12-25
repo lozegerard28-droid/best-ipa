@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.1"
+    static let currentFeatureVersion = "3.9.2"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,8 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "bolt.shield.fill", color: .green, title: "Moteur intégré : tout dans Note's, rien à installer",
-                detail: "Les touchers, l'appui long, le glissement, la saisie, le bouton Maison, l'ouverture d'un lien ou d'une app et l'arbre d'accessibilité sont exécutés par Note's lui-même : Note's ouvre la session d'automatisation auprès d'iOS (code de l'iPhone une fois par redémarrage, DDI montée), puis envoie les gestes par testmanagerd sans passer par XCUIApplication — le blocage « Limite connue (3.8.0) » est contourné. Plus de second moteur, plus de SideStore, plus de runner séparé : une seule installation, Note's. Les boutons « Installer le moteur » et « Associer » disparaissent de l'écran Contrôle à distance et de /remote."),
-        Feature(icon: "record.circle", color: .red, title: "Séquences enregistrées et répétées, avec le moteur intégré",
-                detail: "Dans /remote (Safari sur l'iPhone ou un ordinateur du même Wi-Fi) : « ● Enregistrer » puis fais ta séquence — toucher, appui long (maintiens appuyé) ou glissement dans le pavé tactile (avec la durée réelle du geste), texte à écrire (+ Entrée), ouverture d'une app ou d'un lien, attente, capture — puis « ■ Arrêter ». Chaque action s'ajoute avec la pause écoulée depuis la précédente ; « ▶ Lancer la séquence » la répète N fois ou en boucle jusqu'à Stop, avec une pause entre répétitions. Import/export JSON (notes.macro/1). Toutes les étapes passent par le moteur intégré de Note's.")
+        Feature(icon: "externaldrive.fill.badge.timemachine", color: .blue, title: "Sauvegarde et restauration fiabilisées",
+                detail: "L'export et l'import de toutes les données (Réglages › Données & Sauvegardes, archive .zip) ne plantent plus à mi-chemin : la copie et l'extraction libèrent leur mémoire au fur et à mesure, l'espace libre est vérifié avant de commencer et un stockage plein affiche un message clair au lieu de fermer l'app. Les liens symboliques des bacs à sable (par exemple tmp des apps invitées) sont restaurés tels quels, sans suivre leur cible. L'export ne double plus la sauvegarde quand le dossier partagé est indisponible, et la reprise automatique après interruption est limitée à 3 essais pour ne plus boucler au lancement.")
     ]
 
     var body: some View {

@@ -2,6 +2,8 @@
 
 #include <unistd.h>
 #include <string.h>
+#include <errno.h>
+#include <fcntl.h>
 #include "archive.h"
 #include "archive_entry.h"
 
@@ -24,7 +26,12 @@ copy_data(struct archive *ar, struct archive *aw, NSProgress *progress)
       fprintf(stderr, "%s\n", archive_error_string(aw));
       return (r);
     }
-    progress.completedUnitCount += size;
+    // Drain Foundation's temporaries on every block: this loop runs inside a
+    // long GCD block with no enclosing autorelease pool, so without this the
+    // memory would grow with the archive size.
+    @autoreleasepool {
+      progress.completedUnitCount += (long long)size;
+    }
   }
 }
 
@@ -239,10 +246,24 @@ static void LCWriteProgressState(NSString *statePath,
                                  unsigned long long bytesDone,
                                  NSArray<NSString *> *names) {
     if (statePath.length == 0) return;
-    NSDictionary *state = @{ kStateOffset : @(safeOffset),
-                             kStateBytes : @(bytesDone),
-                             kStateNames : names ?: @[] };
-    [state writeToFile:statePath atomically:YES];
+    // Wrap in an explicit pool: this is called from long-running GCD blocks,
+    // where autoreleased temporaries would otherwise pile up until the whole
+    // operation ends. Binary plist keeps the state compact even with tens of
+    // thousands of entry names (old XML state files remain readable).
+    @autoreleasepool {
+        NSDictionary *state = @{ kStateOffset : @(safeOffset),
+                                 kStateBytes : @(bytesDone),
+                                 kStateNames : names ?: @[] };
+        NSData *data = [NSPropertyListSerialization dataWithPropertyList:state
+                                                                  format:NSPropertyListBinaryFormat_v1_0
+                                                                 options:0
+                                                                   error:nil];
+        if (data) {
+            [data writeToFile:statePath options:NSDataWritingAtomic error:nil];
+        } else {
+            [state writeToFile:statePath atomically:YES];
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -250,7 +271,7 @@ static void LCWriteProgressState(NSString *statePath,
 // ---------------------------------------------------------------------------
 
 struct LCZipWriterClient {
-    NSFileHandle * __unsafe_unretained fh;
+    int fd;
     unsigned long long offset;
 };
 
@@ -258,23 +279,38 @@ static int lc_zip_open_cb(struct archive *a, void *client) {
     return ARCHIVE_OK;
 }
 
+// Pure POSIX write: no ObjC object per chunk (the old NSData/NSFileHandle
+// path allocated ~64 KiB of autoreleased data per write, which blew up the
+// memory on multi-GB backups) and proper errno reporting on disk full.
 static la_ssize_t lc_zip_write_cb(struct archive *a, void *client, const void *buff, size_t len) {
     struct LCZipWriterClient *c = (struct LCZipWriterClient *)client;
     if (len == 0) return 0;
-    NSData *data = [NSData dataWithBytes:buff length:len];
-    @try {
-        [c->fh writeData:data];
-        c->offset += len;
-        return (la_ssize_t)len;
-    } @catch (NSException *e) {
-        archive_set_error(a, EIO, "%s", e.reason ? e.reason.UTF8String : "write failed");
-        return -1;
+    const char *p = (const char *)buff;
+    size_t remaining = len;
+    while (remaining > 0) {
+        ssize_t n = write(c->fd, p, remaining);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            archive_set_error(a, errno, "%s", strerror(errno));
+            return -1;
+        }
+        if (n == 0) {
+            archive_set_error(a, EIO, "write failed");
+            return -1;
+        }
+        p += n;
+        remaining -= (size_t)n;
+        c->offset += (unsigned long long)n;
     }
+    return (la_ssize_t)len;
 }
 
 static int lc_zip_close_cb(struct archive *a, void *client) {
     struct LCZipWriterClient *c = (struct LCZipWriterClient *)client;
-    @try { [c->fh closeFile]; } @catch (NSException *e) {}
+    if (c->fd >= 0) {
+        close(c->fd);
+        c->fd = -1;
+    }
     return ARCHIVE_OK;
 }
 
@@ -313,16 +349,22 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
         LCWriteProgressState(statePath, 0, 0, @[]);
     }
 
-    NSFileHandle *fh = [NSFileHandle fileHandleForUpdatingAtPath:outputPath];
-    if (!fh) return 1;
+    int fd = open(outputPath.fileSystemRepresentation, O_RDWR | O_CREAT, 0644);
+    if (fd < 0) return 1;
     if (isResuming) {
-        // truncateAtOffset: is not exposed on the iOS SDK; use POSIX ftruncate.
-        ftruncate(fh.fileDescriptor, (off_t)safeOffset);
+        // Truncate to the last safe entry offset before appending.
+        if (ftruncate(fd, (off_t)safeOffset) != 0) {
+            close(fd);
+            return 1;
+        }
     }
-    [fh seekToFileOffset:safeOffset];
+    if (lseek(fd, (off_t)safeOffset, SEEK_SET) < 0) {
+        close(fd);
+        return 1;
+    }
 
     struct LCZipWriterClient client;
-    client.fh = fh;
+    client.fd = fd;
     client.offset = safeOffset;
     __block struct LCZipWriterClient *clientPtr = &client;
 
@@ -334,7 +376,7 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
     archive_write_add_filter_none(a);
     int r = archive_write_open(a, (void *)&client, lc_zip_open_cb, lc_zip_write_cb, lc_zip_close_cb);
     if (r != ARCHIVE_OK) {
-        [fh closeFile];
+        if (client.fd >= 0) close(client.fd);
         archive_write_free(a);
         return 1;
     }
@@ -357,99 +399,114 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
         if (!enumerator) return;
 
         for (NSURL *fileURL in enumerator) {
-            NSNumber *isDir = nil, *isLink = nil, *fileSize = nil;
-            [fileURL getResourceValue:&isDir forKey:NSURLIsDirectoryKey error:nil];
-            [fileURL getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:nil];
-            [fileURL getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil];
+            // One pool per entry: Foundation's temporaries (paths, attributes,
+            // dates) are released right away instead of accumulating for the
+            // whole export.
+            @autoreleasepool {
+                NSNumber *isDir = nil, *isLink = nil, *fileSize = nil;
+                [fileURL getResourceValue:&isDir forKey:NSURLIsDirectoryKey error:nil];
+                [fileURL getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:nil];
+                [fileURL getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil];
 
-            NSString *rel = [fileURL.path substringFromIndex:src.path.length];
-            if (rel.length > 0 && [rel hasPrefix:@"/"]) rel = [rel substringFromIndex:1];
-            NSString *entryName = (prefix.length > 0 && rel.length > 0)
-                ? [prefix stringByAppendingPathComponent:rel]
-                : (rel.length > 0 ? rel : prefix);
-            if (entryName.length == 0) continue; // skip the source root itself
+                NSString *rel = [fileURL.path substringFromIndex:src.path.length];
+                if (rel.length > 0 && [rel hasPrefix:@"/"]) rel = [rel substringFromIndex:1];
+                NSString *entryName = (prefix.length > 0 && rel.length > 0)
+                    ? [prefix stringByAppendingPathComponent:rel]
+                    : (rel.length > 0 ? rel : prefix);
+                if (entryName.length == 0) continue; // skip the source root itself
 
-            // Skip regenerable junk (caches, temp files) anywhere, and our own
-            // backup folder at the top level: huge speed win, and it prevents
-            // nested backups.
-            NSArray *relComponents = [rel pathComponents];
-            BOOL excluded = [relComponents.firstObject isEqualToString:@"Sauvegardes"];
-            if (!excluded) {
-                for (NSString *component in relComponents) {
-                    if ([component isEqualToString:@"Caches"]
-                        || [component isEqualToString:@"tmp"]
-                        || [component isEqualToString:@".DS_Store"]) {
-                        excluded = YES; break;
+                // Skip regenerable junk (caches, temp files) anywhere, and our own
+                // backup folder at the top level: huge speed win, and it prevents
+                // nested backups.
+                NSArray *relComponents = [rel pathComponents];
+                BOOL excluded = [relComponents.firstObject isEqualToString:@"Sauvegardes"];
+                if (!excluded) {
+                    for (NSString *component in relComponents) {
+                        if ([component isEqualToString:@"Caches"]
+                            || [component isEqualToString:@"tmp"]
+                            || [component isEqualToString:@".DS_Store"]) {
+                            excluded = YES; break;
+                        }
                     }
                 }
-            }
-            if (excluded) {
-                if (isDir.boolValue && !isLink.boolValue) [enumerator skipDescendants];
-                continue;
-            }
+                if (excluded) {
+                    if (isDir.boolValue && !isLink.boolValue) [enumerator skipDescendants];
+                    continue;
+                }
 
-            // Already archived in a previous run: skip it.
-            if ([completed containsObject:entryName]) continue;
+                // Already archived in a previous run: skip it.
+                if ([completed containsObject:entryName]) continue;
 
-            if (checkCancelled && checkCancelled()) {
-                status = 2;
-                *stopOuter = YES;
-                break;
-            }
+                if (checkCancelled && checkCancelled()) {
+                    status = 2;
+                    *stopOuter = YES;
+                    break;
+                }
 
-            struct archive_entry *entry = archive_entry_new();
-            archive_entry_set_pathname(entry, entryName.fileSystemRepresentation);
-            archive_entry_set_mtime(entry, (time_t)[[NSDate date] timeIntervalSince1970], 0);
+                // Regular file: open it before writing its header so an
+                // unreadable file is skipped cleanly instead of producing a
+                // truncated (corrupt) entry in the archive.
+                FILE *f = NULL;
+                if (!isLink.boolValue && !isDir.boolValue && fileSize.longLongValue > 0) {
+                    f = fopen(fileURL.path.fileSystemRepresentation, "rb");
+                    if (!f) continue;
+                }
 
-            if (isLink.boolValue) {
-                NSString *target = [fm destinationOfSymbolicLinkAtPath:fileURL.path error:nil];
-                archive_entry_set_symlink(entry, target.fileSystemRepresentation);
-                archive_entry_set_filetype(entry, AE_IFLNK);
-                // Do not descend into symlinked directories: guest-app bundles are
-                // already archived directly from Applications/, following the
-                // sandbox symlink would duplicate them (and could cycle).
-                [enumerator skipDescendants];
-            } else if (isDir.boolValue) {
-                archive_entry_set_filetype(entry, AE_IFDIR);
-                archive_entry_set_perm(entry, 0755);
-            } else {
-                archive_entry_set_filetype(entry, AE_IFREG);
-                archive_entry_set_perm(entry, 0644);
-                archive_entry_set_size(entry, fileSize.longLongValue);
-            }
+                struct archive_entry *entry = archive_entry_new();
+                archive_entry_set_pathname(entry, entryName.fileSystemRepresentation);
+                archive_entry_set_mtime(entry, (time_t)[[NSDate date] timeIntervalSince1970], 0);
 
-            int hr = archive_write_header(a, entry);
-            if (hr == ARCHIVE_OK && !isDir.boolValue && !isLink.boolValue && fileSize.longLongValue > 0) {
-                FILE *f = fopen(fileURL.path.fileSystemRepresentation, "rb");
-                if (f) {
+                if (isLink.boolValue) {
+                    NSString *target = [fm destinationOfSymbolicLinkAtPath:fileURL.path error:nil];
+                    archive_entry_set_symlink(entry, target ? target.fileSystemRepresentation : "");
+                    archive_entry_set_filetype(entry, AE_IFLNK);
+                    // Do not descend into symlinked directories: guest-app bundles are
+                    // already archived directly from Applications/, following the
+                    // sandbox symlink would duplicate them (and could cycle).
+                    [enumerator skipDescendants];
+                } else if (isDir.boolValue) {
+                    archive_entry_set_filetype(entry, AE_IFDIR);
+                    archive_entry_set_perm(entry, 0755);
+                } else {
+                    archive_entry_set_filetype(entry, AE_IFREG);
+                    archive_entry_set_perm(entry, 0644);
+                    archive_entry_set_size(entry, fileSize.longLongValue);
+                }
+
+                int hr = archive_write_header(a, entry);
+                int dataError = 0;
+                if (hr == ARCHIVE_OK && f) {
                     char buf[65536];
                     size_t n;
                     while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
-                        if (archive_write_data(a, buf, n) < 0) break;
+                        if (archive_write_data(a, buf, n) < 0) { dataError = 1; break; }
                     }
-                    fclose(f);
+                    if (ferror(f)) dataError = 1;
                 }
-            }
-            archive_entry_free(entry);
-            if (hr < ARCHIVE_OK) {
-                status = 1;
-                *stopOuter = YES;
-                break;
-            }
+                if (f) fclose(f);
+                archive_entry_free(entry);
+                if (hr < ARCHIVE_OK || dataError) {
+                    status = 1;
+                    *stopOuter = YES;
+                    break;
+                }
 
-            // Entry fully written: it is now part of the safe resume range.
-            [completed addObject:entryName];
-            lastSafeOffset = clientPtr->offset;
-            if (progress) progress.completedUnitCount += fileSize.longLongValue;
+                // Entry fully written: it is now part of the safe resume range.
+                [completed addObject:entryName];
+                lastSafeOffset = clientPtr->offset;
+                if (progress) progress.completedUnitCount += fileSize.longLongValue;
 
-            entriesSinceSave++;
-            NSTimeInterval now = [NSDate date].timeIntervalSince1970;
-            if (entriesSinceSave >= 2000 || now - lastSave >= 10.0) {
-                LCWriteProgressState(statePath, lastSafeOffset,
-                                     progress ? progress.completedUnitCount : 0,
-                                     [completed allObjects]);
-                entriesSinceSave = 0;
-                lastSave = now;
+                entriesSinceSave++;
+                if ((entriesSinceSave & 63) == 0 || entriesSinceSave >= 2000) {
+                    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+                    if (entriesSinceSave >= 2000 || now - lastSave >= 10.0) {
+                        LCWriteProgressState(statePath, lastSafeOffset,
+                                             progress ? progress.completedUnitCount : 0,
+                                             [completed allObjects]);
+                        entriesSinceSave = 0;
+                        lastSave = now;
+                    }
+                }
             }
         }
         if (status) *stopOuter = YES;
@@ -457,17 +514,53 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
 
     // Persist the exact resume point before closing (close writes the central
     // directory, which a resume truncates away anyway).
-    LCWriteProgressState(statePath, lastSafeOffset,
-                         progress ? progress.completedUnitCount : 0,
-                         [completed allObjects]);
-    archive_write_close(a);
+    @autoreleasepool {
+        LCWriteProgressState(statePath, lastSafeOffset,
+                             progress ? progress.completedUnitCount : 0,
+                             [completed allObjects]);
+    }
+    int closeRc = archive_write_close(a);
     archive_write_free(a);
+    if (client.fd >= 0) {
+        close(client.fd);
+        client.fd = -1;
+    }
+    if (status == 0 && closeRc < ARCHIVE_OK) status = 1;
     return status;
 }
 
 // ---------------------------------------------------------------------------
 // Resumable extractor (import)
 // ---------------------------------------------------------------------------
+
+/// Reads only the archive headers and sums the uncompressed entry sizes.
+/// Used to check free space before starting an import.
+int LCArchiveUncompressedSize(NSString *archivePath, unsigned long long *totalSize) {
+    if (archivePath.length == 0 || !totalSize) return 1;
+    *totalSize = 0;
+    struct archive *a = archive_read_new();
+    if (!a) return 1;
+    archive_read_support_format_all(a);
+    archive_read_support_filter_all(a);
+    if (archive_read_open_filename(a, archivePath.fileSystemRepresentation, 10240) != ARCHIVE_OK) {
+        archive_read_free(a);
+        return 1;
+    }
+    struct archive_entry *entry = NULL;
+    int r;
+    while ((r = archive_read_next_header(a, &entry)) != ARCHIVE_EOF) {
+        if (r < ARCHIVE_WARN) {
+            archive_read_close(a);
+            archive_read_free(a);
+            return 1;
+        }
+        la_int64_t size = archive_entry_size(entry);
+        if (size > 0) *totalSize += (unsigned long long)size;
+    }
+    archive_read_close(a);
+    archive_read_free(a);
+    return 0;
+}
 
 int extractResumable(NSString *fileToExtract,
                      NSString *extractionPath,
@@ -539,74 +632,106 @@ int extractResumableCancellable(NSString *fileToExtract,
     archive_write_disk_set_standard_lookup(ext);
 
     int entriesSinceSave = 0;
+    int fatalError = 0;
     NSTimeInterval lastSave = [NSDate date].timeIntervalSince1970;
 
     while ((r = archive_read_next_header(a, &entry)) != ARCHIVE_EOF) {
-        if (r < ARCHIVE_OK)
-            fprintf(stderr, "%s\n", archive_error_string(a));
-        if (r < ARCHIVE_WARN)
-            break;
-
-        const char *nameC = archive_entry_pathname(entry);
-        NSString *entryName = nameC ? [NSString stringWithUTF8String:nameC] : @"";
-
-        if (entryName.length > 0 && [completed containsObject:entryName]) {
-            archive_read_data_skip(a);
-            continue;
-        }
-
-        if (checkCancelled && checkCancelled()) {
-            LCWriteProgressState(statePath, 0,
-                                 progress ? progress.completedUnitCount : 0,
-                                 [completed allObjects]);
-            archive_read_close(a);
-            archive_read_free(a);
-            archive_write_close(ext);
-            archive_write_free(ext);
-            return 2;
-        }
-
-        NSString *fullOutputPath = [extractionPath stringByAppendingPathComponent:entryName];
-        archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
-
-        r = archive_write_header(ext, entry);
-        if (r < ARCHIVE_OK)
-            fprintf(stderr, "%s\n", archive_error_string(ext));
-        else if (archive_entry_size(entry) > 0) {
-            r = copy_data(a, ext, progress);
+        // One pool per entry: without it the strings/dates created for each
+        // entry stay in the GCD block's pool until the whole extraction ends.
+        @autoreleasepool {
             if (r < ARCHIVE_OK)
-                fprintf(stderr, "%s\n", archive_error_string(ext));
-            if (r < ARCHIVE_WARN)
+                fprintf(stderr, "%s\n", archive_error_string(a));
+            if (r < ARCHIVE_WARN) {
+                fatalError = 1;
                 break;
-        }
-        r = archive_write_finish_entry(ext);
-        if (r < ARCHIVE_OK)
-            fprintf(stderr, "%s\n", archive_error_string(ext));
-        if (r < ARCHIVE_WARN)
-            break;
+            }
 
-        if (entryName.length > 0) {
-            [completed addObject:entryName];
-            entriesSinceSave++;
-            NSTimeInterval now = [NSDate date].timeIntervalSince1970;
-            if (entriesSinceSave >= 2000 || now - lastSave >= 10.0) {
+            const char *nameC = archive_entry_pathname(entry);
+            // Never let a nil name reach stringByAppendingPathComponent: (it
+            // raises an exception and kills the app). Non-UTF-8 names fall
+            // back to Latin-1 instead of returning nil.
+            NSString *entryName = nil;
+            if (nameC && nameC[0] != '\0') {
+                entryName = [NSString stringWithUTF8String:nameC];
+                if (!entryName) {
+                    entryName = [NSString stringWithCString:nameC encoding:NSISOLatin1StringEncoding];
+                }
+            }
+            if (!entryName) entryName = @"";
+
+            if (entryName.length > 0 && [completed containsObject:entryName]) {
+                archive_read_data_skip(a);
+                continue;
+            }
+
+            if (checkCancelled && checkCancelled()) {
                 LCWriteProgressState(statePath, 0,
                                      progress ? progress.completedUnitCount : 0,
                                      [completed allObjects]);
-                entriesSinceSave = 0;
-                lastSave = now;
+                archive_read_close(a);
+                archive_read_free(a);
+                archive_write_close(ext);
+                archive_write_free(ext);
+                return 2;
+            }
+
+            NSString *fullOutputPath = [extractionPath stringByAppendingPathComponent:entryName];
+            archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
+
+            r = archive_write_header(ext, entry);
+            if (r < ARCHIVE_OK)
+                fprintf(stderr, "%s\n", archive_error_string(ext));
+            if (r < ARCHIVE_WARN) {
+                fatalError = 1;
+                break;
+            }
+
+            if (archive_entry_size(entry) > 0) {
+                r = copy_data(a, ext, progress);
+                if (r < ARCHIVE_OK)
+                    fprintf(stderr, "%s\n", archive_error_string(ext));
+                if (r < ARCHIVE_WARN) {
+                    fatalError = 1;
+                    break;
+                }
+            }
+            r = archive_write_finish_entry(ext);
+            if (r < ARCHIVE_OK)
+                fprintf(stderr, "%s\n", archive_error_string(ext));
+            if (r < ARCHIVE_WARN) {
+                fatalError = 1;
+                break;
+            }
+
+            if (entryName.length > 0) {
+                [completed addObject:entryName];
+                entriesSinceSave++;
+                if ((entriesSinceSave & 63) == 0 || entriesSinceSave >= 2000) {
+                    NSTimeInterval now = [NSDate date].timeIntervalSince1970;
+                    if (entriesSinceSave >= 2000 || now - lastSave >= 10.0) {
+                        LCWriteProgressState(statePath, 0,
+                                             progress ? progress.completedUnitCount : 0,
+                                             [completed allObjects]);
+                        entriesSinceSave = 0;
+                        lastSave = now;
+                    }
+                }
             }
         }
     }
 
-    LCWriteProgressState(statePath, 0,
-                         progress ? progress.completedUnitCount : 0,
-                         [completed allObjects]);
+    @autoreleasepool {
+        LCWriteProgressState(statePath, 0,
+                             progress ? progress.completedUnitCount : 0,
+                             [completed allObjects]);
+    }
     archive_read_close(a);
     archive_read_free(a);
-    archive_write_close(ext);
+    int writeCloseRc = archive_write_close(ext);
     archive_write_free(ext);
 
+    if (fatalError) return 1;
+    if (writeCloseRc < ARCHIVE_WARN) return 1;
     return 0;
 }
 

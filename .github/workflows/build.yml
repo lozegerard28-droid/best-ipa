@@ -753,13 +753,38 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.9.1" or str(info.get("CFBundleVersion")) != "300":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 9, 1) or int(str(info.get("CFBundleVersion", "0"))) < 300:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.9.1" or str(helper_info.get("CFBundleVersion")) != "300":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 9, 1) or int(str(helper_info.get("CFBundleVersion", "0"))) < 300:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.9.1 OK — moteur intégré (tout dans Note's) : session testmanagerd, gestes synthétisés, arbre d'accessibilité, lancement d'apps/liens, capture, version 3.9.1/300")
+          print("guard 3.9.1 OK — moteur intégré (tout dans Note's) : session testmanagerd, gestes synthétisés, arbre d'accessibilité, lancement d'apps/liens, capture, version >= 3.9.1/300")
+          PYEOF
+
+      - name: Guard — 3.9.2 (import/export zip fiabilisé — mémoire libérée, espace libre vérifié, liens symboliques, reprise bornée)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Sauvegarde et restauration fiabilisées".encode(), "Espace libre insuffisant pour l'import".encode(), "Espace libre insuffisant pour la sauvegarde".encode(), "Espace de stockage plein. Libère de l'espace puis réessaie.".encode(), "Extraction de l'archive impossible (fichier invalide ou espace libre insuffisant).".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.2 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Moteur intégré : tout dans Note's, rien à installer".encode(), "Séquences enregistrées et répétées, avec le moteur intégré".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.9.2" or str(info.get("CFBundleVersion")) != "301":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.9.2" or str(helper_info.get("CFBundleVersion")) != "301":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.9.2 OK — import/export zip : mémoire libérée, espace libre vérifié, liens symboliques préservés, reprise bornée, version 3.9.2/301")
           PYEOF
 
       - name: Upload Artifact

@@ -70,6 +70,9 @@ final class LCDataTransferEngine: ObservableObject {
     // MARK: - Export
 
     func startExport() {
+        // Fresh user action: drop leftovers from a previous interrupted operation
+        // so old state/entry lists cannot mix with this one.
+        clearOperationArtifacts()
         let dest = beginOperation(label: "Export", type: "export", dest: nil)
         runExport(dest: dest)
     }
@@ -77,6 +80,7 @@ final class LCDataTransferEngine: ObservableObject {
     // MARK: - Import
 
     func startImport(from url: URL) {
+        clearOperationArtifacts()
         beginOperation(label: "Import", type: "import", dest: nil)
         runImport(source: url, resuming: false)
     }
@@ -100,6 +104,7 @@ final class LCDataTransferEngine: ObservableObject {
 
     func startImportFromShared() {
         guard let candidate = sharedImportCandidate() else { return }
+        clearOperationArtifacts()
         beginOperation(label: "Import (autre app)", type: "import", dest: nil)
         runImport(source: candidate, resuming: false)
     }
@@ -130,6 +135,10 @@ final class LCDataTransferEngine: ObservableObject {
             let destURL = dest.isEmpty
                 ? nil
                 : URL(fileURLWithPath: dest)
+            // Count this resume attempt BEFORE running: if the app is killed
+            // again (jetsam, crash), the increment is already on disk and the
+            // 3-attempt cap stops an auto-resume crash loop at launch.
+            updateOperationState { $0["attempts"] = attempts + 1 }
             beginOperation(label: "Reprise — Export", type: "export", dest: destURL)
             runExport(dest: destURL ?? backupDir.appendingPathComponent("Notes-Sauvegarde-\(Self.backupStamp()).zip"))
         } else if type == "import" {
@@ -141,6 +150,7 @@ final class LCDataTransferEngine: ObservableObject {
                 clearOperationArtifacts()
                 return
             }
+            updateOperationState { $0["attempts"] = attempts + 1 }
             beginOperation(label: "Reprise — Import", type: "import", dest: URL(fileURLWithPath: dest))
             runImport(source: stagingURL, resuming: true)
         }
@@ -184,14 +194,38 @@ final class LCDataTransferEngine: ObservableObject {
             guard let self else { return }
             let fm = FileManager.default
             var errorText: String?
+            var mirrored = false
             do {
                 try fm.createDirectory(at: self.backupDir, withIntermediateDirectories: true)
-                let total = Self.directorySize(LCPath.docPath) + Self.directorySize(LCPath.lcGroupDocPath)
+                // When the app group folder is unavailable, lcGroupDocPath is
+                // the Documents folder itself: archiving it twice under two
+                // prefixes doubled the backup (size, time and memory). Keep a
+                // single source in that case.
+                let sources: [URL]
+                let prefixes: [String]
+                if LCPath.lcGroupDocPath.standardizedFileURL == LCPath.docPath.standardizedFileURL {
+                    sources = [LCPath.docPath]
+                    prefixes = ["Documents"]
+                } else {
+                    sources = [LCPath.docPath, LCPath.lcGroupDocPath]
+                    prefixes = ["Documents", "Group/Documents"]
+                }
+                var total: Int64 = 0
+                for source in sources {
+                    total += Self.directorySize(source)
+                }
+                // Fail early with a clear message when the backup cannot fit.
+                let free = Self.availableCapacity()
+                let margin: UInt64 = 100 * 1024 * 1024
+                let totalBytes = UInt64(max(total, 0))
+                if free > 0, totalBytes + margin > free {
+                    throw NSError(domain: "LCDataTransfer", code: 5,
+                                  userInfo: [NSLocalizedDescriptionKey: "Espace libre insuffisant pour la sauvegarde : il faut environ \(Self.formatBytes(totalBytes)), il reste \(Self.formatBytes(free)). Libère de l'espace puis réessaie."])
+                }
                 let progress = Progress(totalUnitCount: max(total, 1))
                 DispatchQueue.main.async { self.liveProgress = progress }
-                let sources: [URL] = [LCPath.docPath, LCPath.lcGroupDocPath]
                 let rc = LCArchiveDirectoriesResumableCancellable(sources,
-                                                                  ["Documents", "Group/Documents"],
+                                                                  prefixes,
                                                                   dest.path,
                                                                   self.exportStateURL.path,
                                                                   progress,
@@ -205,10 +239,13 @@ final class LCDataTransferEngine: ObservableObject {
                     return
                 }
                 if rc != 0 {
-                    errorText = "La création de la sauvegarde a échoué."
-                } else {
+                    errorText = "La création de la sauvegarde a échoué (espace libre insuffisant ou fichier illisible)."
+                } else if self.sharedBackupDir.standardizedFileURL != self.backupDir.standardizedFileURL {
                     // Mirror the backup into the shared App Group folder so the
                     // other Note's / LiveContainer variant can import it directly.
+                    // Skipped when the shared folder IS Documents (mirror == dest:
+                    // the old code deleted the fresh backup before copying it
+                    // onto itself, losing the export).
                     DispatchQueue.main.async { self.operationLabel = "Export — partage avec l'autre app" }
                     do {
                         try fm.createDirectory(at: self.sharedBackupDir, withIntermediateDirectories: true)
@@ -217,19 +254,21 @@ final class LCDataTransferEngine: ObservableObject {
                             try fm.removeItem(at: mirror)
                         }
                         try fm.copyItem(at: dest, to: mirror)
+                        mirrored = true
                     } catch {
                         // Non-fatal: the local backup is fine; only the direct
                         // import from the other app won't see this backup.
                     }
                 }
             } catch {
-                errorText = error.localizedDescription
+                errorText = Self.friendlyMessage(for: error)
             }
 
+            let sharedText = mirrored ? ", aussi partagée avec l'autre app" : ""
             DispatchQueue.main.async {
                 self.finishOperation(success: errorText == nil,
                                      outputPath: dest,
-                                     successMessage: "Sauvegarde enregistrée : \(dest.lastPathComponent) (dossier « \(Self.backupFolderName) », aussi partagée avec l'autre app).",
+                                     successMessage: "Sauvegarde enregistrée : \(dest.lastPathComponent) (dossier « \(Self.backupFolderName) »\(sharedText)).",
                                      errorText: errorText)
             }
         }
@@ -252,24 +291,49 @@ final class LCDataTransferEngine: ObservableObject {
                     if fm.fileExists(atPath: staging.path) {
                         try fm.removeItem(at: staging)
                     }
-                    let sourceSize = Int64((try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+                    let resourceSize = Int64((try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+                    let attrs = try? fm.attributesOfItem(atPath: source.path)
+                    let attrSize = ((attrs?[.size]) as? NSNumber)?.int64Value ?? 0
+                    let sourceSize = max(resourceSize, attrSize)
+
+                    // Check free space first: copy + extraction need about the
+                    // archive size plus its uncompressed size. Running out of
+                    // space mid-copy used to abort the app (uncaught file error).
+                    var uncompressed: UInt64 = 0
+                    let sizeRc = LCArchiveUncompressedSize(source.path, &uncompressed)
+                    let archiveBytes = UInt64(max(sourceSize, 0))
+                    let extractedBytes = sizeRc == 0 ? uncompressed : archiveBytes
+                    let needed = archiveBytes + extractedBytes
+                    let free = Self.availableCapacity()
+                    let margin: UInt64 = 100 * 1024 * 1024
+                    if free > 0, needed + margin > free {
+                        throw NSError(domain: "LCDataTransfer", code: 4,
+                                      userInfo: [NSLocalizedDescriptionKey: "Espace libre insuffisant pour l'import : il faut environ \(Self.formatBytes(needed)) (copie + extraction), il reste \(Self.formatBytes(free)). Libère de l'espace puis réessaie."])
+                    }
+
                     let copyProgress = Progress(totalUnitCount: max(sourceSize, 1))
                     DispatchQueue.main.async { self.liveProgress = copyProgress }
 
                     let input = try FileHandle(forReadingFrom: source)
                     defer { try? input.close() }
-                    fm.createFile(atPath: staging.path, contents: nil, attributes: nil)
-                    guard let output = FileHandle(forWritingAtPath: staging.path) else {
+                    let created = fm.createFile(atPath: staging.path, contents: nil, attributes: nil)
+                    guard created, let output = FileHandle(forWritingAtPath: staging.path) else {
                         throw NSError(domain: "LCDataTransfer", code: 3,
-                                      userInfo: [NSLocalizedDescriptionKey: "Création du fichier temporaire impossible."])
+                                      userInfo: [NSLocalizedDescriptionKey: "Création du fichier temporaire impossible (espace libre insuffisant ?)."])
                     }
-                    defer { try? output.close() }
+                    // Throwing read/write APIs: on a full disk they raise a
+                    // catchable Swift error instead of an ObjC exception that
+                    // would crash the app in the middle of the copy.
+                    var outputClosed = false
+                    defer { if !outputClosed { try? output.close() } }
                     while true {
-                        let chunk = input.readData(ofLength: 4 * 1024 * 1024)
+                        let chunk = try input.read(upToCount: 4 * 1024 * 1024) ?? Data()
                         if chunk.isEmpty { break }
-                        output.write(chunk)
+                        try output.write(contentsOf: chunk)
                         copyProgress.completedUnitCount += Int64(chunk.count)
                     }
+                    try output.close()
+                    outputClosed = true
                     self.updateOperationState { $0[StateKey.copyDone] = true }
                 } else {
                     self.updateOperationState { $0[StateKey.copyDone] = true }
@@ -295,7 +359,7 @@ final class LCDataTransferEngine: ObservableObject {
                 }
                 guard rc == 0 else {
                     throw NSError(domain: "LCDataTransfer", code: 1,
-                                  userInfo: [NSLocalizedDescriptionKey: "Lecture de l'archive impossible (fichier invalide ?)."])
+                                  userInfo: [NSLocalizedDescriptionKey: "Extraction de l'archive impossible (fichier invalide ou espace libre insuffisant)."])
                 }
 
                 // ---- Phase 3: merge into the live data roots (resumable, per prefix).
@@ -332,7 +396,7 @@ final class LCDataTransferEngine: ObservableObject {
                                   userInfo: [NSLocalizedDescriptionKey: "Aucune donnée connue trouvée dans ce fichier de sauvegarde."])
                 }
             } catch {
-                errorText = error.localizedDescription
+                errorText = Self.friendlyMessage(for: error)
             }
             if scoped { source.stopAccessingSecurityScopedResource() }
 
@@ -448,12 +512,55 @@ final class LCDataTransferEngine: ObservableObject {
         return total
     }
 
+    // MARK: - Helpers (espace libre, erreurs)
+
+    /// Free space available on the backup volume (bytes); 0 when unknown.
+    static func availableCapacity() -> UInt64 {
+        let url = LCPath.docPath
+        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let cap = values.volumeAvailableCapacityForImportantUsage, cap > 0 {
+            return UInt64(cap)
+        }
+        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+           let cap = values.volumeAvailableCapacity, cap > 0 {
+            return UInt64(cap)
+        }
+        return 0
+    }
+
+    static func formatBytes(_ bytes: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+    }
+
+    static func isOutOfSpace(_ error: Error) -> Bool {
+        let ns = error as NSError
+        // 640 = NSFileWriteOutOfSpaceError, 642 = NSFileWriteVolumeReadOnlyError
+        if ns.domain == NSCocoaErrorDomain, ns.code == 640 || ns.code == 642 { return true }
+        if ns.domain == NSPOSIXErrorDomain, ns.code == Int(ENOSPC) { return true }
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            if underlying.domain == NSPOSIXErrorDomain, underlying.code == Int(ENOSPC) { return true }
+            if underlying.domain == NSCocoaErrorDomain, underlying.code == 640 { return true }
+        }
+        return false
+    }
+
+    static func friendlyMessage(for error: Error) -> String {
+        if isOutOfSpace(error) {
+            return "Espace de stockage plein. Libère de l'espace puis réessaie."
+        }
+        return error.localizedDescription
+    }
+
     /// Recursively copies `src` over `dst`, merging directory trees.
     /// - Files already identical (same size + mtime) are skipped untouched —
     ///   this avoids overwriting files in use by the app itself.
+    /// - Symlinks are copied as links and NEVER followed: a guest sandbox
+    ///   contains links such as `tmp -> <host tmp>`; following them recursed
+    ///   into live directories instead of restoring the link.
     /// - Files that fail to copy (permissions) are retried once after making
     ///   the target writable, then counted as skipped instead of failing
-    ///   the whole import.
+    ///   the whole import. Running out of space is NOT skipped: it fails the
+    ///   import with a clear message.
     /// - Returns the number of skipped files.
     @discardableResult
     static func mergeDirectory(from src: URL, to dst: URL, excludingTopLevel: Set<String> = []) throws -> Int {
@@ -464,57 +571,74 @@ final class LCDataTransferEngine: ObservableObject {
         var skipped = 0
         let items = (try? fm.contentsOfDirectory(
             at: src,
-            includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         )) ?? []
 
         for item in items {
             if excludingTopLevel.contains(item.lastPathComponent) { continue }
-            let target = dst.appendingPathComponent(item.lastPathComponent)
-            var itemIsDir: ObjCBool = false
-            _ = fm.fileExists(atPath: item.path, isDirectory: &itemIsDir)
+            let name = item.lastPathComponent
+            // One pool per item: a restore can copy tens of thousands of files
+            // in a single GCD block, and Foundation's temporaries would pile up.
+            try autoreleasepool { () -> Void in
+                let values = try? item.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey])
+                let isLink = values?.isSymbolicLink == true
+                let isDir = (values?.isDirectory == true) && !isLink
+                let target = dst.appendingPathComponent(name)
 
-            let doCopy = {
-                if itemIsDir.boolValue {
-                    let nested = try Self.mergeDirectory(from: item, to: target)
-                    skipped += nested
-                } else {
-                    if fm.fileExists(atPath: target.path) {
-                        try fm.removeItem(at: target)
+                if isLink {
+                    let srcLink = try? fm.destinationOfSymbolicLink(atPath: item.path)
+                    if let srcLink,
+                       let dstLink = try? fm.destinationOfSymbolicLink(atPath: target.path),
+                       srcLink == dstLink {
+                        return
                     }
-                    try fm.copyItem(at: item, to: target)
+                } else if !isDir,
+                          let srcAttrs = try? fm.attributesOfItem(atPath: item.path),
+                          let dstAttrs = try? fm.attributesOfItem(atPath: target.path),
+                          let srcSize = srcAttrs[.size] as? NSNumber,
+                          let dstSize = dstAttrs[.size] as? NSNumber,
+                          srcSize == dstSize,
+                          let srcDate = srcAttrs[.modificationDate] as? Date,
+                          let dstDate = dstAttrs[.modificationDate] as? Date,
+                          abs(srcDate.timeIntervalSince(dstDate)) < 1.0 {
+                    return
                 }
-            }
 
-            // Skip files that are already identical: nothing to update, and it
-            // avoids touching files the app itself uses (e.g. TweakLoader.dylib).
-            if !itemIsDir.boolValue,
-               let srcAttrs = try? fm.attributesOfItem(atPath: item.path),
-               let dstAttrs = try? fm.attributesOfItem(atPath: target.path),
-               let srcSize = srcAttrs[.size] as? NSNumber,
-               let dstSize = dstAttrs[.size] as? NSNumber,
-               srcSize == dstSize,
-               let srcDate = srcAttrs[.modificationDate] as? Date,
-               let dstDate = dstAttrs[.modificationDate] as? Date,
-               abs(srcDate.timeIntervalSince(dstDate)) < 1.0 {
-                continue
-            }
-
-            do {
-                try doCopy()
-            } catch {
-                // Make the target writable, remove it, then retry once.
-                if let attrs = try? fm.attributesOfItem(atPath: target.path),
-                   let perms = attrs[.posixPermissions] as? NSNumber {
-                    try? fm.setAttributes(
-                        [.posixPermissions: NSNumber(value: perms.uint32Value | 0o200)],
-                        ofItemAtPath: target.path
-                    )
+                let copyOnce: () throws -> Void = {
+                    if isDir {
+                        let nested = try Self.mergeDirectory(from: item, to: target)
+                        skipped += nested
+                    } else {
+                        // Regular file or symlink: replace whatever is there
+                        // (including a dangling symlink, for which fileExists
+                        // returns false).
+                        if fm.fileExists(atPath: target.path)
+                            || (try? fm.destinationOfSymbolicLink(atPath: target.path)) != nil {
+                            try fm.removeItem(at: target)
+                        }
+                        try fm.copyItem(at: item, to: target)
+                    }
                 }
-                try? fm.removeItem(at: target)
+
                 do {
-                    try doCopy()
+                    try copyOnce()
                 } catch {
-                    skipped += 1
+                    if Self.isOutOfSpace(error) { throw error }
+                    // Make the target writable, remove it, then retry once.
+                    if let attrs = try? fm.attributesOfItem(atPath: target.path),
+                       let perms = attrs[.posixPermissions] as? NSNumber {
+                        try? fm.setAttributes(
+                            [.posixPermissions: NSNumber(value: perms.uint32Value | 0o200)],
+                            ofItemAtPath: target.path
+                        )
+                    }
+                    try? fm.removeItem(at: target)
+                    do {
+                        try copyOnce()
+                    } catch {
+                        if Self.isOutOfSpace(error) { throw error }
+                        skipped += 1
+                    }
                 }
             }
         }

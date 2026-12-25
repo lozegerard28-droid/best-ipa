@@ -48,6 +48,11 @@ extern int extractResumableCancellable(NSString* _Nonnull fileToExtract,
                                        BOOL* _Nullable resumed,
                                        BOOL (^_Nullable checkCancelled)(void));
 
+/// Reads only the archive headers and returns the total uncompressed size of
+/// all entries (bytes). Returns 0 on success, non-zero if the archive cannot be read.
+extern int LCArchiveUncompressedSize(NSString* _Nonnull archivePath,
+                                     unsigned long long* _Nonnull totalSize);
+
 /// Reads one member of a ZIP/APK archive into memory. Returns nil if the entry is missing,
 /// unreadable, or larger than maxBytes.
 extern NSData* _Nullable LCZipReadEntry(NSString* _Nonnull archivePath,
