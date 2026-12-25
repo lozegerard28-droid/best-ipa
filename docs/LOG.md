@@ -1171,3 +1171,13 @@ Agent: B
 - **A faire côté propriétaire** : installer 3.9.1 (rien d'autre à installer) ; Outils › Contrôle à distance → « Démarrer le moteur intégré » (répondre au code de l'iPhone), « Monter la DDI » si nécessaire ; ouvrir /remote et tester pavé tactile, saisie, arbre, capture, séquences ; en cas d'échec, copier le diagnostic de l'écran et le journal, et les transmettre.
 
 Agent: B
+
+## [2026-12-25 00:50 UTC] Agent B (Freebuff) — source réparée : Note's 3.9.1/300 + 7 applis « loose » (BitLife, EveeSpotify, MagicTiles3, BlockBlast, The Final Earth 2, Tower War, State.io)
+
+- **Incident** : la source `anonymousdev-1.pages.dev/apps.json` servait Note's 3.5.5/291 (et `notes-3.9.1.ipa` → 404) à cause des déploiements `b2c98934` (2026-12-24 20:22 UTC), `c4b17052`, `e1b75d0f`, `cf0c0d09`, `a06b7fff`, `a3c0dec0`, `362700e8` (23:09 UTC) : un autre chat/agent (ajout des applis « loose ») publiait une copie du site antérieure à la 3.9.1 (Note's 3.5.5, portail 3.5.5, worker sans les routes 3.9.x). AltStore ne proposait donc aucune mise à jour (3.5.5 < version installée).
+- **Réparation** : `apps.json` = source 3.9.1/300 (Note's, Note's 2, Note's 3 : 51 versions chacun, tête 3.9.1/300) + les 7 applis « loose » reprises de la source en ligne : BitLife 3.27.0, EveeSpotify 9.2.2, MagicTiles3 13.075.018, BlockBlast 7.4.4, The Final Earth 2 1.0.66, Tower War 1.31.1, State.io 4.6.1 (12 applis en tout) ; 7 icônes `*-icon.png` ; worker = routes Note's (dont 3.9.1) + routes des jeux (`/bitlife.ipa`, `/blockblast.ipa`, `/the-final-earth-2.ipa` → release `sidegames-2412` ; `/eveespotify.ipa`, `/magictiles3.ipa`, `/towerwar.ipa`, `/stateio.ipa` → release `loose-apps-v1`). Portail : 3.9.1.
+- **Déploiements** : `anonymousdev-1` `335a08ab`, `calcul-ette` `6e05623b`. E2E : source = pont = 3.9.1/300 + jeux ; `notes-3.9.1.ipa` 107 674 390 o, `notes-2-3.9.1.ipa` 107 657 678 o, `notes-3-3.9.1.ipa` 107 657 584 o ; les 7 IPA jeux aux tailles annoncées ; les 7 icônes PNG servies ; portail 3.9.1 ; rétention OK.
+- **Main** : `distribution/apps.json` et `distribution/apps-calcul-ette.json` (12 applis), `distribution/_worker.js` (routes jeux), `distribution/*-icon.png` ajoutés ; `publish.py stage` recopie les `*-icon.png` vers `pub/src`.
+- **À faire côté propriétaire** : dans AltStore, tirer pour rafraîchir la source (Note's doit passer en 3.9.1) ; l'autre chat/agent qui ajoute les jeux doit repartir de `main` (ou de la source en ligne actuelle) avant de redéployer, sinon il réécrit Note's en 3.5.5.
+
+Agent: B

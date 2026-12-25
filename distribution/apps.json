@@ -1069,6 +1069,195 @@
           "minOSVersion": "15.0"
         }
       ]
+    },
+    {
+      "name": "BitLife",
+      "bundleIdentifier": "com.wtfapps.apollo16",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Simulateur de vie — version patchée.",
+      "localizedDescription": "BitLife — life simulator, version patchée hors App Store. Installée via AltStore/SideStore depuis la source officielle.\n\nBitLife — simulateur de vie, version patchée hors App Store. S'installe avec AltStore/SideStore depuis la source officielle.",
+      "iconURL": "https://anonymousdev-1.pages.dev/bitlife-icon.png",
+      "tintColor": "#FF7A00",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "3.27.0",
+          "buildVersion": "3.27.0.18",
+          "date": "2026-12-24T16:59:17Z",
+          "localizedDescription": "**BitLife 3.27.0** — ajout à la source (24/12).\n\n**BitLife 3.27.0** — added to the source (24/12).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/bitlife.ipa",
+          "size": 246279322,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "3.27.0",
+      "versionDate": "2026-12-24T16:59:17Z",
+      "versionDescription": "BitLife 3.27.0 — ajout à la source (24/12).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/bitlife.ipa",
+      "size": 246279322
+    },
+    {
+      "name": "EveeSpotify",
+      "bundleIdentifier": "com.spotify.client",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Spotify moddé — premium débloqué.",
+      "localizedDescription": "EveeSpotify (Spotify 9.2.2 moddé) — premium débloqué, hors App Store. Installée via AltStore/SideStore.\n\nEveeSpotify (modded Spotify 9.2.2) — unlocked premium, off the App Store. Install via AltStore/SideStore.",
+      "iconURL": "https://anonymousdev-1.pages.dev/eveespotify-icon.png",
+      "tintColor": "#1DB954",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "9.2.2",
+          "buildVersion": "920202587",
+          "date": "2026-12-24T16:59:17Z",
+          "localizedDescription": "**EveeSpotify 9.2.2** — ajout à la source (24/12).\n\n**EveeSpotify 9.2.2** — added to the source (24/12).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/eveespotify.ipa",
+          "size": 141997931,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "9.2.2",
+      "versionDate": "2026-12-24T16:59:17Z",
+      "versionDescription": "EveeSpotify 9.2.2 — ajout à la source (24/12).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/eveespotify.ipa",
+      "size": 143420947
+    },
+    {
+      "name": "MagicTiles3",
+      "bundleIdentifier": "com.amanotes.magictiles",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Jeu de rythme — débloqué.",
+      "localizedDescription": "Magic Tiles 3 débloqué — jeu de rythme musical, hors App Store. Installée via AltStore/SideStore.\n\nMagic Tiles 3 unlocked — music rhythm game, off the App Store. Install via AltStore/SideStore.",
+      "iconURL": "https://anonymousdev-1.pages.dev/magictiles3-icon.png",
+      "tintColor": "#8E44AD",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "13.075.018",
+          "buildVersion": "2607081750",
+          "date": "2026-12-24T17:40:00Z",
+          "localizedDescription": "**MagicTiles3 — CORRECTIF 24/12**\n\n• **Correction du lancement** : l'extension NotificationService chiffrée (cause de l'erreur « NotificationServiceExtension.appex requires a decrypted arm64 executable ») a été retirée de l'IPA. L'app se lance maintenant normalement (notifications push non fournies — jeu intact).\n• Nom affiché : MagicTiles3.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/magictiles3.ipa",
+          "size": 309010081,
+          "minOSVersion": "15.6"
+        }
+      ],
+      "version": "13.075.018",
+      "versionDate": "2026-12-24T16:59:17Z",
+      "versionDescription": "MagicTiles3 13.075.018 — ajout à la source (24/12).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/magictiles3.ipa",
+      "size": 305016543
+    },
+    {
+      "name": "BlockBlast",
+      "bundleIdentifier": "com.blockpuzzle.us.ios",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Puzzle à blocs — sans pub.",
+      "localizedDescription": "Block Blast sans publicités — puzzle à blocs, hors App Store. Installée via AltStore/SideStore.\n\nBlock Blast ad-free — block puzzle, off the App Store. Install via AltStore/SideStore.",
+      "iconURL": "https://anonymousdev-1.pages.dev/blockblast-icon.png",
+      "tintColor": "#3498DB",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "7.4.4",
+          "buildVersion": "7441",
+          "date": "2026-12-24T16:59:17Z",
+          "localizedDescription": "**BlockBlast 7.4.4** — ajout à la source (24/12).\n\n**BlockBlast 7.4.4** — added to the source (24/12).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/blockblast.ipa",
+          "size": 90867618,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "7.4.4",
+      "versionDate": "2026-12-24T16:59:17Z",
+      "versionDescription": "BlockBlast 7.4.4 — ajout à la source (24/12).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/blockblast.ipa",
+      "size": 90867618
+    },
+    {
+      "name": "The Final Earth 2",
+      "bundleIdentifier": "com.FlorianVanStrien.TheFinalEarth2",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Cité de science-fiction verticale — débloqué.",
+      "localizedDescription": "The Final Earth 2 débloqué — cité verticale de science-fiction, hors App Store. Installée via AltStore/SideStore.\n\nThe Final Earth 2 unlocked — vertical sci-fi city builder, off the App Store. Install via AltStore/SideStore.",
+      "iconURL": "https://anonymousdev-1.pages.dev/thefinalearth2-icon.png",
+      "tintColor": "#27AE60",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "1.0.66",
+          "buildVersion": "1.0.66",
+          "date": "2026-12-24T16:59:17Z",
+          "localizedDescription": "**The Final Earth 2 1.0.66** — ajout à la source (24/12).\n\n**The Final Earth 2 1.0.66** — added to the source (24/12).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
+          "size": 27445461,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "1.0.66",
+      "versionDate": "2026-12-24T16:59:17Z",
+      "versionDescription": "The Final Earth 2 1.0.66 — ajout à la source (24/12).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
+      "size": 27445461
+    },
+    {
+      "name": "Tower War",
+      "bundleIdentifier": "games.vaveda.militaryoverturn",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Jeu de stratégie de tours — version débloquée.",
+      "localizedDescription": "Tower War (SayGames) — jeu de stratégie de conquête de tours. Version débloquée (Premium) fournie par le owner.\n\nTower War (SayGames) — jeu de stratégie de conquête de tours. Version débloquée (Premium) fournie par le owner.",
+      "iconURL": "https://anonymousdev-1.pages.dev/towerwar-icon.png",
+      "tintColor": "#4CAF50",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "version": "1.31.1",
+      "versionDate": "2026-12-24T23:15:00Z",
+      "versionDescription": "Tower War 1.31.1 (1326) — sans pub, sans mod, compatible LiveContainer.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
+      "size": 187363204,
+      "versions": [
+        {
+          "version": "1.31.1",
+          "buildVersion": "1326",
+          "date": "2026-12-24T23:15:00Z",
+          "localizedDescription": "**Tower War 1.31.1 (1326) — SANS PUB, compatible LiveContainer (24/12)**\n\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — composants du mod et sa télémétrie retirés, jeu original pur\n• Corrections v3 : géométrie des binaires préservée (crash « LINKEDIT » réglé) + composants mod résiduels supprimés",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
+          "size": 187363204,
+          "minOSVersion": "15.5"
+        }
+      ]
+    },
+    {
+      "name": "State.io",
+      "bundleIdentifier": "io.state.fight",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Conquête de territoires — version débloquée.",
+      "localizedDescription": "State.io — jeu de conquête de territoires en temps réel. Version débloquée (Premium) fournie par le owner.\n\nState.io — jeu de conquête de territoires en temps réel. Version débloquée (Premium) fournie par le owner.",
+      "iconURL": "https://anonymousdev-1.pages.dev/stateio-icon.png",
+      "tintColor": "#2196F3",
+      "category": "games",
+      "website": "https://anonymousdev-1.pages.dev",
+      "version": "4.6.1",
+      "versionDate": "2026-12-24T23:15:00Z",
+      "versionDescription": "State.io 4.6.1 (207) — sans pub, sans mod, compatible LiveContainer.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
+      "size": 118291909,
+      "versions": [
+        {
+          "version": "4.6.1",
+          "buildVersion": "207",
+          "date": "2026-12-24T23:15:00Z",
+          "localizedDescription": "**State.io 4.6.1 (207) — SANS PUB, compatible LiveContainer (24/12)**\n\n• **Aucune publicité** — tous les SDK de pub supprimés (binaires + fichiers + clés)\n• **Aucun compte, aucune connexion** — composants du mod retirés, jeu original pur\n• Corrections v3 : géométrie des binaires préservée (crash « LINKEDIT » réglé) + composants mod résiduels supprimés",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
+          "size": 118291909,
+          "minOSVersion": "15.0"
+        }
+      ]
     }
   ]
 }

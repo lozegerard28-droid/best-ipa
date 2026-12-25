@@ -197,6 +197,21 @@ const RELEASE_FILES = {
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.1/Notes-2.5.1.ipa",
   "/notes-2.5.0-beta.2.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.0-beta.2/Notes.ipa",
+  // Applis « loose » (BitLife, EveeSpotify, …) — relais des releases du dépôt.
+  "/bitlife.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/bitlife.ipa",
+  "/eveespotify.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/EveeSpotify.ipa",
+  "/magictiles3.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/MagicTiles3.ipa",
+  "/blockblast.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/blockblast.ipa",
+  "/the-final-earth-2.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/the-final-earth-2.ipa",
+  "/towerwar.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1326.ipa",
+  "/stateio.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree3-207.ipa",
 };
 
 export default {
