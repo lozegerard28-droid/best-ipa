@@ -98,12 +98,13 @@ final class AutomationServer: ObservableObject {
     /// de données), injecté par le module principal au lancement (AppDelegate).
     static var transferSourceProvider: (() -> AutomationTransferSource)?
 
-    /// Identifiant de la variante courante (dérivé du bundle id).
+    /// Identifiant de la variante courante (dérivé du bundle id). Tolère un
+    /// bundle id re-signé (suffixe/préfixe ajouté par un autre outil de signature).
     static var variantID: String {
         let bundleID = Bundle.main.bundleIdentifier ?? ""
-        if bundleID.hasSuffix(".note-s2") { return "notes2" }
-        if bundleID.hasSuffix(".note-s3") { return "notes3" }
-        if bundleID == "com.kdt.livecontainer" { return "livecontainer" }
+        if bundleID.contains(".note-s2") { return "notes2" }
+        if bundleID.contains(".note-s3") { return "notes3" }
+        if bundleID == "com.kdt.livecontainer" || bundleID.hasPrefix("com.kdt.livecontainer.") { return "livecontainer" }
         return "notes"
     }
 
@@ -519,19 +520,37 @@ final class AutomationServer: ObservableObject {
                 "transfer": Self.transferSourceProvider != nil,
             ])
         case ("GET", "/transfer/manifest"):
-            if let source = Self.transferSourceProvider?(), transferAuthorized(request, on: connection, source: source) {
-                streamTransferManifest(on: connection, source: source)
-                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
-                return
+            if let source = Self.transferSourceProvider?() {
+                switch transferAuthorization(request, on: connection, source: source) {
+                case .allowed:
+                    streamTransferManifest(on: connection, source: source)
+                    DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                    return
+                case .pairingRequired(let clientID, let label):
+                    source.requestClientApproval(clientID, label)
+                    response = pairingRequired()
+                case .unauthorized:
+                    response = unauthorized()
+                }
+            } else {
+                response = unauthorized()
             }
-            response = unauthorized()
         case ("GET", "/transfer/file"):
-            if let source = Self.transferSourceProvider?(), transferAuthorized(request, on: connection, source: source) {
-                streamTransferFile(request, on: connection, source: source)
-                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
-                return
+            if let source = Self.transferSourceProvider?() {
+                switch transferAuthorization(request, on: connection, source: source) {
+                case .allowed:
+                    streamTransferFile(request, on: connection, source: source)
+                    DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                    return
+                case .pairingRequired(let clientID, let label):
+                    source.requestClientApproval(clientID, label)
+                    response = pairingRequired()
+                case .unauthorized:
+                    response = unauthorized()
+                }
+            } else {
+                response = unauthorized()
             }
-            response = unauthorized()
         case ("GET", "/schema"):
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
         case ("POST", "/rpc"):
@@ -571,18 +590,66 @@ final class AutomationServer: ObservableObject {
 
     // MARK: - Transfert direct entre instances (Note's / LiveContainer)
 
-    /// Autorise une route de transfert : jeton partagé entre les instances du
-    /// même appareil (App Group) exigé, et uniquement depuis 127.0.0.1 — un
-    /// appareil du même Wi-Fi ne doit jamais pouvoir lire les données.
-    private func transferAuthorized(_ request: AutomationHTTPRequest, on connection: NWConnection, source: AutomationTransferSource) -> Bool {
-        let supplied = request.headers["x-notes-token"] ?? request.query["token"] ?? ""
-        let expected = source.token
-        guard expected.count >= 16, supplied == expected else { return false }
+    private enum TransferAuthorization {
+        case allowed
+        case unauthorized
+        case pairingRequired(clientID: String, label: String)
+    }
+
+    /// Autorise une route de transfert, toujours depuis 127.0.0.1 uniquement
+    /// (un appareil du même Wi-Fi ne doit jamais pouvoir lire les données) :
+    /// - jeton partagé de l'App Group (même Apple ID) ;
+    /// - ou instance déjà approuvée par l'utilisateur dans cette app (autre
+    ///   Apple ID : chaque équipe de signature a son propre dossier de groupe,
+    ///   donc pas de jeton commun) ;
+    /// - sinon « autorisation nécessaire » : l'autre instance demandera
+    ///   l'accord de l'utilisateur, mémorisé ensuite pour ce client.
+    private func transferAuthorization(_ request: AutomationHTTPRequest, on connection: NWConnection, source: AutomationTransferSource) -> TransferAuthorization {
         if let remote = connection.currentPath?.remoteEndpoint {
             let text = "\(remote)"
-            if !(text.contains("127.0.0.1") || text.contains("::1") || text.contains("localhost")) { return false }
+            if !(text.contains("127.0.0.1") || text.contains("::1") || text.contains("localhost")) { return .unauthorized }
         }
-        return true
+        let supplied = request.headers["x-notes-token"] ?? request.query["token"] ?? ""
+        let expected = source.token
+        if expected.count >= 16, supplied == expected { return .allowed }
+        if let client = request.headers["x-notes-client"], Self.isValidTransferClientID(client) {
+            if source.isClientApproved(client) { return .allowed }
+            let label = Self.sanitizedTransferLabel(request.headers["x-notes-instance"] ?? "")
+            return .pairingRequired(clientID: client, label: label)
+        }
+        return .unauthorized
+    }
+
+    /// Client ID : 16 à 80 caractères hexadécimaux minuscules (ou « - »).
+    private static func isValidTransferClientID(_ client: String) -> Bool {
+        guard client.count >= 16, client.count <= 80 else { return false }
+        return client.unicodeScalars.allSatisfy { scalar in
+            ("0"..."9").contains(scalar) || ("a"..."f").contains(scalar) || scalar == "-"
+        }
+    }
+
+    /// Nom lisible de l'instance demandeuse (ASCII simple, 60 caractères max).
+    private static func sanitizedTransferLabel(_ raw: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in raw.unicodeScalars {
+            if ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar) || ("0"..."9").contains(scalar)
+                || scalar == " " || scalar == "'" || scalar == "(" || scalar == ")" || scalar == "." || scalar == "-" {
+                scalars.append(scalar)
+            }
+        }
+        let text = String(scalars).trimmingCharacters(in: .whitespaces)
+        let clipped = String(text.prefix(60))
+        return clipped.isEmpty ? "Une autre Note's" : clipped
+    }
+
+    /// Réponse 403 : l'autre Note's (autre Apple ID) doit faire accepter
+    /// l'import par l'utilisateur dans son alerte « Autoriser l'import des données ? ».
+    private func pairingRequired() -> AutomationHTTPResponse {
+        Self.jsonResponse(
+            ["error": "Autorisation nécessaire dans l'autre instance (autre Apple ID).", "pairing_required": true],
+            status: 403,
+            reason: "Forbidden"
+        )
     }
 
     /// Manifeste JSONL : une ligne par entrée à copier (dossier, fichier, lien
@@ -985,6 +1052,12 @@ struct AutomationTransferSource {
     let token: String
     /// (préfixe du manifeste, dossier local) : « Documents », « Group/Documents », « AppSupport ».
     let roots: [(prefix: String, url: URL)]
+    /// Vrai si cette instance (client ID) a déjà été approuvée par
+    /// l'utilisateur dans cette app (import entre deux Apple ID différents).
+    var isClientApproved: (String) -> Bool = { _ in false }
+    /// Demande l'accord de l'utilisateur dans cette app (appelé depuis le
+    /// serveur local, sur un fil de fond ; client ID, nom de l'instance).
+    var requestClientApproval: (String, String) -> Void = { _, _ in }
 
     /// Chemin relatif de `fileURL` sous `root` (NSDirectoryEnumerator peut
     /// renvoyer « /private/var/… » alors que la racine est « /var/… »).

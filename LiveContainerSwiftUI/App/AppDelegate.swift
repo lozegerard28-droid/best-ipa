@@ -9,11 +9,14 @@ import Intents
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
         // Serveur local iCTRL (127.0.0.1 + Wi-Fi, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables (y compris depuis un ordinateur du même réseau).
-        // Transfert direct entre instances (3.9.4) : jeton partagé (App Group) et racines de données
-        // (Documents, dossier partagé, Application Support) fournis au serveur local.
+        // Transfert direct entre instances (3.9.4, 3.9.5) : jeton partagé (App Group) et racines de données
+        // (Documents, dossier partagé, Application Support) fournis au serveur local. Autre Apple ID
+        // (aucun dossier de groupe commun) : l'autre instance est approuvée une fois par l'utilisateur ici.
         AutomationServer.transferSourceProvider = {
             AutomationTransferSource(token: LCDataTransferEngine.liveTransferToken(),
-                                     roots: LCDataRoot.all.map { (prefix: $0.prefix, url: $0.url) })
+                                     roots: LCDataRoot.all.map { (prefix: $0.prefix, url: $0.url) },
+                                     isClientApproved: { LCLiveTransferApproval.shared.isApproved($0) },
+                                     requestClientApproval: { LCLiveTransferApproval.shared.requestApproval(clientID: $0, label: $1) })
         }
         AutomationServer.shared.start()
         // Moteur iCTRL (3.4.0) : au premier lancement, Note's ouvre SideStore tout

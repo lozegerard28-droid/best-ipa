@@ -14,6 +14,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import Security
+import UserNotifications
 
 // MARK: - Racines de données (export, import, transfert direct)
 
@@ -106,6 +107,125 @@ struct LCLiveTransferInstance: Identifiable, Equatable {
     let canTransfer: Bool
 
     var id: String { "\(variant)-\(port)" }
+}
+
+/// Autorisation d'import direct entre instances signées par des Apple ID
+/// différents : chaque Apple ID a son propre dossier de groupe, donc pas de
+/// jeton commun. L'utilisateur approuve une fois l'autre instance dans CETTE
+/// app (alerte « Autoriser l'import des données ? ») ; l'accord est mémorisé
+/// ici pour ce client.
+final class LCLiveTransferApproval: ObservableObject {
+    static let shared = LCLiveTransferApproval()
+
+    struct Request: Identifiable, Equatable {
+        let clientID: String
+        let label: String
+        var id: String { clientID }
+        var code: String { LCLiveTransferApproval.code(for: clientID) }
+    }
+
+    /// Demande en attente d'affichage (alerte dans l'interface).
+    @Published var pending: Request?
+
+    private static let approvedKey = "notes.liveTransfer.approvedClients"
+    private let lock = NSLock()
+    private var approved: Set<String>
+    private var denied: Set<String> = []
+    private var requested: Set<String> = []
+    /// Demande reçue pendant que l'app est en arrière-plan : l'alerte n'est
+    /// affichée qu'au retour au premier plan (sinon SwiftUI peut la perdre).
+    private var queued: Request?
+
+    private init() {
+        approved = Set(UserDefaults.standard.stringArray(forKey: Self.approvedKey) ?? [])
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            self?.presentQueuedIfPossible()
+        }
+    }
+
+    /// Code court (4 caractères) affiché dans l'alerte de cette instance et
+    /// dans le message de l'import, pour vérifier que la demande correspond.
+    static func code(for clientID: String) -> String {
+        let suffix = String(clientID.suffix(4)).uppercased()
+        return suffix.count == 4 ? suffix : "----"
+    }
+
+    /// Appelé depuis le serveur local (fil de fond), sans bloquer.
+    func isApproved(_ clientID: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return approved.contains(clientID)
+    }
+
+    /// Appelé depuis le serveur local (fil de fond) quand une instance inconnue
+    /// demande le transfert. Une seule demande affichée à la fois.
+    func requestApproval(clientID: String, label: String) {
+        lock.lock()
+        let known = approved.contains(clientID) || denied.contains(clientID) || requested.contains(clientID)
+        lock.unlock()
+        if known { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.lock.lock()
+            let already = self.approved.contains(clientID) || self.denied.contains(clientID) || self.requested.contains(clientID)
+            let busy = self.pending != nil || self.queued != nil
+            var newlyQueued: Request?
+            if !already && !busy {
+                let request = Request(clientID: clientID, label: label)
+                self.requested.insert(clientID)
+                self.queued = request
+                newlyQueued = request
+            }
+            self.lock.unlock()
+            if let newlyQueued, UIApplication.shared.applicationState != .active {
+                self.postNotification(for: newlyQueued)
+            }
+            self.presentQueuedIfPossible()
+        }
+    }
+
+    /// Affiche la demande en attente dès que l'app est au premier plan.
+    private func presentQueuedIfPossible() {
+        guard pending == nil else { return }
+        lock.lock()
+        let request = queued
+        if request != nil, UIApplication.shared.applicationState == .active { queued = nil }
+        lock.unlock()
+        guard let request, pending == nil else { return }
+        pending = request
+    }
+
+    func approve(_ request: Request) {
+        lock.lock()
+        approved.insert(request.clientID)
+        denied.remove(request.clientID)
+        let list = Array(approved)
+        lock.unlock()
+        UserDefaults.standard.set(list, forKey: Self.approvedKey)
+        if pending?.clientID == request.clientID { pending = nil }
+        presentQueuedIfPossible()
+    }
+
+    func deny(_ request: Request) {
+        lock.lock()
+        approved.remove(request.clientID)
+        denied.insert(request.clientID)
+        lock.unlock()
+        if pending?.clientID == request.clientID { pending = nil }
+        presentQueuedIfPossible()
+    }
+
+    /// Bannière si les notifications sont déjà autorisées (sinon ignoré) :
+    /// prévient pendant que l'utilisateur est dans l'autre Note's.
+    private func postNotification(for request: Request) {
+        let content = UNMutableNotificationContent()
+        content.title = "Note's : demande d'import"
+        content.body = "\(request.label) veut importer toutes tes données. Ouvre Note's et autorise l'import (code \(request.code))."
+        content.sound = .default
+        let notification = UNNotificationRequest(identifier: "notes.liveTransfer.pairing", content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(notification, withCompletionHandler: nil)
+    }
 }
 
 // MARK: - Journal de diagnostic (import/export)
@@ -208,6 +328,9 @@ final class LCDataTransferEngine: ObservableObject {
     @Published var lastMessage: String?
     @Published var lastMessageIsError = false
     @Published var cancelRequested = false
+    /// Message de l'alerte « Autorisation nécessaire » pendant l'attente de
+    /// l'accord de l'autre instance (import entre deux Apple ID différents).
+    @Published var approvalNotice: String?
 
     /// Set from the UI to ask the running operation to stop as soon as possible.
     private var cancelled = false
@@ -244,6 +367,7 @@ final class LCDataTransferEngine: ObservableObject {
         static let copyDone = "copyDone"  // import: staging copy complete
         static let merged = "merged"      // import: archive prefixes already merged
         static let sourceVariant = "sourceVariant" // import direct : variante de l'autre instance
+        static let sourcePort = "sourcePort"       // import direct : port de l'autre instance
     }
 
     // MARK: - Export
@@ -316,14 +440,51 @@ final class LCDataTransferEngine: ObservableObject {
         return generated
     }
 
+    /// Identifiant de CETTE installation pour l'import entre Apple ID
+    /// différents (aucun App Group commun) : persisté dans UserDefaults.standard.
+    static func liveClientID() -> String {
+        let key = "notes.liveTransfer.clientID"
+        let defaults = UserDefaults.standard
+        if let stored = defaults.string(forKey: key), stored.count >= 16 { return stored }
+        var bytes = [UInt8](repeating: 0, count: 16)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let generated = bytes.map { String(format: "%02x", $0) }.joined()
+        defaults.set(generated, forKey: key)
+        return generated
+    }
+
+    /// Code court (4 caractères) à vérifier dans les deux instances lors de
+    /// l'autorisation d'un transfert entre Apple ID différents.
+    static func livePairingCode(_ clientID: String) -> String {
+        LCLiveTransferApproval.code(for: clientID)
+    }
+
+    /// Nom de cette instance envoyé à l'autre Note's pour la demande d'autorisation.
+    static func liveInstanceLabel() -> String {
+        let base = liveVariantLabel(AutomationServer.variantID)
+        let version = AutomationServer.appVersionShort
+        return version.isEmpty ? base : "\(base) (\(version))"
+    }
+
+    /// Variante, port et état de notre propre serveur local (lus sur le fil principal).
+    private static func ownServerSnapshot() -> (variant: String, port: UInt16, running: Bool) {
+        let read: () -> (String, UInt16, Bool) = {
+            (AutomationServer.variantID, AutomationServer.shared.port, AutomationServer.shared.isRunning)
+        }
+        if Thread.isMainThread { return read() }
+        return DispatchQueue.main.sync(execute: read)
+    }
+
     /// Cherche les autres instances qui tournent sur cet iPhone : chaque
     /// variante écoute sur 127.0.0.1 (8201/8211/8221/8231, +0…7 si le port est
-    /// pris). À lancer sur un fil de fond (bloque jusqu'à ~1 s).
+    /// pris). Toute réponse « Note's » valide est acceptée : même variante,
+    /// bundle id re-signé ou autre Apple ID compris ; seule notre propre
+    /// instance est écartée. À lancer sur un fil de fond (bloque jusqu'à ~1 s).
     static func discoverLiveInstances() -> [LCLiveTransferInstance] {
         let families: [(variant: String, base: UInt16)] = [
             ("notes", 8201), ("notes2", 8211), ("notes3", 8221), ("livecontainer", 8231)
         ]
-        let ownVariant = AutomationServer.variantID
+        let own = ownServerSnapshot()
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 0.7
         config.timeoutIntervalForResource = 1.0
@@ -333,7 +494,7 @@ final class LCDataTransferEngine: ObservableObject {
         let group = DispatchGroup()
         let lock = NSLock()
         var found: [LCLiveTransferInstance] = []
-        for family in families where family.variant != ownVariant {
+        for family in families {
             for offset in 0..<8 {
                 let port = family.base + UInt16(offset)
                 guard let url = URL(string: "http://127.0.0.1:\(port)/health") else { continue }
@@ -343,16 +504,18 @@ final class LCDataTransferEngine: ObservableObject {
                     guard let data,
                           let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                           (obj["ok"] as? Bool) == true,
+                          (obj["app"] as? String) == "Note's",
                           let variant = obj["variant"] as? String,
-                          variant == family.variant,
                           (obj["server_port"] as? NSNumber)?.intValue == Int(port) else { return }
+                    // Notre propre serveur (même variante, même port) : pas une autre instance.
+                    if own.running, own.port == port, own.variant == variant { return }
                     let instance = LCLiveTransferInstance(variant: variant,
                                                           label: liveVariantLabel(variant),
                                                           version: obj["version"] as? String ?? "",
                                                           port: port,
                                                           canTransfer: (obj["transfer"] as? Bool) == true)
                     lock.lock()
-                    if !found.contains(where: { $0.variant == variant }) { found.append(instance) }
+                    if !found.contains(where: { $0.port == port }) { found.append(instance) }
                     lock.unlock()
                 }.resume()
             }
@@ -361,7 +524,9 @@ final class LCDataTransferEngine: ObservableObject {
         session.invalidateAndCancel()
         let order = families.map { $0.variant }
         return found.sorted {
-            (order.firstIndex(of: $0.variant) ?? 99) < (order.firstIndex(of: $1.variant) ?? 99)
+            let a = order.firstIndex(of: $0.variant) ?? 99
+            let b = order.firstIndex(of: $1.variant) ?? 99
+            return a != b ? a < b : $0.port < $1.port
         }
     }
 
@@ -372,7 +537,10 @@ final class LCDataTransferEngine: ObservableObject {
         clearOperationArtifacts()
         LCDataTransferJournal.reset("import direct \(instance.label) \(instance.version)")
         beginOperation(label: "Import direct (\(instance.label))", type: "importLive", dest: nil)
-        updateOperationState { $0[StateKey.sourceVariant] = instance.variant }
+        updateOperationState {
+            $0[StateKey.sourceVariant] = instance.variant
+            $0[StateKey.sourcePort] = Int(instance.port)
+        }
         runLiveImport(instance: instance)
     }
 
@@ -429,17 +597,23 @@ final class LCDataTransferEngine: ObservableObject {
             // l'autre instance est encore joignable ; les fichiers déjà copiés
             // sont sautés par taille + date.
             let variant = state[StateKey.sourceVariant] as? String ?? ""
+            let savedPort = (state[StateKey.sourcePort] as? NSNumber)?.intValue ?? 0
             clearOperationArtifacts()
             LCDataTransferJournal.log("reprise import direct (\(variant))")
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let found = Self.discoverLiveInstances().first(where: { $0.variant == variant && $0.canTransfer })
+                let found = Self.discoverLiveInstances().first(where: {
+                    $0.canTransfer && $0.variant == variant && (savedPort == 0 || Int($0.port) == savedPort)
+                })
                 DispatchQueue.main.async {
                     guard let self, let found else {
                         LCDataTransferJournal.log("reprise import direct abandonnée : autre instance introuvable")
                         return
                     }
                     self.beginOperation(label: "Import direct (\(found.label))", type: "importLive", dest: nil)
-                    self.updateOperationState { $0[StateKey.sourceVariant] = variant }
+                    self.updateOperationState {
+                        $0[StateKey.sourceVariant] = variant
+                        $0[StateKey.sourcePort] = Int(found.port)
+                    }
                     self.runLiveImport(instance: found)
                 }
             }
@@ -456,6 +630,7 @@ final class LCDataTransferEngine: ObservableObject {
         operationLabel = label
         progressFraction = 0
         lastMessage = nil
+        approvalNotice = nil
 
         let fm = FileManager.default
         try? fm.createDirectory(at: backupDir, withIntermediateDirectories: true)
@@ -705,6 +880,7 @@ final class LCDataTransferEngine: ObservableObject {
                                  errorText: String?,
                                  wasCancelled: Bool = false) {
         stopPolling()
+        approvalNotice = nil
         if wasCancelled {
             // Deliberate cancel: drop the operation state and partial artifacts
             // so nothing auto-resumes at the next launch.
@@ -1014,6 +1190,10 @@ final class LCDataTransferEngine: ObservableObject {
         var request = URLRequest(url: URL(string: urlString) ?? URL(fileURLWithPath: "/"))
         request.timeoutInterval = timeout
         request.setValue(token, forHTTPHeaderField: "X-Notes-Token")
+        // Identité de cette installation : si l'autre Note's a un autre Apple ID
+        // (pas de jeton commun), elle demandera l'accord de l'utilisateur.
+        request.setValue(liveClientID(), forHTTPHeaderField: "X-Notes-Client")
+        request.setValue(liveInstanceLabel(), forHTTPHeaderField: "X-Notes-Instance")
         return request
     }
 
@@ -1039,14 +1219,33 @@ final class LCDataTransferEngine: ObservableObject {
         session.finishTasksAndInvalidate()
         if let resultError { throw resultError }
         guard status == 200 else {
-            let message: String
-            switch status {
-            case 404: message = "L'autre instance n'a pas le transfert direct (mets-la à jour en 3.9.4 ou plus)."
-            case 401: message = "L'autre instance a refusé le transfert : le dossier partagé entre les deux Note's n'est pas accessible. Vérifie que les deux viennent du même SideStore/AltStore."
-            default: message = "Réponse inattendue de l'autre instance (code \(status))."
+            var pairingRequired = false
+            if let resultData,
+               let object = (try? JSONSerialization.jsonObject(with: resultData)) as? [String: Any],
+               (object["pairing_required"] as? Bool) == true {
+                pairingRequired = true
             }
-            let code = status == 404 ? 404 : (status == 401 ? 401 : 7)
-            throw NSError(domain: "LCDataTransfer", code: code, userInfo: [NSLocalizedDescriptionKey: message])
+            let message: String
+            var code = 7
+            var extra: [String: Any] = [:]
+            switch status {
+            case 404:
+                message = "L'autre instance n'a pas le transfert direct (mets-la à jour en 3.9.4 ou plus)."
+                code = 404
+            case 401:
+                message = "L'autre instance a refusé le transfert. Mets-la à jour en 3.9.5 (import entre deux Apple ID différents), ouvre-la, puis réessaie."
+                code = 401
+            case 403 where pairingRequired:
+                let pairingCode = livePairingCode(liveClientID())
+                message = "L'autre instance n'a pas autorisé l'import : ouvre-la, accepte « Autoriser l'import des données ? » (code \(pairingCode)), puis relance l'import."
+                code = 403
+                extra["pairingCode"] = pairingCode
+            default:
+                message = "Réponse inattendue de l'autre instance (code \(status))."
+            }
+            var info: [String: Any] = [NSLocalizedDescriptionKey: message]
+            for (key, value) in extra { info[key] = value }
+            throw NSError(domain: "LCDataTransfer", code: code, userInfo: info)
         }
         return resultData ?? Data()
     }
@@ -1107,7 +1306,40 @@ final class LCDataTransferEngine: ObservableObject {
             do {
                 LCDataTransferJournal.log("import direct: connexion à \(instance.label) \(instance.version) (port \(instance.port))")
                 let request = Self.authorizedRequest(urlString: base + "/transfer/manifest", token: token, timeout: 90)
-                let manifestData = try Self.fetchSync(request)
+                var manifestData = Data()
+                var approvalShown = false
+                let approvalDeadline = Date().addingTimeInterval(180)
+                while true {
+                    if self.isCancelled {
+                        DispatchQueue.main.async {
+                            self.finishOperation(success: false, outputPath: nil, successMessage: "", errorText: nil, wasCancelled: true)
+                        }
+                        return
+                    }
+                    do {
+                        manifestData = try Self.fetchSync(request)
+                        break
+                    } catch let error as NSError where error.domain == "LCDataTransfer" && error.code == 403 {
+                        if Date() >= approvalDeadline { throw error }
+                        let code = (error.userInfo["pairingCode"] as? String) ?? Self.livePairingCode(Self.liveClientID())
+                        if !approvalShown {
+                            approvalShown = true
+                            LCDataTransferJournal.log("import direct: autorisation nécessaire dans \(instance.label) (code \(code)), en attente")
+                            DispatchQueue.main.async {
+                                self.operationLabel = "En attente d'autorisation dans \(instance.label) (code \(code))"
+                                self.approvalNotice = "L'autre instance (\(instance.label)) a été signée avec un autre Apple ID. Ouvre-la : accepte la demande « Autoriser l'import des données ? » (code \(code)), puis reviens ici. L'import démarre tout seul dès que c'est autorisé."
+                            }
+                        }
+                        Thread.sleep(forTimeInterval: 1.0)
+                    }
+                }
+                if approvalShown {
+                    LCDataTransferJournal.log("import direct: autorisation accordée")
+                    DispatchQueue.main.async {
+                        self.approvalNotice = nil
+                        self.operationLabel = "Import direct (\(instance.label))"
+                    }
+                }
                 let entries = Self.parseLiveManifest(manifestData)
                 guard !entries.isEmpty else {
                     throw NSError(domain: "LCDataTransfer", code: 2,
@@ -1302,6 +1534,8 @@ private final class LCLiveFileDownload: NSObject, URLSessionDataDelegate {
         self.session = session
         var request = URLRequest(url: url)
         request.setValue(token, forHTTPHeaderField: "X-Notes-Token")
+        request.setValue(LCDataTransferEngine.liveClientID(), forHTTPHeaderField: "X-Notes-Client")
+        request.setValue(LCDataTransferEngine.liveInstanceLabel(), forHTTPHeaderField: "X-Notes-Instance")
         session.dataTask(with: request).resume()
         _ = done.wait(timeout: .now() + 6 * 3600 + 60)
         session.finishTasksAndInvalidate()
@@ -1322,7 +1556,9 @@ private final class LCLiveFileDownload: NSObject, URLSessionDataDelegate {
         if statusCode != 200 {
             let message: String
             if statusCode == 401 {
-                message = "L'autre instance a refusé le transfert : le dossier partagé entre les deux Note's n'est pas accessible. Vérifie que les deux viennent du même SideStore/AltStore."
+                message = "L'autre instance a refusé le transfert. Mets-la à jour en 3.9.5 (import entre deux Apple ID différents), ouvre-la, puis réessaie."
+            } else if statusCode == 403 {
+                message = "L'autre instance n'a pas autorisé l'import : relance l'import pour redemander l'autorisation."
             } else if statusCode == 404 {
                 message = "Fichier introuvable sur l'autre instance."
             } else {
@@ -1423,7 +1659,7 @@ struct LCDataTransferSection: View {
                 }
             }
             .disabled(engine.busy || searchingInstances)
-            Text("Sans export : copie TOUTES les données d'une autre Note's ou de LiveContainer ouverte sur cet iPhone (apps invitées, leurs données, tweaks, sauvegardes, notes locales…).")
+            Text("Sans export : copie TOUTES les données d'une autre Note's ou de LiveContainer ouverte sur cet iPhone (apps invitées, leurs données, tweaks, sauvegardes, notes locales…). Si l'autre instance a été signée avec un autre Apple ID, accepte une fois sa demande d'autorisation (code à vérifier).")
                 .font(.footnote)
                 .foregroundColor(.secondary)
             .alert("Annuler l'opération ?", isPresented: $confirmCancel) {
@@ -1457,6 +1693,11 @@ struct LCDataTransferSection: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(noInstanceText)
+            }
+            .alert("Autorisation nécessaire", isPresented: Binding(get: { engine.approvalNotice != nil }, set: { if !$0 { engine.approvalNotice = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(engine.approvalNotice ?? "")
             }
 
             if let sharedCandidate = sharedCandidate {
@@ -1534,7 +1775,10 @@ struct LCDataTransferSection: View {
     }
 
     private func instanceTitle(_ instance: LCLiveTransferInstance) -> String {
-        instance.version.isEmpty ? instance.label : "\(instance.label) — version \(instance.version)"
+        var title = instance.version.isEmpty ? instance.label : "\(instance.label) — version \(instance.version)"
+        let sameName = foundInstances.filter { $0.label == instance.label && $0.version == instance.version }.count
+        if sameName > 1 { title += " (port \(instance.port))" }
+        return title
     }
 
     /// Cherche les autres instances qui tournent sur cet iPhone (serveur local

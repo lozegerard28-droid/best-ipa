@@ -20,6 +20,7 @@ struct LCTabView: View {
     @Environment(\.scenePhase) var scenePhase
 
     @ObservedObject private var security = NotesSecurityManager.shared
+    @ObservedObject private var transferApproval = LCLiveTransferApproval.shared
     @StateObject var downloadHelper = DownloadHelper()
     @State var shouldToggleMainWindowOpen = false
     @State private var didRunDiagnosticsAfterUnlock = false
@@ -84,6 +85,20 @@ struct LCTabView: View {
             }
         } message: {
             Text(errorInfo)
+        }
+        // Import direct depuis une autre Note's signée avec un autre Apple ID :
+        // l'accord est demandé ici, une seule fois par instance demandeuse.
+        .alert("Autoriser l'import des données ?", isPresented: Binding(get: { transferApproval.pending != nil }, set: { presented in
+            if !presented, let pending = transferApproval.pending { transferApproval.deny(pending) }
+        }), presenting: transferApproval.pending) { request in
+            Button("Refuser", role: .cancel) {
+                transferApproval.deny(request)
+            }
+            Button("Autoriser l'import") {
+                transferApproval.approve(request)
+            }
+        } message: { request in
+            Text("\(request.label) demande à copier TOUTES les données de cette instance : apps invitées et leurs données, notes, réglages.\n\nElle est signée avec un autre Apple ID que celui-ci. Code : \(request.code). Autorise seulement si tu viens de lancer l'import dans l'autre instance et que le code \(request.code) y est affiché.")
         }
         .sheet(isPresented: $crashReportShow) {
             NavigationView {

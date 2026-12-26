@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.4"
+    static let currentFeatureVersion = "3.9.5"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,8 +553,8 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "externaldrive.fill.badge.timemachine", color: .blue, title: "Sauvegarde et restauration fiabilisées",
-                detail: "Correctif majeur : l'export rangeait les données privées dans un mauvais chemin (« Documents/ocuments/… » au lieu de « Documents/… »). L'import ne restaurait donc que le dossier partagé entre variants (les « shared apps ») ; les apps invitées, leurs données, les tweaks et les sauvegardes n'arrivaient pas au bon endroit. L'export écrit maintenant les bons chemins, et l'import répare aussi les anciennes sauvegardes déjà créées (rien à réexporter) ; le dossier « Documents/ocuments » laissé par l'ancien import est supprimé. L'import couvre désormais TOUTES les données : Documents, dossier partagé et Application Support (notes locales, fonds d'écran, cartes hors ligne, coffre de sécurité) ; les sauvegardes et la corbeille (.Trash) ne sont plus incluses ni restaurées, ce qui allège fortement le .zip (environ 12 Go en moins sur une sauvegarde de 18 Go). Nouveau bouton « Importer directement depuis une autre instance » : copie toutes les données d'une autre Note's ou de LiveContainer ouverte sur l'iPhone, fichier par fichier, sans export .zip (l'autre instance doit rester ouverte en arrière-plan ; reprise automatique, espace libre vérifié). Enfin, une confirmation est demandée avant d'annuler une opération en cours.")
+        Feature(icon: "person.2.fill", color: .orange, title: "Import direct entre deux Apple ID",
+                detail: "L'import direct depuis une autre instance échouait quand elle avait été signée avec un autre Apple ID : chaque Apple ID a son propre dossier partagé entre apps, donc le jeton de transfert n'était pas le même et l'autre instance refusait la copie. Désormais, toutes les Note's ouvertes sur l'iPhone sont détectées (signées avec un autre Apple ID ou re-signées avec un autre bundle id). À la première demande, l'autre instance affiche « Autoriser l'import des données ? » avec un code à 4 caractères à vérifier ; l'accord est mémorisé pour cette instance et l'import démarre tout seul. Même Apple ID : rien à autoriser, comme avant. Les deux instances doivent être en 3.9.5 ou plus.")
     ]
 
     var body: some View {

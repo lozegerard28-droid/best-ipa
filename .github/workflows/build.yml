@@ -828,13 +828,38 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.9.4" or str(info.get("CFBundleVersion")) != "303":
+          info_ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if info_ver < (3, 9, 4) or int(str(info.get("CFBundleVersion", "0"))) < 303:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.9.4" or str(helper_info.get("CFBundleVersion")) != "303":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 9, 4) or int(str(helper_info.get("CFBundleVersion", "0"))) < 303:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.9.4 OK — import direct entre instances, export corrige, toutes les donnees, confirmation d annulation, version 3.9.4/303")
+          print("guard 3.9.4 OK — import direct entre instances, export corrige, toutes les donnees, confirmation d annulation, version >= 3.9.4/303")
+          PYEOF
+
+      - name: Guard — 3.9.5 (import direct entre deux Apple ID differents, detection de toutes les instances, autorisation unique)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"X-Notes-Client", b"x-notes-client", b"X-Notes-Instance", b"notes.liveTransfer.clientID", b"notes.liveTransfer.approvedClients", b"pairing_required", "Autoriser l'import des données ?".encode(), "Autoriser l'import".encode(), "L'import démarre tout seul dès que c'est autorisé.".encode(), b"demande \xc3\xa0 copier TOUTES les donn"):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.5 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Sauvegarde et restauration fiabilisées".encode(), "le dossier partagé entre les deux Note's n'est pas accessible".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.9.5" or str(info.get("CFBundleVersion")) != "304":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.9.5" or str(helper_info.get("CFBundleVersion")) != "304":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.9.5 OK — import direct entre deux Apple ID differents, detection de toutes les instances, autorisation unique, version 3.9.5/304")
           PYEOF
 
       - name: Upload Artifact
