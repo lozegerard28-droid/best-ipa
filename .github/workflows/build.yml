@@ -796,7 +796,7 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("journal.txt".encode(), "import: copie terminée".encode(), "la copie du fichier dans l'app utilise maintenant un seul tampon".encode(), "extraction: terminée (fatale=".encode()):
+          for marker in ("journal.txt".encode(), "import: copie terminée".encode(), "la copie du fichier dans l'app utilise maintenant un seul tampon".encode(), b"LCSetTraceFile", b"export: fini (code=", b"export fin: %@ (erreur=%d)"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.9.3 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("L'export et l'import de toutes les données".encode(),):
