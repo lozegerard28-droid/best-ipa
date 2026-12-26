@@ -1359,3 +1359,10 @@ Agent: A
 - **Fix** : `var stage = gui.innerWindowStage;` re-lu APRÈS chaque `createWindow` (3 fenêtres triche) — les boutons sont créés sur le stage courant, au milieu du cycle de layout.
 - **Validé visuellement dans le harnais** (captures) : menu Triche avec Habitants/Ressources visibles pleine largeur ; ajout de 42 habitants (3→45, HUD à jour) ; Tout cocher 9/9 ; ajout 1234 sur chaque ressource cochée (Pierre 7→1241 etc.) ; saisie clavier visible ; scroll natif OK.
 - Deploys : anonymousdev-1 `1f4a9adb`, calcul-ette `5958650d` (stages reconstruits à l'identique après purge /tmp ; calcul-ette = site-jalon « version retirée » reproduit à l'octet près). Routes tête/-1.0.72 ; rétention 1.0.71/70/69/66. Outil : /home/user/tf2_build_v6.py. node --check vert (build + live).
+
+## TF2 1.0.73 — limite d'habitants + aperçu en direct + clavier anti-zoom (Agent A, 26/12)
+- **Limite d'habitants** (3ᵉ bouton du menu Triche) : fenêtre native avec gui_NumberSelectControl (le composant « limite de population » du jeu) + boutons Illimité / 10000 / 3000 (défaut). Utilise le mécanisme OFFICIEL du jeu : city.simulation.babyMaker.softPopLimit + Settings.unlockSecretCode("unlimitedPop") (le même que le code secret natif « maximum lag » du développeur) — la limite par défaut est 3000, le maximum UI du développeur est 15000, le code illimité monte à 99 999 999. Sauvegardé par le jeu (saveDefinition softPopLimit).
+- **Aperçu en direct** pendant la frappe (gui_TextElement natif, insensible au zoom) : Habitants « Aperçu : 3 → 253 (+250) » ; Ressources « +1234 sur 5 ressource(s) — total +6170 ».
+- **Anti-zoom iOS** : champ de saisie forcé ≥16px (l'auto-zoom Safari ne se déclenche que sous 16px) + inputmode/pattern numériques → plus de zoom/dézoom ni d'interface décalée en saisissant.
+- Validé visuellement en harnais (captures) : Illimité → « Limite actuelle : 99999999 » ; aperçu « 3 → 253 (+250) » pendant la frappe ; champ 30px ; menu 3 boutons.
+- Deploys : anonymousdev-1 `628a4b0e`, calcul-ette `4b952411`. Routes tête/-1.0.73 ; rétention 1.0.72/71/70/69/66. node --check vert (build + live). Outil : /home/user/tf2_build_v7.py.

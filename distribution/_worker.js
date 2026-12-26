@@ -225,7 +225,9 @@ const RELEASE_FILES = {
   "/blockblast.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/blockblast.ipa",
   "/the-final-earth-2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.72.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.73.ipa",
+  "/the-final-earth-2-1.0.73.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.73.ipa",
   "/the-final-earth-2-1.0.72.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.72.ipa",
   "/the-final-earth-2-1.0.71.ipa":

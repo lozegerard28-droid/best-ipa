@@ -1264,12 +1264,21 @@
       "bundleIdentifier": "com.FlorianVanStrien.TheFinalEarth2",
       "developerName": "anonymousdev-1",
       "subtitle": "Cité de science-fiction verticale — débloqué.",
-      "localizedDescription": "**The Final Earth 2 1.0.72 (adfree v3 + Triche) — 100 % hors ligne (26/12)**\n\n• **Menu Triche entièrement corrigé et testé** : boutons bien visibles, saisie clavier visible, scroll OK\n• **Habitants** : tape la quantité → Ajouter (compteur en direct)\n• **Ressources** : 9 cases à cocher + Tout cocher/décocher + quantité ajoutée à chacune (valeurs en direct)\n• Style 100 % natif • Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
+      "localizedDescription": "**The Final Earth 2 1.0.73 (adfree v3 + Triche+) — 100 % hors ligne (26/12)**\n\n• **NOUVEAU : Limite d'habitants** (bouton du menu Triche) — Illimité / 10000 / 3000 ou au chiffre près, via le mécanisme natif du jeu\n• **NOUVEAU : aperçu en direct** pendant la frappe (« 3 → 253 (+250) », « +1234 sur 5 ressources ») — plus besoin de deviner\n• **Clavier numérique** dans les champs de quantité (plus de zoom/dézoom de l'interface en saisissant)\n• Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
       "iconURL": "https://anonymousdev-1.pages.dev/thefinalearth2-icon.png",
       "tintColor": "#27AE60",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
+        {
+          "version": "1.0.73",
+          "buildVersion": "1.0.73",
+          "date": "2026-12-26",
+          "localizedDescription": "**The Final Earth 2 1.0.73 (adfree v3 + Triche+) — 100 % hors ligne (26/12)**\n\n• **NOUVEAU : Limite d'habitants** (bouton du menu Triche) — Illimité / 10000 / 3000 ou au chiffre près, via le mécanisme natif du jeu\n• **NOUVEAU : aperçu en direct** pendant la frappe (« 3 → 253 (+250) », « +1234 sur 5 ressources ») — plus besoin de deviner\n• **Clavier numérique** dans les champs de quantité (plus de zoom/dézoom de l'interface en saisissant)\n• Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
+          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.73.ipa",
+          "size": 24985748,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "1.0.72",
           "buildVersion": "1.0.72",
@@ -1316,12 +1325,12 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "1.0.72",
+      "version": "1.0.73",
       "versionDate": "2026-12-26T16:54:55Z",
       "versionDescription": "The Final Earth 2 1.0.67 — adfree, hors ligne, premium débloqué.",
       "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
-      "size": 24984818,
-      "buildVersion": "1.0.72",
+      "size": 24985748,
+      "buildVersion": "1.0.73",
       "date": "2026-12-26"
     },
     {
