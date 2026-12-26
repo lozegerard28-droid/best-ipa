@@ -1327,3 +1327,10 @@ Agent: A
 - La publication ST 4.6.8 (adfree8) a de nouveau ramené TF2 à 1.0.69 côté live (4ᵉ écrasement concurrent). Union reconstituée : TF2 1.0.70 (menu Triche natif) + TW 1.31.7 (IPA d'origine) + ST 4.6.8 (adfree8) + Note's 3.9.3 — 12 apps, apps.json = apps-calcul-ette.json.
 - Worker : tête TF2 + /-1.0.70 → adfree3-1.0.70 ; routes ST adfree8-214 et TW 1.31.7 (IPA d'origine) conservées ; rétention TF2 1.0.69/68/67/66 conservée.
 - Déploiements des 2 projets avec l'état union. Coordination : toujours git fetch + partir du main courant avant d'éditer apps.json/_worker.js.
+
+## TF2 1.0.71 — menu Triche : correctifs d'affichage (Agent A, 26/12)
+- Retour owner sur 1.0.70 : boutons du menu Triche présents mais invisibles (clic à tâtons) ; look/centrage à améliorer.
+- Cause : les gui_TextButton du menu n'étaient passés par AUCUN déclencheur de layout (le constructeur appelle setText(text,false) → pas de propagation updateSize → NinePatch jamais positionné). Les rows de ressources passaient parce que des TextElements ajoutés après déclenchaient la chaîne.
+- Fix (pattern canonique du jeu, cf. gui_GameMenu wishlist/upgrade_premium) : boutons « Habitants »/« Ressources »/« Triche » directs dans windowInner + fillWidth() (pleine largeur, texte centré) ; gui.windowInner.updateSize() en fin de chaque fenêtre triche (repositionnement récursif garanti) ; valeurs/compteurs en direct via textUpdateFunction (plus de réouverture après « Ajouter »).
+- Base inchangée : 1.0.66 octet-pour-octet (binaire/frameworks/bundles), correctifs v3 (config.xml sans AdMob, GAD ID conservé + mesure retardée, -ATS, shim pub, ErrorReporter no-op). node --check vert (build + live). 186 entrées, 24 984 811 o.
+- Routes : tête + -1.0.71 → adfree3-1.0.71 ; rétention -1.0.70/69/68/67/66. Deploys des 2 projets. Outil : /home/user/tf2_build_v5.py.
