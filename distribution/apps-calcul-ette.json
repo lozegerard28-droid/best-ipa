@@ -1264,12 +1264,21 @@
       "bundleIdentifier": "com.FlorianVanStrien.TheFinalEarth2",
       "developerName": "anonymousdev-1",
       "subtitle": "Cité de science-fiction verticale — débloqué.",
-      "localizedDescription": "**The Final Earth 2 1.0.71 (adfree v3 + Triche) — 100 % hors ligne (26/12)**\n\n• **Menu Triche amélioré** : boutons pleine largeur bien visibles et centrés, valeurs mises à jour en direct\n• **Habitants** : entre une quantité, elles s'ajoutent à ta population\n• **Ressources** : coche les ressources (9), boutons Tout cocher / Tout décocher, quantité ajoutée à chacune\n• Style 100 % natif • Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
+      "localizedDescription": "**The Final Earth 2 1.0.72 (adfree v3 + Triche) — 100 % hors ligne (26/12)**\n\n• **Menu Triche entièrement corrigé et testé** : boutons bien visibles, saisie clavier visible, scroll OK\n• **Habitants** : tape la quantité → Ajouter (compteur en direct)\n• **Ressources** : 9 cases à cocher + Tout cocher/décocher + quantité ajoutée à chacune (valeurs en direct)\n• Style 100 % natif • Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
       "iconURL": "https://anonymousdev-1.pages.dev/thefinalearth2-icon.png",
       "tintColor": "#27AE60",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
+        {
+          "version": "1.0.72",
+          "buildVersion": "1.0.72",
+          "date": "2026-12-26",
+          "localizedDescription": "**The Final Earth 2 1.0.72 (adfree v3 + Triche) — 100 % hors ligne (26/12)**\n\n• **Menu Triche entièrement corrigé et testé** : boutons bien visibles, saisie clavier visible, scroll OK\n• **Habitants** : tape la quantité → Ajouter (compteur en direct)\n• **Ressources** : 9 cases à cocher + Tout cocher/décocher + quantité ajoutée à chacune (valeurs en direct)\n• Style 100 % natif • Zéro pub / zéro télémétrie • Premium débloqué • Mode avion OK",
+          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.72.ipa",
+          "size": 24984818,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "1.0.71",
           "buildVersion": "1.0.71",
@@ -1307,12 +1316,12 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "1.0.71",
+      "version": "1.0.72",
       "versionDate": "2026-12-26T16:54:55Z",
       "versionDescription": "The Final Earth 2 1.0.67 — adfree, hors ligne, premium débloqué.",
       "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
-      "size": 24984811,
-      "buildVersion": "1.0.71",
+      "size": 24984818,
+      "buildVersion": "1.0.72",
       "date": "2026-12-26"
     },
     {
