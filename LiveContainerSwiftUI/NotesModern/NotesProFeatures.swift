@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.3"
+    static let currentFeatureVersion = "3.9.4"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -554,7 +554,7 @@ struct NotesWhatsNewView: View {
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
         Feature(icon: "externaldrive.fill.badge.timemachine", color: .blue, title: "Sauvegarde et restauration fiabilisées",
-                detail: "Nouveau correctif pour l'import d'une grosse sauvegarde .zip qui fermait encore l'app vers 60 % : la copie du fichier dans l'app utilise maintenant un seul tampon réutilisé (lecture et écriture POSIX), sans blocs de 4 Mo qui s'accumulaient en mémoire. L'export et l'extraction gardent les protections de la 3.9.2 (mémoire libérée au fur et à mesure, espace libre vérifié, liens symboliques restaurés tels quels). Un journal est écrit dans le dossier « Sauvegardes » (journal.txt) : il note chaque étape, la mémoire utilisée et les dernières entrées extraites. Si l'app se ferme encore, ce journal dit exactement où.")
+                detail: "Correctif majeur : l'export rangeait les données privées dans un mauvais chemin (« Documents/ocuments/… » au lieu de « Documents/… »). L'import ne restaurait donc que le dossier partagé entre variants (les « shared apps ») ; les apps invitées, leurs données, les tweaks et les sauvegardes n'arrivaient pas au bon endroit. L'export écrit maintenant les bons chemins, et l'import répare aussi les anciennes sauvegardes déjà créées (rien à réexporter) ; le dossier « Documents/ocuments » laissé par l'ancien import est supprimé. L'import couvre désormais TOUTES les données : Documents, dossier partagé et Application Support (notes locales, fonds d'écran, cartes hors ligne, coffre de sécurité) ; les sauvegardes et la corbeille (.Trash) ne sont plus incluses ni restaurées, ce qui allège fortement le .zip (environ 12 Go en moins sur une sauvegarde de 18 Go). Nouveau bouton « Importer directement depuis une autre instance » : copie toutes les données d'une autre Note's ou de LiveContainer ouverte sur l'iPhone, fichier par fichier, sans export .zip (l'autre instance doit rester ouverte en arrière-plan ; reprise automatique, espace libre vérifié). Enfin, une confirmation est demandée avant d'annuler une opération en cours.")
     ]
 
     var body: some View {

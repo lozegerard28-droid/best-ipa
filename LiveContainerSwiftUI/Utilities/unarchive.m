@@ -71,6 +71,89 @@ static void lc_trace(NSString *fmt, ...) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Relative path / exclusions shared by export and import.
+// ---------------------------------------------------------------------------
+
+/// Relative path of `filePath` under `srcPath`. NSDirectoryEnumerator may
+/// return URLs with the symlink resolved ("/private/var/mobile/…") while the
+/// source URL still reads "/var/mobile/…". Subtracting srcPath.length from
+/// such a path shifted the text and produced "Documents/ocuments/…" entries,
+/// so the private data was archived under the wrong prefix and a restored
+/// backup landed in Documents/ocuments/… instead of Documents.
+static NSString *LCRelativeToSource(NSString *filePath, NSString *srcPath) {
+    if (filePath.length == 0 || srcPath.length == 0) return @"";
+    NSMutableArray<NSString *> *bases = [NSMutableArray arrayWithObject:srcPath];
+    NSString *standardized = [srcPath stringByStandardizingPath];
+    if (standardized.length && ![bases containsObject:standardized]) [bases addObject:standardized];
+    NSString *resolved = [srcPath stringByResolvingSymlinksInPath];
+    if (resolved.length && ![bases containsObject:resolved]) [bases addObject:resolved];
+    for (int pass = 0; pass < 2; pass++) {
+        NSString *candidate = (pass == 0) ? filePath : [filePath stringByResolvingSymlinksInPath];
+        for (NSString *rawBase in bases) {
+            NSString *base = [rawBase hasSuffix:@"/"] ? [rawBase substringToIndex:rawBase.length - 1] : rawBase;
+            if (base.length == 0) continue;
+            if ([candidate isEqualToString:base]) return @"";
+            if (candidate.length > base.length + 1 && [candidate hasPrefix:base]
+                && [candidate characterAtIndex:base.length] == '/') {
+                return [candidate substringFromIndex:base.length + 1];
+            }
+        }
+    }
+    return @"";
+}
+
+/// Same exclusions as the app: caches/temp junk anywhere, and the backup
+/// folder / trash at the top level of a root (no backup of a backup).
+static BOOL LCIsExcludedRelativePath(NSString *rel) {
+    NSArray<NSString *> *components = [rel pathComponents];
+    NSString *first = components.firstObject;
+    if ([first isEqualToString:@"Sauvegardes"] || [first isEqualToString:@".Trash"]) return YES;
+    for (NSString *component in components) {
+        if ([component isEqualToString:@"Caches"]
+            || [component isEqualToString:@"tmp"]
+            || [component isEqualToString:@".DS_Store"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+/// Archives built by 3.9.3 and earlier (on devices where /var is reported as
+/// /private/var) stored the private Documents tree under
+/// "Documents/ocuments/…". Rewrite that legacy prefix while extracting so an
+/// existing backup can be imported again without exporting it anew.
+static NSString *LCNormalizeExtractName(NSString *name) {
+    static NSArray<NSString *> *mangled = nil;
+    static NSArray<NSString *> *fixed = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        mangled = @[@"Documents/ocuments/", @"Group/Documents/ocuments/"];
+        fixed = @[@"Documents/", @"Group/Documents/"];
+    });
+    for (NSUInteger i = 0; i < mangled.count; i++) {
+        if ([name hasPrefix:mangled[i]]) {
+            return [fixed[i] stringByAppendingString:[name substringFromIndex:mangled[i].length]];
+        }
+    }
+    if ([name isEqualToString:@"Documents/ocuments"]) return @"Documents";
+    if ([name isEqualToString:@"Group/Documents/ocuments"]) return @"Group/Documents";
+    return name;
+}
+
+/// Entries that are never restored: the backup folder and the trash at the
+/// top level of a root (an old archive can carry a multi-GB nested backup there).
+static BOOL LCIsSkippedImportName(NSString *name) {
+    NSArray<NSString *> *prefixes = @[@"Documents/", @"Group/Documents/", @"AppSupport/"];
+    for (NSString *prefix in prefixes) {
+        if (![name hasPrefix:prefix]) continue;
+        NSString *rest = [name substringFromIndex:prefix.length];
+        if ([rest isEqualToString:@"Sauvegardes"] || [rest hasPrefix:@"Sauvegardes/"]) return YES;
+        if ([rest isEqualToString:@".Trash"] || [rest hasPrefix:@".Trash/"]) return YES;
+    }
+    return NO;
+}
+
 static int
 copy_data(struct archive *ar, struct archive *aw, NSProgress *progress)
 {
@@ -220,27 +303,17 @@ int LCArchiveDirectories(NSArray<NSURL*>* sourceURLs,
             [fileURL getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:nil];
             [fileURL getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil];
 
-            NSString *rel = [fileURL.path substringFromIndex:src.path.length];
-            if (rel.length > 0 && [rel hasPrefix:@"/"]) rel = [rel substringFromIndex:1];
-            NSString *entryName = (prefix.length > 0 && rel.length > 0)
+            NSString *rel = LCRelativeToSource(fileURL.path, src.path);
+            if (rel.length == 0) continue; // root itself or unknown prefix
+            NSString *entryName = (prefix.length > 0)
                 ? [prefix stringByAppendingPathComponent:rel]
-                : (rel.length > 0 ? rel : prefix);
+                : rel;
             if (entryName.length == 0) continue; // skip the source root itself
 
-            // Skip regenerable junk (caches, temp files) anywhere, and our own
-            // backup folder at the top level: huge speed win, and it prevents
-            // nested backups.
-            NSArray *relComponents = [rel pathComponents];
-            BOOL excluded = [relComponents.firstObject isEqualToString:@"Sauvegardes"];
-            if (!excluded) {
-                for (NSString *component in relComponents) {
-                    if ([component isEqualToString:@"Caches"]
-                        || [component isEqualToString:@"tmp"]
-                        || [component isEqualToString:@".DS_Store"]) {
-                        excluded = YES; break;
-                    }
-                }
-            }
+            // Skip regenerable junk (caches, temp files) anywhere, and our
+            // backup folder / trash at the top level: huge speed win, and it
+            // prevents nested backups.
+            BOOL excluded = LCIsExcludedRelativePath(rel);
             if (excluded) {
                 if (isDir.boolValue && !isLink.boolValue) [enumerator skipDescendants];
                 continue;
@@ -481,27 +554,17 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
                 [fileURL getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:nil];
                 [fileURL getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil];
 
-                NSString *rel = [fileURL.path substringFromIndex:src.path.length];
-                if (rel.length > 0 && [rel hasPrefix:@"/"]) rel = [rel substringFromIndex:1];
-                NSString *entryName = (prefix.length > 0 && rel.length > 0)
+                NSString *rel = LCRelativeToSource(fileURL.path, src.path);
+                if (rel.length == 0) continue; // root itself or unknown prefix
+                NSString *entryName = (prefix.length > 0)
                     ? [prefix stringByAppendingPathComponent:rel]
-                    : (rel.length > 0 ? rel : prefix);
+                    : rel;
                 if (entryName.length == 0) continue; // skip the source root itself
 
-                // Skip regenerable junk (caches, temp files) anywhere, and our own
-                // backup folder at the top level: huge speed win, and it prevents
-                // nested backups.
-                NSArray *relComponents = [rel pathComponents];
-                BOOL excluded = [relComponents.firstObject isEqualToString:@"Sauvegardes"];
-                if (!excluded) {
-                    for (NSString *component in relComponents) {
-                        if ([component isEqualToString:@"Caches"]
-                            || [component isEqualToString:@"tmp"]
-                            || [component isEqualToString:@".DS_Store"]) {
-                            excluded = YES; break;
-                        }
-                    }
-                }
+                // Skip regenerable junk (caches, temp files) anywhere, and our
+                // backup folder / trash at the top level: huge speed win, and it
+                // prevents nested backups.
+                BOOL excluded = LCIsExcludedRelativePath(rel);
                 if (excluded) {
                     if (isDir.boolValue && !isLink.boolValue) [enumerator skipDescendants];
                     continue;
@@ -639,6 +702,10 @@ int LCArchiveUncompressedSize(NSString *archivePath, unsigned long long *totalSi
             archive_read_free(a);
             return 1;
         }
+        const char *nameC = archive_entry_pathname(entry);
+        NSString *entryName = nameC ? [NSString stringWithUTF8String:nameC] : nil;
+        if (entryName) entryName = LCNormalizeExtractName(entryName);
+        if (entryName && LCIsSkippedImportName(entryName)) continue;
         la_int64_t size = archive_entry_size(entry);
         if (size > 0) *totalSize += (unsigned long long)size;
     }
@@ -696,7 +763,12 @@ int extractResumableCancellable(NSString *fileToExtract,
             lc_trace(@"extraction: archive illisible (code %d)", r);
             return 1;
         }
-        total += archive_entry_size(entry);
+        const char *nameC = archive_entry_pathname(entry);
+        NSString *countName = nameC ? [NSString stringWithUTF8String:nameC] : nil;
+        if (countName) countName = LCNormalizeExtractName(countName);
+        if (!(countName && LCIsSkippedImportName(countName))) {
+            total += archive_entry_size(entry);
+        }
         entryCount++;
     }
     archive_read_close(a);
@@ -768,7 +840,14 @@ int extractResumableCancellable(NSString *fileToExtract,
                 return 2;
             }
 
-            NSString *fullOutputPath = [extractionPath stringByAppendingPathComponent:entryName];
+            NSString *outName = LCNormalizeExtractName(entryName);
+            if (LCIsSkippedImportName(outName)) {
+                // Backup folder / trash: never restored (skips copying a nested
+                // multi-GB backup that the merge excludes anyway).
+                archive_read_data_skip(a);
+                continue;
+            }
+            NSString *fullOutputPath = [extractionPath stringByAppendingPathComponent:outName];
             archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
 
             la_int64_t entrySize = archive_entry_size(entry);

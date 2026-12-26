@@ -13,6 +13,100 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
+import Security
+
+// MARK: - Racines de données (export, import, transfert direct)
+
+/// Emplacement d'une racine de données sauvegardée / transférée. Les mêmes
+/// racines servent à l'export .zip, à l'import et au transfert direct entre
+/// instances : `prefix` est le chemin stocké dans l'archive.
+enum LCDataRoot {
+    case documents
+    case groupDocuments
+    case appSupport
+
+    var prefix: String {
+        switch self {
+        case .documents: return "Documents"
+        case .groupDocuments: return "Group/Documents"
+        case .appSupport: return "AppSupport"
+        }
+    }
+
+    static var appSupportURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? LCPath.docPath.appendingPathComponent("Library/Application Support", isDirectory: true)
+    }
+
+    var url: URL {
+        switch self {
+        case .documents: return LCPath.docPath
+        case .groupDocuments: return LCPath.lcGroupDocPath
+        case .appSupport: return Self.appSupportURL
+        }
+    }
+
+    /// Racines réellement distinctes : Group/Documents est ignoré quand le
+    /// dossier partagé n'existe pas (lcGroupDocPath == Documents).
+    static var all: [LCDataRoot] {
+        var roots: [LCDataRoot] = [.documents]
+        if LCPath.lcGroupDocPath.standardizedFileURL != LCPath.docPath.standardizedFileURL {
+            roots.append(.groupDocuments)
+        }
+        roots.append(.appSupport)
+        return roots
+    }
+
+    /// Chemin relatif de `fileURL` sous `root`. NSDirectoryEnumerator peut
+    /// renvoyer des chemins résolus (« /private/var/… ») alors que la racine
+    /// est « /var/… » : l'ancien calcul par longueur donnait
+    /// « ouments/… » et la sauvegarde partait dans le mauvais dossier.
+    static func relativePath(of fileURL: URL, under root: URL) -> String? {
+        let filePath = fileURL.path
+        var bases = [root.path]
+        let standardized = root.standardizedFileURL.path
+        if !bases.contains(standardized) { bases.append(standardized) }
+        let resolved = root.resolvingSymlinksInPath().path
+        if !bases.contains(resolved) { bases.append(resolved) }
+        for rawBase in bases {
+            let base = rawBase.hasSuffix("/") ? String(rawBase.dropLast()) : rawBase
+            if filePath == base { return "" }
+            if filePath.hasPrefix(base + "/") { return String(filePath.dropFirst(base.count + 1)) }
+        }
+        let resolvedFile = fileURL.resolvingSymlinksInPath().path
+        for rawBase in bases {
+            let base = rawBase.hasSuffix("/") ? String(rawBase.dropLast()) : rawBase
+            if resolvedFile == base { return "" }
+            if resolvedFile.hasPrefix(base + "/") { return String(resolvedFile.dropFirst(base.count + 1)) }
+        }
+        return nil
+    }
+
+    /// Mêmes exclusions que l'export : caches / fichiers temporaires, corbeille
+    /// et dossier des sauvegardes (pour ne pas sauvegarder une sauvegarde).
+    static func isExcluded(_ rel: String) -> Bool {
+        let components = (rel as NSString).pathComponents
+        guard let first = components.first else { return false }
+        if first == "Sauvegardes" || first == ".Trash" { return true }
+        for component in components {
+            if component == "Caches" || component == "tmp" || component == ".DS_Store" { return true }
+        }
+        return false
+    }
+}
+
+/// Autre instance Note's / LiveContainer joignable sur cet iPhone : son
+/// serveur local écoute sur 127.0.0.1 tant que l'app est ouverte (même en
+/// arrière-plan, l'audio silencieux la garde éveillée).
+struct LCLiveTransferInstance: Identifiable, Equatable {
+    let variant: String
+    let label: String
+    let version: String
+    let port: UInt16
+    let canTransfer: Bool
+
+    var id: String { "\(variant)-\(port)" }
+}
 
 // MARK: - Journal de diagnostic (import/export)
 
@@ -149,6 +243,7 @@ final class LCDataTransferEngine: ObservableObject {
         static let started = "started"    // unix time
         static let copyDone = "copyDone"  // import: staging copy complete
         static let merged = "merged"      // import: archive prefixes already merged
+        static let sourceVariant = "sourceVariant" // import direct : variante de l'autre instance
     }
 
     // MARK: - Export
@@ -194,6 +289,91 @@ final class LCDataTransferEngine: ObservableObject {
         LCDataTransferJournal.reset("import (autre app) \(candidate.lastPathComponent)")
         beginOperation(label: "Import (autre app)", type: "import", dest: nil)
         runImport(source: candidate, resuming: false)
+    }
+
+    // MARK: - Transfert direct entre instances (sans export .zip)
+
+    /// Libellé lisible d'une variante (même découpage que le serveur local).
+    static func liveVariantLabel(_ variant: String) -> String {
+        switch variant {
+        case "notes2": return "Note's 2"
+        case "notes3": return "Note's 3"
+        case "livecontainer": return "Note's (LiveContainer)"
+        default: return "Note's"
+        }
+    }
+
+    /// Jeton partagé entre les instances Note's / LiveContainer du même appareil
+    /// (App Group). Généré au premier usage, identique dans toutes les copies.
+    static func liveTransferToken() -> String {
+        let key = "notes.liveTransfer.token"
+        let defaults = LCUtils.appGroupUserDefault
+        if let stored = defaults.string(forKey: key), stored.count >= 16 { return stored }
+        var bytes = [UInt8](repeating: 0, count: 16)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let generated = bytes.map { String(format: "%02x", $0) }.joined()
+        defaults.set(generated, forKey: key)
+        return generated
+    }
+
+    /// Cherche les autres instances qui tournent sur cet iPhone : chaque
+    /// variante écoute sur 127.0.0.1 (8201/8211/8221/8231, +0…7 si le port est
+    /// pris). À lancer sur un fil de fond (bloque jusqu'à ~1 s).
+    static func discoverLiveInstances() -> [LCLiveTransferInstance] {
+        let families: [(variant: String, base: UInt16)] = [
+            ("notes", 8201), ("notes2", 8211), ("notes3", 8221), ("livecontainer", 8231)
+        ]
+        let ownVariant = AutomationServer.variantID
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 0.7
+        config.timeoutIntervalForResource = 1.0
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: config)
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var found: [LCLiveTransferInstance] = []
+        for family in families where family.variant != ownVariant {
+            for offset in 0..<8 {
+                let port = family.base + UInt16(offset)
+                guard let url = URL(string: "http://127.0.0.1:\(port)/health") else { continue }
+                group.enter()
+                session.dataTask(with: url) { data, _, _ in
+                    defer { group.leave() }
+                    guard let data,
+                          let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                          (obj["ok"] as? Bool) == true,
+                          let variant = obj["variant"] as? String,
+                          variant == family.variant,
+                          (obj["server_port"] as? NSNumber)?.intValue == Int(port) else { return }
+                    let instance = LCLiveTransferInstance(variant: variant,
+                                                          label: liveVariantLabel(variant),
+                                                          version: obj["version"] as? String ?? "",
+                                                          port: port,
+                                                          canTransfer: (obj["transfer"] as? Bool) == true)
+                    lock.lock()
+                    if !found.contains(where: { $0.variant == variant }) { found.append(instance) }
+                    lock.unlock()
+                }.resume()
+            }
+        }
+        _ = group.wait(timeout: .now() + 3.0)
+        session.invalidateAndCancel()
+        let order = families.map { $0.variant }
+        return found.sorted {
+            (order.firstIndex(of: $0.variant) ?? 99) < (order.firstIndex(of: $1.variant) ?? 99)
+        }
+    }
+
+    /// Importe TOUTES les données d'une autre instance : son serveur local
+    /// (déjà démarré avec l'app) sert le manifeste puis chaque fichier, écrit
+    /// directement dans nos dossiers (sans archive intermédiaire).
+    func startLiveImport(from instance: LCLiveTransferInstance) {
+        clearOperationArtifacts()
+        LCDataTransferJournal.reset("import direct \(instance.label) \(instance.version)")
+        beginOperation(label: "Import direct (\(instance.label))", type: "importLive", dest: nil)
+        updateOperationState { $0[StateKey.sourceVariant] = instance.variant }
+        runLiveImport(instance: instance)
     }
 
     /// Resume an interrupted operation (called at app launch and when the
@@ -244,6 +424,25 @@ final class LCDataTransferEngine: ObservableObject {
             updateOperationState { $0["attempts"] = attempts + 1 }
             beginOperation(label: "Reprise — Import", type: "import", dest: URL(fileURLWithPath: dest))
             runImport(source: stagingURL, resuming: true)
+        } else if type == "importLive" {
+            // Import direct : aucune copie temporaire à garder. On relance si
+            // l'autre instance est encore joignable ; les fichiers déjà copiés
+            // sont sautés par taille + date.
+            let variant = state[StateKey.sourceVariant] as? String ?? ""
+            clearOperationArtifacts()
+            LCDataTransferJournal.log("reprise import direct (\(variant))")
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let found = Self.discoverLiveInstances().first(where: { $0.variant == variant && $0.canTransfer })
+                DispatchQueue.main.async {
+                    guard let self, let found else {
+                        LCDataTransferJournal.log("reprise import direct abandonnée : autre instance introuvable")
+                        return
+                    }
+                    self.beginOperation(label: "Import direct (\(found.label))", type: "importLive", dest: nil)
+                    self.updateOperationState { $0[StateKey.sourceVariant] = variant }
+                    self.runLiveImport(instance: found)
+                }
+            }
         }
     }
 
@@ -292,15 +491,12 @@ final class LCDataTransferEngine: ObservableObject {
                 // the Documents folder itself: archiving it twice under two
                 // prefixes doubled the backup (size, time and memory). Keep a
                 // single source in that case.
-                let sources: [URL]
-                let prefixes: [String]
-                if LCPath.lcGroupDocPath.standardizedFileURL == LCPath.docPath.standardizedFileURL {
-                    sources = [LCPath.docPath]
-                    prefixes = ["Documents"]
-                } else {
-                    sources = [LCPath.docPath, LCPath.lcGroupDocPath]
-                    prefixes = ["Documents", "Group/Documents"]
-                }
+                // Mêmes racines que l'import et le transfert direct : Documents,
+                // dossier partagé entre variants (s'il existe) et Application
+                // Support (notes locales, fonds d'écran, cartes, coffre…).
+                let roots = LCDataRoot.all
+                let sources = roots.map { $0.url }
+                let prefixes = roots.map { $0.prefix }
                 var total: Int64 = 0
                 for source in sources {
                     total += Self.directorySize(source)
@@ -458,10 +654,7 @@ final class LCDataTransferEngine: ObservableObject {
 
                 // Only relative prefixes are stored in the archive, so a backup
                 // made on the old bundle imports into the new bundle as-is.
-                let targets: [(String, URL)] = [
-                    ("Documents", LCPath.docPath),
-                    ("Group/Documents", LCPath.lcGroupDocPath),
-                ]
+                let targets: [(String, URL)] = LCDataRoot.all.map { ($0.prefix, $0.url) }
                 for (prefix, destination) in targets {
                     if self.isCancelled {
                         DispatchQueue.main.async {
@@ -486,6 +679,7 @@ final class LCDataTransferEngine: ObservableObject {
                                   userInfo: [NSLocalizedDescriptionKey: "Aucune donnée connue trouvée dans ce fichier de sauvegarde."])
                 }
                 LCDataTransferJournal.log("import: fusion terminée")
+                self.removeLegacyMangledFolder()
             } catch {
                 errorText = Self.friendlyMessage(for: error)
                 LCDataTransferJournal.log("import: échec — \(errorText ?? "")")
@@ -596,10 +790,8 @@ final class LCDataTransferEngine: ObservableObject {
                     enumerator.skipDescendants()
                     return false
                 }
-                let relative = String(fileURL.path.dropFirst(url.path.count))
-                let components = (relative as NSString).pathComponents
-                let excluded = components.first == "Sauvegardes"
-                    || components.contains(where: { $0 == "Caches" || $0 == "tmp" || $0 == ".DS_Store" })
+                guard let relative = LCDataRoot.relativePath(of: fileURL, under: url) else { return false }
+                let excluded = LCDataRoot.isExcluded(relative)
                 if excluded {
                     if values?.isDirectory == true { enumerator.skipDescendants() }
                     return false
@@ -807,6 +999,381 @@ final class LCDataTransferEngine: ObservableObject {
         }
         return skipped
     }
+
+    // MARK: - Transfert direct : import de toutes les données de l'autre instance
+
+    private struct LiveEntry {
+        let path: String
+        let type: String   // "f" fichier, "d" dossier, "l" lien symbolique
+        let size: Int64
+        let mtime: Int64
+        let link: String
+    }
+
+    private static func authorizedRequest(urlString: String, token: String, timeout: TimeInterval) -> URLRequest {
+        var request = URLRequest(url: URL(string: urlString) ?? URL(fileURLWithPath: "/"))
+        request.timeoutInterval = timeout
+        request.setValue(token, forHTTPHeaderField: "X-Notes-Token")
+        return request
+    }
+
+    /// Requête synchrone (appelée depuis un fil de fond).
+    private static func fetchSync(_ request: URLRequest) throws -> Data {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = request.timeoutInterval
+        config.timeoutIntervalForResource = request.timeoutInterval
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: config)
+        let semaphore = DispatchSemaphore(value: 0)
+        var resultData: Data?
+        var resultError: Error?
+        var status = 0
+        session.dataTask(with: request) { data, response, error in
+            resultData = data
+            resultError = error
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            semaphore.signal()
+        }.resume()
+        _ = semaphore.wait(timeout: .now() + request.timeoutInterval + 5)
+        session.finishTasksAndInvalidate()
+        if let resultError { throw resultError }
+        guard status == 200 else {
+            let message: String
+            switch status {
+            case 404: message = "L'autre instance n'a pas le transfert direct (mets-la à jour en 3.9.4 ou plus)."
+            case 401: message = "L'autre instance a refusé le transfert : le dossier partagé entre les deux Note's n'est pas accessible. Vérifie que les deux viennent du même SideStore/AltStore."
+            default: message = "Réponse inattendue de l'autre instance (code \(status))."
+            }
+            let code = status == 404 ? 404 : (status == 401 ? 401 : 7)
+            throw NSError(domain: "LCDataTransfer", code: code, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        return resultData ?? Data()
+    }
+
+    private static func parseLiveManifest(_ data: Data) -> [LiveEntry] {
+        var entries: [LiveEntry] = []
+        entries.reserveCapacity(16384)
+        for line in data.split(separator: 0x0A) {
+            if line.isEmpty { continue }
+            autoreleasepool {
+                guard let obj = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
+                      let path = obj["p"] as? String else { return }
+                let type = obj["t"] as? String ?? "f"
+                let size = (obj["s"] as? NSNumber)?.int64Value ?? 0
+                let mtime = (obj["m"] as? NSNumber)?.int64Value ?? 0
+                let link = obj["k"] as? String ?? ""
+                entries.append(LiveEntry(path: path, type: type, size: size, mtime: mtime, link: link))
+            }
+        }
+        return entries
+    }
+
+    /// Destination locale d'une entrée du manifeste (« Documents/… »,
+    /// « Group/Documents/… », « AppSupport/… »), nil si interdite ou exclue.
+    private static func liveDestination(forEntryPath path: String) -> URL? {
+        for root in LCDataRoot.all {
+            let prefix = root.prefix + "/"
+            guard path.hasPrefix(prefix) else { continue }
+            let rel = String(path.dropFirst(prefix.count))
+            if rel.isEmpty { return nil }
+            let comps = rel.split(separator: "/", omittingEmptySubsequences: false)
+            if comps.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) { return nil }
+            if LCDataRoot.isExcluded(rel) { return nil }
+            return root.url.appendingPathComponent(rel)
+        }
+        return nil
+    }
+
+    private static func liveFileURL(base: String, entryPath: String) -> URL {
+        var components = URLComponents(string: base + "/transfer/file")
+        components?.queryItems = [URLQueryItem(name: "path", value: entryPath)]
+        return components?.url ?? URL(fileURLWithPath: "/")
+    }
+
+    private func runLiveImport(instance: LCLiveTransferInstance) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let fm = FileManager.default
+            var errorText: String?
+            var wasCancelled = false
+            var copiedFiles = 0
+            var copiedBytes: Int64 = 0
+            var skippedFiles = 0
+            var failedFiles = 0
+            let base = "http://127.0.0.1:\(instance.port)"
+            let token = Self.liveTransferToken()
+
+            do {
+                LCDataTransferJournal.log("import direct: connexion à \(instance.label) \(instance.version) (port \(instance.port))")
+                let request = Self.authorizedRequest(urlString: base + "/transfer/manifest", token: token, timeout: 90)
+                let manifestData = try Self.fetchSync(request)
+                let entries = Self.parseLiveManifest(manifestData)
+                guard !entries.isEmpty else {
+                    throw NSError(domain: "LCDataTransfer", code: 2,
+                                  userInfo: [NSLocalizedDescriptionKey: "L'autre instance (\(instance.label)) n'a envoyé aucune donnée."])
+                }
+                let totalBytes = entries.reduce(Int64(0)) { $0 + max($1.size, 0) }
+                let maxFile = entries.map { max($0.size, 0) }.max() ?? 0
+                let free = Self.availableCapacity()
+                let needed = UInt64(max(totalBytes + maxFile, 0))
+                let margin: UInt64 = 150 * 1024 * 1024
+                if free > 0, needed + margin > free {
+                    throw NSError(domain: "LCDataTransfer", code: 4,
+                                  userInfo: [NSLocalizedDescriptionKey: "Espace libre insuffisant pour l'import direct : il faut environ \(Self.formatBytes(needed)), il reste \(Self.formatBytes(free)). Libère de l'espace puis réessaie."])
+                }
+                LCDataTransferJournal.log("import direct: \(entries.count) entrées, \(Self.formatBytes(UInt64(max(totalBytes, 0)))) au total, \(Self.formatBytes(free)) libres")
+                let progress = Progress(totalUnitCount: max(totalBytes, 1))
+                DispatchQueue.main.async { self.liveProgress = progress }
+
+                var nextLog: Int64 = 256 * 1024 * 1024
+                for entry in entries {
+                    if self.isCancelled {
+                        wasCancelled = true
+                        break
+                    }
+                    do {
+                        try autoreleasepool {
+                            guard let dst = Self.liveDestination(forEntryPath: entry.path) else { return }
+                            let parent = dst.deletingLastPathComponent()
+                            if entry.type == "d" {
+                                if !fm.fileExists(atPath: dst.path) {
+                                    try fm.createDirectory(at: dst, withIntermediateDirectories: true)
+                                }
+                                return
+                            }
+                            try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+                            if entry.type == "l" {
+                                if let existing = try? fm.destinationOfSymbolicLink(atPath: dst.path), existing == entry.link { return }
+                                if fm.fileExists(atPath: dst.path) || (try? fm.destinationOfSymbolicLink(atPath: dst.path)) != nil {
+                                    try? fm.removeItem(at: dst)
+                                }
+                                try fm.createSymbolicLink(atPath: dst.path, withDestinationPath: entry.link)
+                                copiedFiles += 1
+                                return
+                            }
+                            // Fichier déjà présent à l'identique (taille + date) : rien à faire.
+                            if let attrs = try? fm.attributesOfItem(atPath: dst.path),
+                               (attrs[.type] as? FileAttributeType) == .typeRegular,
+                               let dstSize = attrs[.size] as? NSNumber, dstSize.int64Value == entry.size,
+                               let dstDate = attrs[.modificationDate] as? Date,
+                               abs(Int64(dstDate.timeIntervalSince1970.rounded()) - entry.mtime) <= 1 {
+                                skippedFiles += 1
+                                progress.completedUnitCount += max(entry.size, 0)
+                                return
+                            }
+                            let part = dst.path + ".notes-part"
+                            try? fm.removeItem(atPath: part)
+                            let fd = open(part, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+                            guard fd >= 0 else {
+                                let code = errno
+                                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                                              userInfo: [NSLocalizedDescriptionKey: "Écriture impossible : \(String(cString: strerror(code)))."])
+                            }
+                            var downloadError: Error?
+                            do {
+                                let downloader = LCLiveFileDownload(fd: fd, progress: progress, isCancelled: { self.isCancelled })
+                                try downloader.run(url: Self.liveFileURL(base: base, entryPath: entry.path),
+                                                   token: token, expectedSize: entry.size)
+                            } catch {
+                                downloadError = error
+                            }
+                            if close(fd) != 0, downloadError == nil {
+                                let code = errno
+                                downloadError = NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                                                        userInfo: [NSLocalizedDescriptionKey: "Écriture impossible : \(String(cString: strerror(code)))."])
+                            }
+                            if let downloadError {
+                                try? fm.removeItem(atPath: part)
+                                throw downloadError
+                            }
+                            if entry.mtime > 0 {
+                                try? fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: TimeInterval(entry.mtime))],
+                                                      ofItemAtPath: part)
+                            }
+                            if fm.fileExists(atPath: dst.path) || (try? fm.destinationOfSymbolicLink(atPath: dst.path)) != nil {
+                                if let attrs = try? fm.attributesOfItem(atPath: dst.path),
+                                   let perms = attrs[.posixPermissions] as? NSNumber {
+                                    try? fm.setAttributes([.posixPermissions: NSNumber(value: perms.uint32Value | 0o200)],
+                                                          ofItemAtPath: dst.path)
+                                }
+                                try fm.removeItem(at: dst)
+                            }
+                            try fm.moveItem(atPath: part, toPath: dst.path)
+                            copiedFiles += 1
+                            copiedBytes += max(entry.size, 0)
+                        }
+                    } catch let error as NSError {
+                        if error.domain == "LCDataTransfer" && error.code == 9 {
+                            wasCancelled = true
+                            break
+                        }
+                        if error.domain == "LCDataTransfer" && error.code == 404 {
+                            // Fichier disparu entre le manifeste et le téléchargement : ignoré.
+                            failedFiles += 1
+                            progress.completedUnitCount += max(entry.size, 0)
+                            continue
+                        }
+                        throw error
+                    }
+                    if copiedBytes >= nextLog {
+                        nextLog += 256 * 1024 * 1024
+                        LCDataTransferJournal.log("import direct: \(Self.formatBytes(UInt64(max(copiedBytes, 0)))) copiés, \(copiedFiles) fichiers (\(instance.label))")
+                    }
+                }
+                if wasCancelled {
+                    DispatchQueue.main.async {
+                        self.finishOperation(success: false, outputPath: nil, successMessage: "", errorText: nil, wasCancelled: true)
+                    }
+                    return
+                }
+                LCDataTransferJournal.log("import direct: fini (\(copiedFiles) fichiers copiés, \(skippedFiles) déjà présents, \(failedFiles) ignorés)")
+                self.removeLegacyMangledFolder()
+            } catch {
+                if self.isCancelled {
+                    DispatchQueue.main.async {
+                        self.finishOperation(success: false, outputPath: nil, successMessage: "", errorText: nil, wasCancelled: true)
+                    }
+                    return
+                }
+                errorText = Self.friendlyMessage(for: error)
+                LCDataTransferJournal.log("import direct: échec — \(errorText ?? "")")
+            }
+            DispatchQueue.main.async {
+                var message = "Données de \(instance.label) importées : \(copiedFiles) fichiers copiés"
+                if skippedFiles > 0 { message += ", \(skippedFiles) déjà présents" }
+                if failedFiles > 0 { message += ", \(failedFiles) ignorés" }
+                message += ". Redémarre l'app pour que tout soit rechargé."
+                self.finishOperation(success: errorText == nil, outputPath: nil,
+                                     successMessage: message, errorText: errorText)
+            }
+        }
+    }
+
+    /// Supprime le dossier « ouments » créé par l'ancien bug de restauration
+    /// (les données privées atterrissaient dans Documents/ocuments/…).
+    private func removeLegacyMangledFolder() {
+        let fm = FileManager.default
+        let mangled = LCPath.docPath.appendingPathComponent("ocuments", isDirectory: true)
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: mangled.path, isDirectory: &isDir), isDir.boolValue else { return }
+        let names = (try? fm.contentsOfDirectory(atPath: mangled.path)) ?? []
+        let markers: Set<String> = ["Applications", "Data", "Sauvegardes", ".Trash", "Android", "Tweaks"]
+        guard names.contains(where: { markers.contains($0) }) else { return }
+        do {
+            try fm.removeItem(at: mangled)
+            LCDataTransferJournal.log("nettoyage: ancien dossier Documents/ocuments supprimé")
+        } catch {
+            LCDataTransferJournal.log("nettoyage: Documents/ocuments non supprimé — \(error.localizedDescription)")
+        }
+    }
+}
+
+/// Téléchargement d'un fichier du serveur de transfert directement dans un
+/// descripteur (écriture au fil de l'eau, mémoire constante).
+private final class LCLiveFileDownload: NSObject, URLSessionDataDelegate {
+    private let fd: Int32
+    private let progress: Progress
+    private let isCancelled: () -> Bool
+    private let done = DispatchSemaphore(value: 0)
+    private var session: URLSession?
+    private var failure: Error?
+    private var statusCode = 0
+    private var expectedSize: Int64 = 0
+    private var bytesWritten: Int64 = 0
+
+    init(fd: Int32, progress: Progress, isCancelled: @escaping () -> Bool) {
+        self.fd = fd
+        self.progress = progress
+        self.isCancelled = isCancelled
+        super.init()
+    }
+
+    func run(url: URL, token: String, expectedSize: Int64) throws {
+        self.expectedSize = expectedSize
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 6 * 3600
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        let session = URLSession(configuration: config, delegate: self, delegateQueue: queue)
+        self.session = session
+        var request = URLRequest(url: url)
+        request.setValue(token, forHTTPHeaderField: "X-Notes-Token")
+        session.dataTask(with: request).resume()
+        _ = done.wait(timeout: .now() + 6 * 3600 + 60)
+        session.finishTasksAndInvalidate()
+        if let failure { throw failure }
+        guard statusCode == 200 else {
+            throw NSError(domain: "LCDataTransfer", code: 7,
+                          userInfo: [NSLocalizedDescriptionKey: "Téléchargement impossible (code \(statusCode))."])
+        }
+        if bytesWritten != expectedSize {
+            throw NSError(domain: "LCDataTransfer", code: 7,
+                          userInfo: [NSLocalizedDescriptionKey: "Téléchargement incomplet (\(bytesWritten) / \(expectedSize) octets)."])
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if statusCode != 200 {
+            let message: String
+            if statusCode == 401 {
+                message = "L'autre instance a refusé le transfert : le dossier partagé entre les deux Note's n'est pas accessible. Vérifie que les deux viennent du même SideStore/AltStore."
+            } else if statusCode == 404 {
+                message = "Fichier introuvable sur l'autre instance."
+            } else {
+                message = "Téléchargement impossible (code \(statusCode))."
+            }
+            let code = statusCode == 404 ? 404 : (statusCode == 401 ? 401 : 7)
+            failure = NSError(domain: "LCDataTransfer", code: code, userInfo: [NSLocalizedDescriptionKey: message])
+            completionHandler(.cancel)
+            return
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if isCancelled() {
+            failure = NSError(domain: "LCDataTransfer", code: 9,
+                              userInfo: [NSLocalizedDescriptionKey: "Import annulé."])
+            dataTask.cancel()
+            return
+        }
+        var writeCode: Int32 = 0
+        var written = 0
+        data.withUnsafeBytes { raw -> Void in
+            guard let base = raw.baseAddress else { return }
+            while written < raw.count {
+                let n = write(fd, base + written, raw.count - written)
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    writeCode = errno
+                    break
+                }
+                written += n
+            }
+        }
+        if writeCode != 0 {
+            let code = writeCode
+            failure = NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                              userInfo: [NSLocalizedDescriptionKey: "Écriture impossible : \(String(cString: strerror(code)))."])
+            dataTask.cancel()
+            return
+        }
+        bytesWritten += Int64(written)
+        progress.completedUnitCount += Int64(written)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if failure == nil, let error {
+            failure = error
+        }
+        done.signal()
+    }
 }
 
 struct LCDataTransferSection: View {
@@ -818,6 +1385,13 @@ struct LCDataTransferSection: View {
     @State private var infoText = ""
     @State private var errorShow = false
     @State private var successShow = false
+    @State private var confirmCancel = false
+    @State private var searchingInstances = false
+    @State private var foundInstances: [LCLiveTransferInstance] = []
+    @State private var showInstances = false
+    @State private var pendingLiveImport: LCLiveTransferInstance?
+    @State private var noInstanceAlert = false
+    @State private var noInstanceText = ""
 
     var body: some View {
         Section("Données") {
@@ -836,11 +1410,60 @@ struct LCDataTransferSection: View {
             }
             .disabled(engine.busy)
 
+            Button {
+                searchOtherInstances()
+            } label: {
+                if searchingInstances {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Recherche des autres instances…")
+                    }
+                } else {
+                    Label("Importer directement depuis une autre instance", systemImage: "arrow.triangle.2.circlepath")
+                }
+            }
+            .disabled(engine.busy || searchingInstances)
+            Text("Sans export : copie TOUTES les données d'une autre Note's ou de LiveContainer ouverte sur cet iPhone (apps invitées, leurs données, tweaks, sauvegardes, notes locales…).")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            .alert("Annuler l'opération ?", isPresented: $confirmCancel) {
+                Button("Continuer l'opération", role: .cancel) {}
+                Button("Annuler l'opération", role: .destructive) {
+                    engine.cancelOperation()
+                }
+            } message: {
+                Text("L'opération en cours va s'arrêter et ses fichiers temporaires seront supprimés. Tu pourras la relancer ensuite.")
+            }
+            .confirmationDialog("Quelle instance veux-tu importer ?", isPresented: $showInstances, titleVisibility: .visible) {
+                ForEach(foundInstances) { instance in
+                    Button(instanceTitle(instance)) {
+                        pendingLiveImport = instance
+                    }
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Toutes ses données seront copiées dans cette instance. L'autre instance doit rester ouverte en arrière-plan.")
+            }
+            .alert("Importer toutes les données ?", isPresented: Binding(get: { pendingLiveImport != nil }, set: { if !$0 { pendingLiveImport = nil } }), presenting: pendingLiveImport) { instance in
+                Button("Importer tout") {
+                    pendingLiveImport = nil
+                    engine.startLiveImport(from: instance)
+                }
+                Button("Annuler", role: .cancel) { pendingLiveImport = nil }
+            } message: { instance in
+                Text("Toutes les données de \(instance.label) seront copiées directement depuis l'autre instance : apps invitées et leurs données, dossier partagé, tweaks, notes locales, fonds d'écran, cartes hors ligne, données de sécurité. Les fichiers identiques sont ignorés ; les autres sont remplacés. Redémarre l'app après l'import.")
+            }
+            .alert("Aucune autre instance", isPresented: $noInstanceAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(noInstanceText)
+            }
+
             if let sharedCandidate = sharedCandidate {
                 Button {
                     confirmSharedImport = true
                 } label: {
-                    Label("Importer depuis un autre LiveContainer", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Importer la sauvegarde partagée par l'autre app", systemImage: "square.stack.3d.up")
                 }
                 .disabled(engine.busy)
                 Text("Sauvegarde trouvée : \(sharedCandidate.lastPathComponent)")
@@ -861,7 +1484,7 @@ struct LCDataTransferSection: View {
                         ProgressView(value: min(max(fraction, 0), 1))
                     }
                     Button(role: .destructive) {
-                        engine.cancelOperation()
+                        confirmCancel = true
                     } label: {
                         Label("Annuler", systemImage: "xmark.circle")
                             .font(.footnote)
@@ -885,7 +1508,7 @@ struct LCDataTransferSection: View {
                 successShow = true
             }
         }
-        .alert("Importer depuis l'autre app ?", isPresented: $confirmSharedImport) {
+        .alert("Importer la sauvegarde partagée ?", isPresented: $confirmSharedImport) {
             Button("Importer") {
                 engine.startImportFromShared()
             }
@@ -907,6 +1530,35 @@ struct LCDataTransferSection: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(infoText)
+        }
+    }
+
+    private func instanceTitle(_ instance: LCLiveTransferInstance) -> String {
+        instance.version.isEmpty ? instance.label : "\(instance.label) — version \(instance.version)"
+    }
+
+    /// Cherche les autres instances qui tournent sur cet iPhone (serveur local
+    /// sur 127.0.0.1). Sans résultat, explique qu'il faut ouvrir l'autre app et
+    /// la laisser en arrière-plan.
+    private func searchOtherInstances() {
+        guard !engine.busy, !searchingInstances else { return }
+        searchingInstances = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let all = LCDataTransferEngine.discoverLiveInstances()
+            DispatchQueue.main.async {
+                searchingInstances = false
+                let usable = all.filter { $0.canTransfer }
+                foundInstances = usable
+                if !usable.isEmpty {
+                    showInstances = true
+                } else if let old = all.first {
+                    noInstanceText = "\(old.label)\(old.version.isEmpty ? "" : " (version \(old.version))") est ouverte mais ne sait pas encore transférer directement. Mets-la à jour (3.9.4 ou plus), ouvre-la, puis reviens ici."
+                    noInstanceAlert = true
+                } else {
+                    noInstanceText = "Aucune autre instance active trouvée. Ouvre l'autre Note's (ou LiveContainer) sur cet iPhone, laisse-le ouvert en arrière-plan (ne le ferme pas), puis reviens ici et relance la recherche."
+                    noInstanceAlert = true
+                }
+            }
         }
     }
 }

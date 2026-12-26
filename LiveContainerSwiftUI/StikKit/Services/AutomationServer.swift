@@ -503,10 +503,26 @@ final class AutomationServer: ObservableObject {
                 "ok": true,
                 "app": "Note's",
                 "variant": Self.variantID,
+                "version": NotesVersion.short,
                 "server_port": Int(port),
                 "remote": "/remote",
                 "lan_enabled": allowLAN,
+                "transfer": true,
             ])
+        case ("GET", "/transfer/manifest"):
+            if transferAuthorized(request, on: connection) {
+                streamTransferManifest(on: connection)
+                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                return
+            }
+            response = unauthorized()
+        case ("GET", "/transfer/file"):
+            if transferAuthorized(request, on: connection) {
+                streamTransferFile(request, on: connection)
+                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                return
+            }
+            response = unauthorized()
         case ("GET", "/schema"):
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
         case ("POST", "/rpc"):
@@ -542,6 +558,190 @@ final class AutomationServer: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             self?.requestCount += 1
         }
+    }
+
+    // MARK: - Transfert direct entre instances (Note's / LiveContainer)
+
+    /// Autorise une route de transfert : jeton partagé entre les instances du
+    /// même appareil (App Group) exigé, et uniquement depuis 127.0.0.1 — un
+    /// appareil du même Wi-Fi ne doit jamais pouvoir lire les données.
+    private func transferAuthorized(_ request: AutomationHTTPRequest, on connection: NWConnection) -> Bool {
+        let supplied = request.headers["x-notes-token"] ?? request.query["token"] ?? ""
+        let expected = LCDataTransferEngine.liveTransferToken()
+        guard supplied.count >= 16, supplied == expected else { return false }
+        if let remote = connection.currentPath?.remoteEndpoint {
+            let text = "\(remote)"
+            if !(text.contains("127.0.0.1") || text.contains("::1") || text.contains("localhost")) { return false }
+        }
+        return true
+    }
+
+    /// Manifeste JSONL : une ligne par entrée à copier (dossier, fichier, lien
+    /// symbolique) pour les mêmes racines et exclusions que l'export .zip.
+    private static func buildTransferManifest() -> Data {
+        let fm = FileManager.default
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+        let keySet = Set(keys)
+        var out = Data()
+        for root in LCDataRoot.all {
+            guard let enumerator = fm.enumerator(at: root.url, includingPropertiesForKeys: keys, options: [], errorHandler: nil) else { continue }
+            while true {
+                let finished = autoreleasepool { () -> Bool in
+                    guard let any = enumerator.nextObject() else { return true }
+                    guard let itemURL = any as? URL else { return false }
+                    let values = try? itemURL.resourceValues(forKeys: keySet)
+                    let isLink = values?.isSymbolicLink == true
+                    let isDir = (values?.isDirectory == true) && !isLink
+                    guard let rel = LCDataRoot.relativePath(of: itemURL, under: root.url), !rel.isEmpty else {
+                        if isDir { enumerator.skipDescendants() }
+                        return false
+                    }
+                    if LCDataRoot.isExcluded(rel) {
+                        if isDir { enumerator.skipDescendants() }
+                        return false
+                    }
+                    var line: [String: Any] = ["p": root.prefix + "/" + rel]
+                    if isLink {
+                        line["t"] = "l"
+                        line["k"] = (try? fm.destinationOfSymbolicLink(atPath: itemURL.path)) ?? ""
+                        enumerator.skipDescendants()
+                    } else if isDir {
+                        line["t"] = "d"
+                    } else {
+                        line["t"] = "f"
+                        line["s"] = values?.fileSize ?? 0
+                        line["m"] = Int64((values?.contentModificationDate ?? Date.distantPast).timeIntervalSince1970)
+                    }
+                    if let data = try? JSONSerialization.data(withJSONObject: line, options: []),
+                       let text = String(data: data, encoding: .utf8) {
+                        out.append(Data((text + "\n").utf8))
+                    }
+                    return false
+                }
+                if finished { break }
+            }
+        }
+        return out
+    }
+
+    private func sendTransferJSON(_ object: Any, status: Int, reason: String, on connection: NWConnection) {
+        let response = Self.jsonResponse(object, status: status, reason: reason)
+        connection.send(content: response.serialized(), completion: .contentProcessed { [weak self] _ in
+            self?.close(connection)
+        })
+    }
+
+    private func streamTransferManifest(on connection: NWConnection) {
+        let body = Self.buildTransferManifest()
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
+        var payload = Data(head.utf8)
+        payload.append(body)
+        connection.send(content: payload, completion: .contentProcessed { [weak self] _ in
+            self?.close(connection)
+        })
+    }
+
+    /// Chemin local correspondant à une entrée du manifeste, nil si hors des
+    /// racines connues ou si le chemin contient « .. ».
+    private static func resolveTransferPath(_ entry: String) -> URL? {
+        for root in LCDataRoot.all {
+            let prefix = root.prefix + "/"
+            guard entry.hasPrefix(prefix) else { continue }
+            let rel = String(entry.dropFirst(prefix.count))
+            if rel.isEmpty { return nil }
+            let comps = rel.split(separator: "/", omittingEmptySubsequences: false)
+            if comps.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) { return nil }
+            return root.url.appendingPathComponent(rel)
+        }
+        return nil
+    }
+
+    /// Sert un fichier en flux (morceaux de 512 Ko) sans le charger en mémoire.
+    private func streamTransferFile(_ request: AutomationHTTPRequest, on connection: NWConnection) {
+        guard let entry = request.query["path"], !entry.isEmpty else {
+            sendTransferJSON(["error": "Chemin manquant."], status: 400, reason: "Bad Request", on: connection)
+            return
+        }
+        guard let url = Self.resolveTransferPath(entry) else {
+            sendTransferJSON(["error": "Chemin interdit."], status: 403, reason: "Forbidden", on: connection)
+            return
+        }
+        var st = stat()
+        guard lstat(url.path, &st) == 0 else {
+            sendTransferJSON(["error": "Fichier introuvable."], status: 404, reason: "Not Found", on: connection)
+            return
+        }
+        // Uniquement un vrai fichier (pas un lien symbolique ni un dossier).
+        let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+        guard (attrs?[.type] as? FileAttributeType) == .typeRegular else {
+            sendTransferJSON(["error": "Fichier introuvable."], status: 404, reason: "Not Found", on: connection)
+            return
+        }
+        let size = Int64(st.st_size)
+        let fd = open(url.path, O_RDONLY)
+        guard fd >= 0 else {
+            sendTransferJSON(["error": "Fichier illisible."], status: 404, reason: "Not Found", on: connection)
+            return
+        }
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: \(size)\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
+        connection.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] error in
+            if error != nil {
+                close(fd)
+                if let self { self.close(connection) } else { connection.cancel() }
+                return
+            }
+            guard let self else {
+                close(fd)
+                connection.cancel()
+                return
+            }
+            let buffer = UnsafeMutableRawPointer.allocate(byteCount: 512 * 1024, alignment: MemoryLayout<UInt8>.alignment)
+            self.sendTransferChunk(fd: fd, remaining: size, buffer: buffer, connection: connection)
+        })
+    }
+
+    private func sendTransferChunk(fd: Int32, remaining: Int64, buffer: UnsafeMutableRawPointer, connection: NWConnection) {
+        if remaining <= 0 {
+            buffer.deallocate()
+            close(fd)
+            self.close(connection)
+            return
+        }
+        let want = Int(min(Int64(512 * 1024), remaining))
+        let n = read(fd, buffer, want)
+        if n < 0 {
+            if errno == EINTR {
+                self.sendTransferChunk(fd: fd, remaining: remaining, buffer: buffer, connection: connection)
+                return
+            }
+            buffer.deallocate()
+            close(fd)
+            self.close(connection)
+            return
+        }
+        if n == 0 {
+            // Fichier tronqué depuis le manifeste : on coupe (le client verra une taille différente).
+            buffer.deallocate()
+            close(fd)
+            self.close(connection)
+            return
+        }
+        let chunk = Data(bytes: buffer, count: n)
+        connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
+            if error != nil {
+                close(fd)
+                buffer.deallocate()
+                if let self { self.close(connection) } else { connection.cancel() }
+                return
+            }
+            guard let self else {
+                close(fd)
+                buffer.deallocate()
+                connection.cancel()
+                return
+            }
+            self.sendTransferChunk(fd: fd, remaining: remaining - Int64(n), buffer: buffer, connection: connection)
+        })
     }
 
     // MARK: - JSON
