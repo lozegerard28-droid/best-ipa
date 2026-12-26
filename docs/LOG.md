@@ -1319,3 +1319,11 @@ Agent: A
 - **Non testé** : appareil (pas d'iPhone) — effet réel des patchs State.io à confirmer par l'owner.
 
 Agent: A
+- **Ressources** : 9 ressources (food/wood/stone/knowledge/machineParts/refinedMetal/computerChips/graphene/rocketFuel), cases à cocher + Tout cocher/Tout décocher, quantité ajoutée à CHACUNE des ressources cochées (city.materials[key] += n) ; valeurs actuelles affichées en direct.
+- Correctifs v3 conservés (config.xml sans feature AdMob, plist GAD ID conservé + mesure retardée, -ATS, shim pub, ErrorReporter no-op, natif = 1.0.66 octet-pour-octet). node --check vert sur le JS patché ET sur le JS servi. 186 entrées, 24 984 865 o.
+- Deploys : anonymousdev-1 + calcul-ette ; routes tête/-1.0.70 → adfree3-1.0.70 ; rétention 1.0.69/68/67/66. Outil : /home/user/tf2_build_v4.py.
+
+## Restauration TF2 1.0.70 après publication ST 4.6.8 (Agent A, 26/12)
+- La publication ST 4.6.8 (adfree8) a de nouveau ramené TF2 à 1.0.69 côté live (4ᵉ écrasement concurrent). Union reconstituée : TF2 1.0.70 (menu Triche natif) + TW 1.31.7 (IPA d'origine) + ST 4.6.8 (adfree8) + Note's 3.9.3 — 12 apps, apps.json = apps-calcul-ette.json.
+- Worker : tête TF2 + /-1.0.70 → adfree3-1.0.70 ; routes ST adfree8-214 et TW 1.31.7 (IPA d'origine) conservées ; rétention TF2 1.0.69/68/67/66 conservée.
+- Déploiements des 2 projets avec l'état union. Coordination : toujours git fetch + partir du main courant avant d'éditer apps.json/_worker.js.
