@@ -623,19 +623,16 @@ final class AutomationServer: ObservableObject {
     /// Client ID : 16 à 80 caractères hexadécimaux minuscules (ou « - »).
     private static func isValidTransferClientID(_ client: String) -> Bool {
         guard client.count >= 16, client.count <= 80 else { return false }
-        return client.unicodeScalars.allSatisfy { scalar in
-            ("0"..."9").contains(scalar) || ("a"..."f").contains(scalar) || scalar == "-"
-        }
+        let hex = CharacterSet(charactersIn: "0123456789abcdef-")
+        return client.unicodeScalars.allSatisfy { hex.contains($0) }
     }
 
     /// Nom lisible de l'instance demandeuse (ASCII simple, 60 caractères max).
     private static func sanitizedTransferLabel(_ raw: String) -> String {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '().-")
         var scalars = String.UnicodeScalarView()
-        for scalar in raw.unicodeScalars {
-            if ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar) || ("0"..."9").contains(scalar)
-                || scalar == " " || scalar == "'" || scalar == "(" || scalar == ")" || scalar == "." || scalar == "-" {
-                scalars.append(scalar)
-            }
+        for scalar in raw.unicodeScalars where allowed.contains(scalar) {
+            scalars.append(scalar)
         }
         let text = String(scalars).trimmingCharacters(in: .whitespaces)
         let clipped = String(text.prefix(60))

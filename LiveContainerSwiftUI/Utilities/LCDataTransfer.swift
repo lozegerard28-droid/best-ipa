@@ -138,8 +138,8 @@ final class LCLiveTransferApproval: ObservableObject {
 
     private init() {
         approved = Set(UserDefaults.standard.stringArray(forKey: Self.approvedKey) ?? [])
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
-                                               object: nil, queue: .main) { [weak self] _ in
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                   object: nil, queue: .main) { [weak self] _ in
             self?.presentQueuedIfPossible()
         }
     }
@@ -468,8 +468,8 @@ final class LCDataTransferEngine: ObservableObject {
 
     /// Variante, port et état de notre propre serveur local (lus sur le fil principal).
     private static func ownServerSnapshot() -> (variant: String, port: UInt16, running: Bool) {
-        let read: () -> (String, UInt16, Bool) = {
-            (AutomationServer.variantID, AutomationServer.shared.port, AutomationServer.shared.isRunning)
+        let read: () -> (variant: String, port: UInt16, running: Bool) = {
+            (variant: AutomationServer.variantID, port: AutomationServer.shared.port, running: AutomationServer.shared.isRunning)
         }
         if Thread.isMainThread { return read() }
         return DispatchQueue.main.sync(execute: read)
