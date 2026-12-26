@@ -1280,12 +1280,21 @@
       "tintColor": "#4CAF50",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "1.31.6",
-      "versionDate": "2026-12-26T17:00:00Z",
-      "versionDescription": "**Tower War 1.31.6 (1331) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » AudioToolbox / libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, InMobi, Moloco, FBAudienceNetwork, Ogury, Smaato, Amazon APS…).\n• **Mise à jour Note's** : version 1.31.6 (build 1331).\n\n**Tower War 1.31.6 (1331) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 1.31.6 (build 1331).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.6.ipa",
-      "size": 187239203,
+      "version": "1.31.7",
+      "versionDate": "2026-12-26T18:30:00Z",
+      "versionDescription": "**Tower War 1.31.7 (1332) — retour à l'IPA d'origine du owner (26/12)**\n\n• **Base propre** : IPA d'origine fournie par le owner (premium débloqué d'origine), sans suppression de SDK ni patch binaire. Seul le numéro de version change pour que Note's propose la MAJ.\n• **Mise à jour Note's** : version 1.31.7 (build 1332).\n\n**Tower War 1.31.7 (1332) — back to the owner's original IPA (26/12)**\n\n• **Clean base**: original owner IPA (premium unlocked by origin), no SDK removal, no binary patch. Only the version number changes so Note's offers the update.\n• **Note's update**: version 1.31.7 (build 1332).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.7.ipa",
+      "size": 204186860,
       "versions": [
+        {
+          "version": "1.31.7",
+          "buildVersion": "1332",
+          "date": "2026-12-26T18:30:00Z",
+          "localizedDescription": "**Tower War 1.31.7 (1332) — retour à l'IPA d'origine du owner (26/12)**\n\n• **Base propre** : IPA d'origine fournie par le owner (premium débloqué d'origine), sans suppression de SDK ni patch binaire. Seul le numéro de version change pour que Note's propose la MAJ.\n• **Mise à jour Note's** : version 1.31.7 (build 1332).\n\n**Tower War 1.31.7 (1332) — back to the owner's original IPA (26/12)**\n\n• **Clean base**: original owner IPA (premium unlocked by origin), no SDK removal, no binary patch. Only the version number changes so Note's offers the update.\n• **Note's update**: version 1.31.7 (build 1332).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.7.ipa",
+          "size": 204186860,
+          "minOSVersion": "15.5"
+        },
         {
           "version": "1.31.6",
           "buildVersion": "1331",
@@ -1343,12 +1352,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.6",
-      "versionDate": "2026-12-26T17:00:00Z",
-      "versionDescription": "**State.io 4.6.6 (212) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, FBAudienceNetwork, InMobi, Moloco, Ogury, Smaato, DTExchange…).\n• **Mise à jour Note's** : version 4.6.6 (build 212).\n\n**State.io 4.6.6 (212) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 4.6.6 (build 212).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.6.ipa",
-      "size": 118292164,
+      "version": "4.6.7",
+      "versionDate": "2026-12-26T18:30:00Z",
+      "versionDescription": "**State.io 4.6.7 (213) — retour à l'IPA d'origine du owner (26/12)**\n\n• **Base propre** : IPA d'origine fournie par le owner (premium débloqué d'origine), sans suppression de SDK ni patch binaire. Seul le numéro de version change pour que Note's propose la MAJ.\n• **Mise à jour Note's** : version 4.6.7 (build 213).\n\n**State.io 4.6.7 (213) — back to the owner's original IPA (26/12)**\n\n• **Clean base**: original owner IPA (premium unlocked by origin), no SDK removal, no binary patch. Only the version number changes so Note's offers the update.\n• **Note's update**: version 4.6.7 (build 213).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.7.ipa",
+      "size": 135988671,
       "versions": [
+        {
+          "version": "4.6.7",
+          "buildVersion": "213",
+          "date": "2026-12-26T18:30:00Z",
+          "localizedDescription": "**State.io 4.6.7 (213) — retour à l'IPA d'origine du owner (26/12)**\n\n• **Base propre** : IPA d'origine fournie par le owner (premium débloqué d'origine), sans suppression de SDK ni patch binaire. Seul le numéro de version change pour que Note's propose la MAJ.\n• **Mise à jour Note's** : version 4.6.7 (build 213).\n\n**State.io 4.6.7 (213) — back to the owner's original IPA (26/12)**\n\n• **Clean base**: original owner IPA (premium unlocked by origin), no SDK removal, no binary patch. Only the version number changes so Note's offers the update.\n• **Note's update**: version 4.6.7 (build 213).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.7.ipa",
+          "size": 135988671,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.6",
           "buildVersion": "212",
