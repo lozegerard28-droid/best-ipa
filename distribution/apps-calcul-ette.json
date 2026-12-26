@@ -1237,28 +1237,19 @@
       "bundleIdentifier": "com.FlorianVanStrien.TheFinalEarth2",
       "developerName": "anonymousdev-1",
       "subtitle": "Cité de science-fiction verticale — débloqué.",
-      "localizedDescription": "**The Final Earth 2 1.0.68 (adfree v2) — 100 % hors ligne (26/12)**\n\n• **Correctif lancement** : natif identique octet-pour-octet à la 1.0.66 officielle (zéro patch binaire)\n• **Zéro pub** : SDK AdMob/consentement neutralisé en JS — plus aucune initialisation ni connexion pub\n• **Zéro télémétrie** : rapport d'erreurs vers le serveur du dev neutralisé\n• **Premium débloqué** • Jeu 100 % local (mode avion)",
+      "localizedDescription": "**The Final Earth 2 1.0.69 (adfree v3) — 100 % hors ligne (26/12)**\n\n• **Correctif lancement (v2)** : le plugin pub natif ne se charge plus (retiré de config.xml) et le plist est identique à la 1.0.66 officielle — le SDK pub n'est plus jamais initialisé\n• **Zéro pub** : aucune initialisation ni requête pub\n• **Zéro télémétrie** : rapport d'erreurs neutralisé ; mesure Google retardée puis jamais déclenchée\n• **Premium débloqué** • Jeu 100 % local (mode avion)",
       "iconURL": "https://anonymousdev-1.pages.dev/thefinalearth2-icon.png",
       "tintColor": "#27AE60",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
-          "version": "1.0.68",
-          "buildVersion": "1.0.68",
+          "version": "1.0.69",
+          "buildVersion": "1.0.69",
           "date": "2026-12-26",
-          "localizedDescription": "**The Final Earth 2 1.0.68 (adfree v2) — 100 % hors ligne (26/12)**\n\n• **Correctif lancement** : natif identique octet-pour-octet à la 1.0.66 officielle (zéro patch binaire)\n• **Zéro pub** : SDK AdMob/consentement neutralisé en JS — plus aucune initialisation ni connexion pub\n• **Zéro télémétrie** : rapport d'erreurs vers le serveur du dev neutralisé\n• **Premium débloqué** • Jeu 100 % local (mode avion)",
-          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.68.ipa",
-          "size": 24983294,
-          "minOSVersion": "15.0"
-        },
-        {
-          "version": "1.0.67",
-          "buildVersion": "1.0.67",
-          "date": "2026-12-26T16:54:55Z",
-          "localizedDescription": "**The Final Earth 2 1.0.67 (adfree v1) — 100 % hors ligne (25/12)**\n\n• **Zéro pub structurel** : SDK AdMob/UnityAds/consentement supprimés du code et des fichiers — plus aucune connexion à des serveurs de pub\n• **Zéro télémétrie** : Firebase (7 frameworks) et rapport d'erreurs vers le serveur du dev supprimés\n• **Premium débloqué** : tous les bâtiments premium accessibles\n• Jeu 100 % local (fonctionne en mode avion) — ville, histoires, fusées, sauvegardes locales",
-          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.67.ipa",
-          "size": 24577969,
+          "localizedDescription": "**The Final Earth 2 1.0.69 (adfree v3) — 100 % hors ligne (26/12)**\n\n• **Correctif lancement (v2)** : le plugin pub natif ne se charge plus (retiré de config.xml) et le plist est identique à la 1.0.66 officielle — le SDK pub n'est plus jamais initialisé\n• **Zéro pub** : aucune initialisation ni requête pub\n• **Zéro télémétrie** : rapport d'erreurs neutralisé ; mesure Google retardée puis jamais déclenchée\n• **Premium débloqué** • Jeu 100 % local (mode avion)",
+          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.69.ipa",
+          "size": 24983361,
           "minOSVersion": "15.0"
         },
         {
@@ -1271,11 +1262,13 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "1.0.68",
+      "version": "1.0.69",
       "versionDate": "2026-12-26T16:54:55Z",
       "versionDescription": "The Final Earth 2 1.0.67 — adfree, hors ligne, premium débloqué.",
       "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
-      "size": 24983294
+      "size": 24983361,
+      "buildVersion": "1.0.69",
+      "date": "2026-12-26"
     },
     {
       "name": "Tower War",
