@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.4",
+          "buildVersion": "303",
+          "date": "2026-12-26T19:41:00Z",
+          "localizedDescription": "**Note's 3.9.4** (303) — import direct depuis une autre instance (sans export) + import/export qui prennent enfin TOUTES les données + confirmation avant d'annuler\n\n• Bug corrigé (pourquoi l'import ne semblait prendre que les « shared apps ») : l'export écrivait les chemins privés sous « Documents/ocuments/… » au lieu de « Documents/… » (le dossier système de l'app répond « /private/var/… » là où l'app attend « /var/… »). Résultat : tout l'import 3.9.3 atterrissait dans un dossier « Documents/ocuments » inutilisé ; seul le dossier partagé entre variants (Group/Documents) arrivait au bon endroit. L'export écrit désormais les bons chemins, et l'import remet au bon endroit les données des anciens .zip générés par la 3.9.3 et avant, sans avoir à réexporter. Après un import réussi, l'ancien dossier « Documents/ocuments » est supprimé.\n• TOUTES les données sont maintenant importées, exportées et transférées : Documents (apps invitées, leurs données, tweaks, sauvegardes…), dossier partagé entre variants (Group/Documents) et Application Support (notes locales, fonds d'écran, cartes hors ligne, coffre de sécurité). Les dossiers « Sauvegardes » (les .zip de sauvegarde eux-mêmes) et « .Trash » sont exclus : fini les sauvegardes de 6 Go qui contenaient une autre sauvegarde.\n• Nouveau : « Importer directement depuis une autre instance » (Réglages › Données). Tu ouvres l'autre Note's / Note's 2 / Note's 3 / Note's (LiveContainer) sur le même iPhone et tu la laisses ouverte en arrière-plan, puis tu lances l'import depuis celle où tu veux les données : elle cherche l'autre instance sur l'appareil, affiche sa version, demande confirmation, puis copie tout fichier par fichier directement depuis ses dossiers — sans export, sans .zip. Les fichiers déjà identiques (taille + date) sont sautés, la progression s'affiche, l'espace libre est vérifié avant de commencer, et un import interrompu reprend tout seul au prochain lancement. Les deux instances doivent être en 3.9.4 (ou plus) et venir du même SideStore/AltStore (jeton partagé dans le dossier de l'app, écoute sur 127.0.0.1 uniquement).\n• Confirmation d'annulation : « Annuler » demande maintenant « Annuler l'opération ? » (Continuer l'opération / Annuler l'opération) avant d'arrêter l'export ou l'import en cours.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.4.ipa",
+          "size": 107771780,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.9.3",
           "buildVersion": "302",
           "date": "2026-12-26T13:18:00Z",
@@ -632,11 +641,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.9.3",
-      "versionDate": "2026-12-26T13:18:00Z",
-      "versionDescription": "**Note's 3.9.3** (302) — import .zip : copie mémoire stable (plus de fermeture vers 60 %) + journal de diagnostic dans « Sauvegardes »\n\n• Pourquoi l'app se fermait encore vers 60 % : la copie du fichier .zip dans l'app lisait par blocs de 4 Mo avec des objets temporaires qui restaient en mémoire jusqu'à la fin de la tâche. La mémoire montait avec la taille copiée, iOS fermait l'app vers 60 %, et comme la copie n'est enregistrée qu'une fois terminée, chaque essai repartait de zéro et retombait au même endroit.\n• Correctif : la copie se fait maintenant avec un seul tampon réutilisé de 1 Mo (lecture et écriture POSIX), sans aucune allocation par bloc : la mémoire reste plate de 0 à 100 %, même pour plusieurs Go. Un stockage plein affiche « Espace de stockage plein. Libère de l'espace puis réessaie. » au lieu de fermer l'app.\n• Mémoire : la liste des fichiers de l'export et le calcul de la taille libèrent aussi leurs objets au fil de l'eau.\n• Journal : Sauvegardes/journal.txt note chaque étape (copie, extraction, fusion), la mémoire utilisée et le début/la fin des gros fichiers. Si l'app se ferme encore, ce journal dit exactement où : envoie-le.\n• L'export et l'extraction gardent les protections de la 3.9.2 (mémoire libérée au fur et à mesure, espace libre vérifié avant de commencer, erreurs d'extraction signalées, liens symboliques restaurés tels quels, reprise limitée à 3 essais).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.3.ipa",
-      "size": 107693245
+      "version": "3.9.4",
+      "versionDate": "2026-12-26T19:41:00Z",
+      "versionDescription": "**Note's 3.9.4** (303) — import direct depuis une autre instance (sans export) + import/export qui prennent enfin TOUTES les données + confirmation avant d'annuler\n\n• Bug corrigé (pourquoi l'import ne semblait prendre que les « shared apps ») : l'export écrivait les chemins privés sous « Documents/ocuments/… » au lieu de « Documents/… » (le dossier système de l'app répond « /private/var/… » là où l'app attend « /var/… »). Résultat : tout l'import 3.9.3 atterrissait dans un dossier « Documents/ocuments » inutilisé ; seul le dossier partagé entre variants (Group/Documents) arrivait au bon endroit. L'export écrit désormais les bons chemins, et l'import remet au bon endroit les données des anciens .zip générés par la 3.9.3 et avant, sans avoir à réexporter. Après un import réussi, l'ancien dossier « Documents/ocuments » est supprimé.\n• TOUTES les données sont maintenant importées, exportées et transférées : Documents (apps invitées, leurs données, tweaks, sauvegardes…), dossier partagé entre variants (Group/Documents) et Application Support (notes locales, fonds d'écran, cartes hors ligne, coffre de sécurité). Les dossiers « Sauvegardes » (les .zip de sauvegarde eux-mêmes) et « .Trash » sont exclus : fini les sauvegardes de 6 Go qui contenaient une autre sauvegarde.\n• Nouveau : « Importer directement depuis une autre instance » (Réglages › Données). Tu ouvres l'autre Note's / Note's 2 / Note's 3 / Note's (LiveContainer) sur le même iPhone et tu la laisses ouverte en arrière-plan, puis tu lances l'import depuis celle où tu veux les données : elle cherche l'autre instance sur l'appareil, affiche sa version, demande confirmation, puis copie tout fichier par fichier directement depuis ses dossiers — sans export, sans .zip. Les fichiers déjà identiques (taille + date) sont sautés, la progression s'affiche, l'espace libre est vérifié avant de commencer, et un import interrompu reprend tout seul au prochain lancement. Les deux instances doivent être en 3.9.4 (ou plus) et venir du même SideStore/AltStore (jeton partagé dans le dossier de l'app, écoute sur 127.0.0.1 uniquement).\n• Confirmation d'annulation : « Annuler » demande maintenant « Annuler l'opération ? » (Continuer l'opération / Annuler l'opération) avant d'arrêter l'export ou l'import en cours.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.4.ipa",
+      "size": 107771780
     },
     {
       "name": "Note's 2",
@@ -648,12 +657,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.3",
-      "versionDate": "2026-12-26T13:18:00Z",
-      "versionDescription": "**Note's 2 3.9.3** (302) — import .zip : copie mémoire stable (plus de fermeture vers 60 %) et journal de diagnostic dans « Sauvegardes ». Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.3.ipa",
-      "size": 107676538,
+      "version": "3.9.4",
+      "versionDate": "2026-12-26T19:41:00Z",
+      "versionDescription": "**Note's 2 3.9.4** (303) — import direct depuis une autre instance sans export, import/export de TOUTES les données (bug Documents/ocuments corrigé, anciens .zip réparés à l'import), confirmation avant d'annuler. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.4.ipa",
+      "size": 107755126,
       "versions": [
+        {
+          "version": "3.9.4",
+          "buildVersion": "303",
+          "date": "2026-12-26T19:41:00Z",
+          "localizedDescription": "**Note's 2 3.9.4** (303) — import direct depuis une autre instance sans export, import/export de TOUTES les données (bug Documents/ocuments corrigé, anciens .zip réparés à l'import), confirmation avant d'annuler. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.4.ipa",
+          "size": 107755126,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.3",
           "buildVersion": "302",
@@ -891,12 +909,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.3",
-      "versionDate": "2026-12-26T13:18:00Z",
-      "versionDescription": "**Note's 3 3.9.3** (302) — import .zip : copie mémoire stable (plus de fermeture vers 60 %) et journal de diagnostic dans « Sauvegardes ». Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.3.ipa",
-      "size": 107676504,
+      "version": "3.9.4",
+      "versionDate": "2026-12-26T19:41:00Z",
+      "versionDescription": "**Note's 3 3.9.4** (303) — import direct depuis une autre instance sans export, import/export de TOUTES les données (bug Documents/ocuments corrigé, anciens .zip réparés à l'import), confirmation avant d'annuler. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.4.ipa",
+      "size": 107755074,
       "versions": [
+        {
+          "version": "3.9.4",
+          "buildVersion": "303",
+          "date": "2026-12-26T19:41:00Z",
+          "localizedDescription": "**Note's 3 3.9.4** (303) — import direct depuis une autre instance sans export, import/export de TOUTES les données (bug Documents/ocuments corrigé, anciens .zip réparés à l'import), confirmation avant d'annuler. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.4.ipa",
+          "size": 107755074,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.3",
           "buildVersion": "302",
