@@ -89,6 +89,15 @@ final class AutomationServer: ObservableObject {
     private static let lanDefaultsKey = "notes.automation.allowLAN"
     private static let portAttempts = 8
 
+    /// Version courte de l'app (Info.plist), lue sans dépendre du module principal.
+    static var appVersionShort: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? ""
+    }
+
+    /// Fournisseur du transfert direct entre instances (jeton partagé + racines
+    /// de données), injecté par le module principal au lancement (AppDelegate).
+    static var transferSourceProvider: (() -> AutomationTransferSource)?
+
     /// Identifiant de la variante courante (dérivé du bundle id).
     static var variantID: String {
         let bundleID = Bundle.main.bundleIdentifier ?? ""
@@ -503,22 +512,22 @@ final class AutomationServer: ObservableObject {
                 "ok": true,
                 "app": "Note's",
                 "variant": Self.variantID,
-                "version": NotesVersion.short,
+                "version": Self.appVersionShort,
                 "server_port": Int(port),
                 "remote": "/remote",
                 "lan_enabled": allowLAN,
-                "transfer": true,
+                "transfer": Self.transferSourceProvider != nil,
             ])
         case ("GET", "/transfer/manifest"):
-            if transferAuthorized(request, on: connection) {
-                streamTransferManifest(on: connection)
+            if let source = Self.transferSourceProvider?(), transferAuthorized(request, on: connection, source: source) {
+                streamTransferManifest(on: connection, source: source)
                 DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
                 return
             }
             response = unauthorized()
         case ("GET", "/transfer/file"):
-            if transferAuthorized(request, on: connection) {
-                streamTransferFile(request, on: connection)
+            if let source = Self.transferSourceProvider?(), transferAuthorized(request, on: connection, source: source) {
+                streamTransferFile(request, on: connection, source: source)
                 DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
                 return
             }
@@ -565,10 +574,10 @@ final class AutomationServer: ObservableObject {
     /// Autorise une route de transfert : jeton partagé entre les instances du
     /// même appareil (App Group) exigé, et uniquement depuis 127.0.0.1 — un
     /// appareil du même Wi-Fi ne doit jamais pouvoir lire les données.
-    private func transferAuthorized(_ request: AutomationHTTPRequest, on connection: NWConnection) -> Bool {
+    private func transferAuthorized(_ request: AutomationHTTPRequest, on connection: NWConnection, source: AutomationTransferSource) -> Bool {
         let supplied = request.headers["x-notes-token"] ?? request.query["token"] ?? ""
-        let expected = LCDataTransferEngine.liveTransferToken()
-        guard supplied.count >= 16, supplied == expected else { return false }
+        let expected = source.token
+        guard expected.count >= 16, supplied == expected else { return false }
         if let remote = connection.currentPath?.remoteEndpoint {
             let text = "\(remote)"
             if !(text.contains("127.0.0.1") || text.contains("::1") || text.contains("localhost")) { return false }
@@ -578,12 +587,12 @@ final class AutomationServer: ObservableObject {
 
     /// Manifeste JSONL : une ligne par entrée à copier (dossier, fichier, lien
     /// symbolique) pour les mêmes racines et exclusions que l'export .zip.
-    private static func buildTransferManifest() -> Data {
+    private static func buildTransferManifest(source: AutomationTransferSource) -> Data {
         let fm = FileManager.default
         let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         let keySet = Set(keys)
         var out = Data()
-        for root in LCDataRoot.all {
+        for root in source.roots {
             guard let enumerator = fm.enumerator(at: root.url, includingPropertiesForKeys: keys, options: [], errorHandler: nil) else { continue }
             while true {
                 let finished = autoreleasepool { () -> Bool in
@@ -592,11 +601,11 @@ final class AutomationServer: ObservableObject {
                     let values = try? itemURL.resourceValues(forKeys: keySet)
                     let isLink = values?.isSymbolicLink == true
                     let isDir = (values?.isDirectory == true) && !isLink
-                    guard let rel = LCDataRoot.relativePath(of: itemURL, under: root.url), !rel.isEmpty else {
+                    guard let rel = source.relativePath(of: itemURL, under: root.url), !rel.isEmpty else {
                         if isDir { enumerator.skipDescendants() }
                         return false
                     }
-                    if LCDataRoot.isExcluded(rel) {
+                    if source.isExcluded(rel) {
                         if isDir { enumerator.skipDescendants() }
                         return false
                     }
@@ -631,8 +640,8 @@ final class AutomationServer: ObservableObject {
         })
     }
 
-    private func streamTransferManifest(on connection: NWConnection) {
-        let body = Self.buildTransferManifest()
+    private func streamTransferManifest(on connection: NWConnection, source: AutomationTransferSource) {
+        let body = Self.buildTransferManifest(source: source)
         let head = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
         var payload = Data(head.utf8)
         payload.append(body)
@@ -643,26 +652,27 @@ final class AutomationServer: ObservableObject {
 
     /// Chemin local correspondant à une entrée du manifeste, nil si hors des
     /// racines connues ou si le chemin contient « .. ».
-    private static func resolveTransferPath(_ entry: String) -> URL? {
-        for root in LCDataRoot.all {
+    private static func resolveTransferPath(_ entry: String, source: AutomationTransferSource) -> URL? {
+        for root in source.roots {
             let prefix = root.prefix + "/"
             guard entry.hasPrefix(prefix) else { continue }
             let rel = String(entry.dropFirst(prefix.count))
             if rel.isEmpty { return nil }
             let comps = rel.split(separator: "/", omittingEmptySubsequences: false)
             if comps.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) { return nil }
+            if source.isExcluded(rel) { return nil }
             return root.url.appendingPathComponent(rel)
         }
         return nil
     }
 
     /// Sert un fichier en flux (morceaux de 512 Ko) sans le charger en mémoire.
-    private func streamTransferFile(_ request: AutomationHTTPRequest, on connection: NWConnection) {
+    private func streamTransferFile(_ request: AutomationHTTPRequest, on connection: NWConnection, source: AutomationTransferSource) {
         guard let entry = request.query["path"], !entry.isEmpty else {
             sendTransferJSON(["error": "Chemin manquant."], status: 400, reason: "Bad Request", on: connection)
             return
         }
-        guard let url = Self.resolveTransferPath(entry) else {
+        guard let url = Self.resolveTransferPath(entry, source: source) else {
             sendTransferJSON(["error": "Chemin interdit."], status: 403, reason: "Forbidden", on: connection)
             return
         }
@@ -686,12 +696,12 @@ final class AutomationServer: ObservableObject {
         let head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: \(size)\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
         connection.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] error in
             if error != nil {
-                close(fd)
+                Darwin.close(fd)
                 if let self { self.close(connection) } else { connection.cancel() }
                 return
             }
             guard let self else {
-                close(fd)
+                Darwin.close(fd)
                 connection.cancel()
                 return
             }
@@ -703,7 +713,7 @@ final class AutomationServer: ObservableObject {
     private func sendTransferChunk(fd: Int32, remaining: Int64, buffer: UnsafeMutableRawPointer, connection: NWConnection) {
         if remaining <= 0 {
             buffer.deallocate()
-            close(fd)
+            Darwin.close(fd)
             self.close(connection)
             return
         }
@@ -715,27 +725,27 @@ final class AutomationServer: ObservableObject {
                 return
             }
             buffer.deallocate()
-            close(fd)
+            Darwin.close(fd)
             self.close(connection)
             return
         }
         if n == 0 {
             // Fichier tronqué depuis le manifeste : on coupe (le client verra une taille différente).
             buffer.deallocate()
-            close(fd)
+            Darwin.close(fd)
             self.close(connection)
             return
         }
         let chunk = Data(bytes: buffer, count: n)
         connection.send(content: chunk, completion: .contentProcessed { [weak self] error in
             if error != nil {
-                close(fd)
+                Darwin.close(fd)
                 buffer.deallocate()
                 if let self { self.close(connection) } else { connection.cancel() }
                 return
             }
             guard let self else {
-                close(fd)
+                Darwin.close(fd)
                 buffer.deallocate()
                 connection.cancel()
                 return
@@ -965,5 +975,49 @@ final class AutomationServer: ObservableObject {
         default:
             throw AutomationFfiError(code: -32601, message: "Méthode inconnue : \(method)")
         }
+    }
+}
+
+/// Fournisseur du transfert direct entre instances : jeton partagé (App
+/// Group) et racines de données, fournis par le module principal via
+/// `AutomationServer.transferSourceProvider`.
+struct AutomationTransferSource {
+    let token: String
+    /// (préfixe du manifeste, dossier local) : « Documents », « Group/Documents », « AppSupport ».
+    let roots: [(prefix: String, url: URL)]
+
+    /// Chemin relatif de `fileURL` sous `root` (NSDirectoryEnumerator peut
+    /// renvoyer « /private/var/… » alors que la racine est « /var/… »).
+    func relativePath(of fileURL: URL, under root: URL) -> String? {
+        let filePath = fileURL.path
+        var bases = [root.path]
+        let standardized = root.standardizedFileURL.path
+        if !bases.contains(standardized) { bases.append(standardized) }
+        let resolved = root.resolvingSymlinksInPath().path
+        if !bases.contains(resolved) { bases.append(resolved) }
+        for rawBase in bases {
+            let base = rawBase.hasSuffix("/") ? String(rawBase.dropLast()) : rawBase
+            if filePath == base { return "" }
+            if filePath.hasPrefix(base + "/") { return String(filePath.dropFirst(base.count + 1)) }
+        }
+        let resolvedFile = fileURL.resolvingSymlinksInPath().path
+        for rawBase in bases {
+            let base = rawBase.hasSuffix("/") ? String(rawBase.dropLast()) : rawBase
+            if resolvedFile == base { return "" }
+            if resolvedFile.hasPrefix(base + "/") { return String(resolvedFile.dropFirst(base.count + 1)) }
+        }
+        return nil
+    }
+
+    /// Mêmes exclusions que l'export .zip : caches / fichiers temporaires,
+    /// corbeille et dossier des sauvegardes.
+    func isExcluded(_ rel: String) -> Bool {
+        let components = (rel as NSString).pathComponents
+        guard let first = components.first else { return false }
+        if first == "Sauvegardes" || first == ".Trash" { return true }
+        for component in components {
+            if component == "Caches" || component == "tmp" || component == ".DS_Store" { return true }
+        }
+        return false
     }
 }
