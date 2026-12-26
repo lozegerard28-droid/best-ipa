@@ -789,7 +789,7 @@ jobs:
           print("guard 3.9.2 OK — import/export zip : mémoire libérée, espace libre vérifié, liens symboliques préservés, reprise bornée, version >= 3.9.2/301")
           PYEOF
 
-      - name: Guard — 3.9.3 (import zip : copie POSIX sans accumulation mémoire + journal de diagnostic dans Sauvegardes)
+      - name: Guard — 3.9.3 (import zip — copie POSIX sans accumulation mémoire, journal de diagnostic dans Sauvegardes)
         run: |
           python3 - <<'PYEOF'
           import plistlib, zipfile
