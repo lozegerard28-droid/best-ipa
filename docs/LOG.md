@@ -1307,3 +1307,15 @@ Agent: A
 - **Non testé** : appareil (pas d'iPhone) — le owner doit installer la MAJ 1.31.7 / 4.6.7 et dire si le jeu tourne et si des pubs restent.
 
 Agent: A
+
+## [2026-12-26 19:05 UTC] Agent A (Freebuff) — State.io 4.6.8 (214) : blocage des points d'init des SDK pub (base = IPA d'origine) ; Tower War 1.31.7 (original intact) crashe toujours Note's
+- **Retour owner après 1.31.7 / 4.6.7** : Tower War (IPA d'origine, seul le n° de version changé) fait toujours crasher Note's ; State.io 4.6.7 (original) affiche toujours des pubs → l'original n'est pas ad-free, et le crash TW n'est pas causé par une chirurgie (il n'y en a plus).
+- **State.io 4.6.8 (214)** : base `State.io_4.6.1_Premium_Unlocked_V1.ipa` + 8 patchs de 4 octets (`ret` arm64 `c0 03 5f d6`) sur les points d'init natifs des SDK pub, rien d'autre :
+  - UnityFramework : `-[GADMobileAds startWithCompletionHandler:]` (0xf0d690), `-[GADMobileAds startWithMediationInitializationConfiguration:completionHandler:]` (0xf0d744), `-[GADMobileAds internalStartWithMediationInitializationConfiguration:completionHandler:]` (0xf0d378).
+  - AppLovinSDK.framework : `-[ALSdk initializeWithConfiguration:completionHandler:]` (0x105aa0), `-[ALSdk initializeSdkServices]` (0x106328), `-[ALSdk performEarlyInitializationOperations:]` (0x106088), `-[ALSdk runInitializeSdkTaskFor:]` (0x107c5c), `-[ALSdk ensureInitialized]` (0x10a374).
+  - Les SDK restent en place (aucun LC/fichier touché) : plus de symbole manquant. Vérifié : seuls ces offsets diffèrent de l'original (UF 5 octets, AppLovinSDK 20 octets), zips identiques par ailleurs. IPA 135 988 683 o, sha256 a9179b10…, asset `State.io-adfree8-214.ipa` (digest GitHub = sha256). Outil : `tools/patch_st_v8.py` + `tools/objc.py` (lecteur Mach-O/ObjC arm64 + chained fixups).
+- **Publication** : worker `/stateio.ipa` + `/stateio-4.6.8.ipa` → adfree8 ; `/stateio-4.6.7.ipa` → clean7 (inchangé) ; Tower War inchangé (1.31.7). apps.json : State.io 4.6.8/214, historique conservé. Deployments : anonymousdev-1 `cf85730d`, calcul-ette `7689c536` (pont = index.html + icon.png + apps.json). Commits : `1834001f` (_worker.js), `f1a52e57` (apps.json), `1b5f6732` (apps-calcul-ette.json). E2E : live = pont = stage (sha b6da9fb2…), 12 apps, Note's 3.9.3/TF2 1.0.69 intacts, routes aux tailles exactes.
+- **Tower War — analysé sans succès** : binaire d'origine (main 14,2 Mo ; UF 219 Mo ; 30 frameworks, cputype arm64 OK, cryptid 0, aucune ref @rpath manquante, slack LiveContainer 3536 o main / 16760 o UF, ordinals d'imports tous valides, LC_MAIN/Info.plist/arch OK). Pas de piste statique → demander à l'owner : Note's se ferme-t-il complètement, et à quel moment (splash, logo Unity, menu) ? + test LiveContainer seul.
+- **Non testé** : appareil (pas d'iPhone) — effet réel des patchs State.io à confirmer par l'owner.
+
+Agent: A
