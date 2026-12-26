@@ -1352,12 +1352,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.7",
-      "versionDate": "2026-12-26T18:30:00Z",
-      "versionDescription": "**State.io 4.6.7 (213) — retour à l'IPA d'origine du owner (26/12)**\n\n• **Base propre** : IPA d'origine fournie par le owner (premium débloqué d'origine), sans suppression de SDK ni patch binaire. Seul le numéro de version change pour que Note's propose la MAJ.\n• **Mise à jour Note's** : version 4.6.7 (build 213).\n\n**State.io 4.6.7 (213) — back to the owner's original IPA (26/12)**\n\n• **Clean base**: original owner IPA (premium unlocked by origin), no SDK removal, no binary patch. Only the version number changes so Note's offers the update.\n• **Note's update**: version 4.6.7 (build 213).",
-      "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.7.ipa",
-      "size": 135988671,
+      "version": "4.6.8",
+      "versionDate": "2026-12-26T19:00:00Z",
+      "versionDescription": "**State.io 4.6.8 (214) — SANS PUB, blocage des SDK pub (26/12)**\n\n• **Plus de publicité** : les points de démarrage des SDK pub sont neutralisés dans les binaires (AppLovin MAX : `-[ALSdk initializeWithConfiguration:completionHandler:]` et ses méthodes d'init ; Google AdMob : `-[GADMobileAds startWith…]`). Les SDK restent présents : plus de crash.\n• **Base** : IPA d'origine du owner (premium débloqué), seuls ces points d'init sont patchés (4 octets `ret` chacun) et le numéro de version.\n• **Mise à jour Note's** : version 4.6.8 (build 214).\n\n**State.io 4.6.8 (214) — AD-FREE, ad SDK init blocked (26/12)**\n\n• **No ads**: the ad SDK native init entry points are disabled in the binaries (AppLovin MAX `-[ALSdk initializeWithConfiguration:completionHandler:]` and init helpers; Google AdMob `-[GADMobileAds startWith…]`). SDKs stay in place: no crash.\n• **Base**: original owner IPA (premium unlocked); only those init points are patched (4-byte `ret` each) plus the version number.\n• **Note's update**: version 4.6.8 (build 214).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.8.ipa",
+      "size": 135988683,
       "versions": [
+        {
+          "version": "4.6.8",
+          "buildVersion": "214",
+          "date": "2026-12-26T19:00:00Z",
+          "localizedDescription": "**State.io 4.6.8 (214) — SANS PUB, blocage des SDK pub (26/12)**\n\n• **Plus de publicité** : les points de démarrage des SDK pub sont neutralisés dans les binaires (AppLovin MAX : `-[ALSdk initializeWithConfiguration:completionHandler:]` et ses méthodes d'init ; Google AdMob : `-[GADMobileAds startWith…]`). Les SDK restent présents : plus de crash.\n• **Base** : IPA d'origine du owner (premium débloqué), seuls ces points d'init sont patchés (4 octets `ret` chacun) et le numéro de version.\n• **Mise à jour Note's** : version 4.6.8 (build 214).\n\n**State.io 4.6.8 (214) — AD-FREE, ad SDK init blocked (26/12)**\n\n• **No ads**: the ad SDK native init entry points are disabled in the binaries (AppLovin MAX `-[ALSdk initializeWithConfiguration:completionHandler:]` and init helpers; Google AdMob `-[GADMobileAds startWith…]`). SDKs stay in place: no crash.\n• **Base**: original owner IPA (premium unlocked); only those init points are patched (4-byte `ret` each) plus the version number.\n• **Note's update**: version 4.6.8 (build 214).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.8.ipa",
+          "size": 135988683,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.7",
           "buildVersion": "213",
