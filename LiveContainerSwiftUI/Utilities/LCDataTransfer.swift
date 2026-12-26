@@ -1308,7 +1308,7 @@ final class LCDataTransferEngine: ObservableObject {
                 let request = Self.authorizedRequest(urlString: base + "/transfer/manifest", token: token, timeout: 90)
                 var manifestData = Data()
                 var approvalShown = false
-                let approvalDeadline = Date().addingTimeInterval(180)
+                let approvalDeadline = Date().addingTimeInterval(300)
                 while true {
                     if self.isCancelled {
                         DispatchQueue.main.async {
@@ -1330,6 +1330,11 @@ final class LCDataTransferEngine: ObservableObject {
                                 self.approvalNotice = "L'autre instance (\(instance.label)) a été signée avec un autre Apple ID. Ouvre-la : accepte la demande « Autoriser l'import des données ? » (code \(code)), puis reviens ici. L'import démarre tout seul dès que c'est autorisé."
                             }
                         }
+                        Thread.sleep(forTimeInterval: 1.0)
+                    } catch let error as NSError where approvalShown && Date() < approvalDeadline {
+                        // Pendant l'attente de l'accord, une coupure (app mise en pause,
+                        // autre instance relancée) est réessayée au lieu d'abandonner.
+                        LCDataTransferJournal.log("import direct: attente autorisation, nouvelle tentative (\(error.localizedDescription))")
                         Thread.sleep(forTimeInterval: 1.0)
                     }
                 }
