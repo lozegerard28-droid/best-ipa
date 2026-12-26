@@ -1244,6 +1244,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "1.0.67",
+          "buildVersion": "1.0.67",
+          "date": "2026-12-26T16:54:55Z",
+          "localizedDescription": "**The Final Earth 2 1.0.67 (adfree v1) — 100 % hors ligne (25/12)**\n\n• **Zéro pub structurel** : SDK AdMob/UnityAds/consentement supprimés du code et des fichiers — plus aucune connexion à des serveurs de pub\n• **Zéro télémétrie** : Firebase (7 frameworks) et rapport d'erreurs vers le serveur du dev supprimés\n• **Premium débloqué** : tous les bâtiments premium accessibles\n• Jeu 100 % local (fonctionne en mode avion) — ville, histoires, fusées, sauvegardes locales",
+          "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2-1.0.67.ipa",
+          "size": 24577969,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.0.66",
           "buildVersion": "1.0.66",
           "date": "2026-12-24T16:59:17Z",
@@ -1253,11 +1262,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "1.0.66",
-      "versionDate": "2026-12-24T16:59:17Z",
-      "versionDescription": "The Final Earth 2 1.0.66 — ajout à la source (24/12).",
+      "version": "1.0.67",
+      "versionDate": "2026-12-26T16:54:55Z",
+      "versionDescription": "The Final Earth 2 1.0.67 — adfree, hors ligne, premium débloqué.",
       "downloadURL": "https://anonymousdev-1.pages.dev/the-final-earth-2.ipa",
-      "size": 27445461
+      "size": 24577969
     },
     {
       "name": "Tower War",
