@@ -241,7 +241,9 @@ const RELEASE_FILES = {
   "/towerwar-1.31.2.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1327.ipa",
   "/stateio.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-clean7-213.ipa",
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree8-214.ipa",
+  "/stateio-4.6.8.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree8-214.ipa",
   "/stateio-4.6.7.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-clean7-213.ipa",
   "/stateio-4.6.6.ipa":
