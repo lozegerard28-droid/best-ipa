@@ -6,6 +6,70 @@
 #include <fcntl.h>
 #include "archive.h"
 #include "archive_entry.h"
+#include <stdarg.h>
+#import <mach/mach.h>
+#import <mach/mach_init.h>
+#import <mach/task_info.h>
+
+// ---------------------------------------------------------------------------
+// Diagnostic trace (optional): written to Sauvegardes/journal.txt so that a hard
+// crash (jetsam, segfault) leaves its last milestone on disk (phase, big entry,
+// memory footprint). Does nothing until LCSetTraceFile() is called.
+// ---------------------------------------------------------------------------
+
+static NSString *gLCTracePath = nil;
+
+void LCSetTraceFile(NSString *path) {
+    @autoreleasepool {
+        gLCTracePath = [path copy];
+    }
+}
+
+double LCProcessFootprintMB(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS) {
+        return (double)info.phys_footprint / (1024.0 * 1024.0);
+    }
+    return -1.0;
+}
+
+static NSString *lc_short(NSString *s) {
+    if (s.length <= 180) return s ?: @"";
+    return [[s substringToIndex:180] stringByAppendingString:@"..."];
+}
+
+static void lc_trace_append(NSString *line) {
+    if (gLCTracePath.length == 0 || line.length == 0) return;
+    int fd = open(gLCTracePath.fileSystemRepresentation, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) return;
+    NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+    const char *bytes = (const char *)data.bytes;
+    size_t remaining = data.length;
+    while (remaining > 0) {
+        ssize_t n = write(fd, bytes, remaining);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        bytes += n;
+        remaining -= (size_t)n;
+    }
+    close(fd);
+}
+
+static void lc_trace(NSString *fmt, ...) {
+    if (gLCTracePath.length == 0) return;
+    @autoreleasepool {
+        va_list args;
+        va_start(args, fmt);
+        NSString *msg = [[NSString alloc] initWithFormat:fmt arguments:args];
+        va_end(args);
+        NSString *line = [NSString stringWithFormat:@"%.3f [%.0f Mo] %@\n",
+                          [NSDate date].timeIntervalSince1970, LCProcessFootprintMB(), msg];
+        lc_trace_append(line);
+    }
+}
 
 static int
 copy_data(struct archive *ar, struct archive *aw, NSProgress *progress)
@@ -382,9 +446,12 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
     }
 
     if (progress) progress.completedUnitCount += bytesDone;
+    lc_trace(@"export: début (%lu source(s), reprise=%d, offset=%llu)",
+             (unsigned long)sourceURLs.count, isResuming ? 1 : 0, safeOffset);
 
     __block int status = 0;
     __block int entriesSinceSave = 0;
+    __block int tracedEntries = 0;
     __block NSTimeInterval lastSave = [NSDate date].timeIntervalSince1970;
     __block unsigned long long lastSafeOffset = safeOffset;
 
@@ -398,11 +465,17 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
             errorHandler:nil];
         if (!enumerator) return;
 
-        for (NSURL *fileURL in enumerator) {
-            // One pool per entry: Foundation's temporaries (paths, attributes,
-            // dates) are released right away instead of accumulating for the
-            // whole export.
+        for (;;) {
+            BOOL finished = NO;
+            // The pool now also covers -nextObject: the URL and attribute
+            // objects returned by the enumerator are autoreleased before the
+            // loop body, so a pool placed only inside the body let them pile
+            // up in the GCD block's pool for the whole export.
             @autoreleasepool {
+                NSURL *fileURL = [enumerator nextObject];
+                if (!fileURL) {
+                    finished = YES;
+                } else {
                 NSNumber *isDir = nil, *isLink = nil, *fileSize = nil;
                 [fileURL getResourceValue:&isDir forKey:NSURLIsDirectoryKey error:nil];
                 [fileURL getResourceValue:&isLink forKey:NSURLIsSymbolicLinkKey error:nil];
@@ -473,6 +546,8 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
                     archive_entry_set_size(entry, fileSize.longLongValue);
                 }
 
+                BOOL bigFile = f && fileSize.longLongValue >= 64LL * 1024 * 1024;
+                if (bigFile) lc_trace(@"export début: %@ (%.0f Mo)", lc_short(entryName), fileSize.longLongValue / 1048576.0);
                 int hr = archive_write_header(a, entry);
                 int dataError = 0;
                 if (hr == ARCHIVE_OK && f) {
@@ -485,6 +560,7 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
                 }
                 if (f) fclose(f);
                 archive_entry_free(entry);
+                if (bigFile) lc_trace(@"export fin: %@ (erreur=%d)", lc_short(entryName), (hr < ARCHIVE_OK || dataError) ? 1 : 0);
                 if (hr < ARCHIVE_OK || dataError) {
                     status = 1;
                     *stopOuter = YES;
@@ -507,7 +583,15 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
                         lastSave = now;
                     }
                 }
+                tracedEntries++;
+                if (tracedEntries == 1 || (tracedEntries % 256) == 0) {
+                    lc_trace(@"export: %d entrées, %.0f Mo / %.0f Mo", tracedEntries,
+                             progress ? progress.completedUnitCount / 1048576.0 : 0.0,
+                             (double)progress.totalUnitCount / 1048576.0);
+                }
+                }
             }
+            if (finished || status) break;
         }
         if (status) *stopOuter = YES;
     }];
@@ -526,6 +610,7 @@ int LCArchiveDirectoriesResumableCancellable(NSArray<NSURL*> *sourceURLs,
         client.fd = -1;
     }
     if (status == 0 && closeRc < ARCHIVE_OK) status = 1;
+    lc_trace(@"export: fini (code=%d, offset=%llu)", status, lastSafeOffset);
     return status;
 }
 
@@ -601,15 +686,18 @@ int extractResumableCancellable(NSString *fileToExtract,
         return 1;
     }
     unsigned long long total = 0;
+    unsigned long long entryCount = 0;
     while ((r = archive_read_next_header(a, &entry)) != ARCHIVE_EOF) {
         if (r < ARCHIVE_OK)
             fprintf(stderr, "%s\n", archive_error_string(a));
         if (r < ARCHIVE_WARN) {
             archive_read_close(a);
             archive_read_free(a);
+            lc_trace(@"extraction: archive illisible (code %d)", r);
             return 1;
         }
         total += archive_entry_size(entry);
+        entryCount++;
     }
     archive_read_close(a);
     archive_read_free(a);
@@ -618,6 +706,8 @@ int extractResumableCancellable(NSString *fileToExtract,
         progress.totalUnitCount = total;
         progress.completedUnitCount = [st[kStateBytes] unsignedLongLongValue];
     }
+    lc_trace(@"extraction: %llu entrées, %.0f Mo à extraire, reprise=%d, déjà faits=%lu",
+             entryCount, total / 1048576.0, isResuming ? 1 : 0, (unsigned long)completed.count);
 
     // Pass 2: extract, skipping entries already completed in a previous run.
     a = archive_read_new();
@@ -633,6 +723,7 @@ int extractResumableCancellable(NSString *fileToExtract,
 
     int entriesSinceSave = 0;
     int fatalError = 0;
+    unsigned long long tracedEntries = 0;
     NSTimeInterval lastSave = [NSDate date].timeIntervalSince1970;
 
     while ((r = archive_read_next_header(a, &entry)) != ARCHIVE_EOF) {
@@ -643,6 +734,7 @@ int extractResumableCancellable(NSString *fileToExtract,
                 fprintf(stderr, "%s\n", archive_error_string(a));
             if (r < ARCHIVE_WARN) {
                 fatalError = 1;
+                lc_trace(@"extraction ERREUR entête (code %d): %s", r, archive_error_string(a) ?: "");
                 break;
             }
 
@@ -672,26 +764,33 @@ int extractResumableCancellable(NSString *fileToExtract,
                 archive_read_free(a);
                 archive_write_close(ext);
                 archive_write_free(ext);
+                lc_trace(@"extraction: annulée");
                 return 2;
             }
 
             NSString *fullOutputPath = [extractionPath stringByAppendingPathComponent:entryName];
             archive_entry_set_pathname(entry, fullOutputPath.fileSystemRepresentation);
 
+            la_int64_t entrySize = archive_entry_size(entry);
+            BOOL bigEntry = entrySize >= 16LL * 1024 * 1024;
+            if (bigEntry) lc_trace(@"extraction début: %@ (%.1f Mo)", lc_short(entryName), entrySize / 1048576.0);
+
             r = archive_write_header(ext, entry);
             if (r < ARCHIVE_OK)
                 fprintf(stderr, "%s\n", archive_error_string(ext));
             if (r < ARCHIVE_WARN) {
                 fatalError = 1;
+                lc_trace(@"extraction ERREUR en-tête (%d) sur %@: %s", r, lc_short(entryName), archive_error_string(ext) ?: "");
                 break;
             }
 
-            if (archive_entry_size(entry) > 0) {
+            if (entrySize > 0) {
                 r = copy_data(a, ext, progress);
                 if (r < ARCHIVE_OK)
                     fprintf(stderr, "%s\n", archive_error_string(ext));
                 if (r < ARCHIVE_WARN) {
                     fatalError = 1;
+                    lc_trace(@"extraction ERREUR copie (%d) sur %@: %s", r, lc_short(entryName), archive_error_string(ext) ?: "");
                     break;
                 }
             }
@@ -700,6 +799,7 @@ int extractResumableCancellable(NSString *fileToExtract,
                 fprintf(stderr, "%s\n", archive_error_string(ext));
             if (r < ARCHIVE_WARN) {
                 fatalError = 1;
+                lc_trace(@"extraction ERREUR fin (%d) sur %@: %s", r, lc_short(entryName), archive_error_string(ext) ?: "");
                 break;
             }
 
@@ -717,6 +817,13 @@ int extractResumableCancellable(NSString *fileToExtract,
                     }
                 }
             }
+            if (bigEntry) lc_trace(@"extraction fin: %@", lc_short(entryName));
+            tracedEntries++;
+            if ((tracedEntries % 256) == 0) {
+                lc_trace(@"extraction: %llu entrées, %.0f Mo / %.0f Mo",
+                         tracedEntries, progress ? progress.completedUnitCount / 1048576.0 : 0.0,
+                         total / 1048576.0);
+            }
         }
     }
 
@@ -729,6 +836,7 @@ int extractResumableCancellable(NSString *fileToExtract,
     archive_read_free(a);
     int writeCloseRc = archive_write_close(ext);
     archive_write_free(ext);
+    lc_trace(@"extraction: terminée (fatale=%d, fermeture=%d, %llu entrées traitées)", fatalError, writeCloseRc, tracedEntries);
 
     if (fatalError) return 1;
     if (writeCloseRc < ARCHIVE_WARN) return 1;

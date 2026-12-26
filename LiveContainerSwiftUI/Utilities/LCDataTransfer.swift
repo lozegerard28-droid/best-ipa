@@ -14,8 +14,92 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+// MARK: - Journal de diagnostic (import/export)
+
+/// Appends short lines to `Documents/Sauvegardes/journal.txt`.
+/// A hard crash (jetsam, segfault) leaves the last line written here, with the
+/// memory footprint, so the next report tells exactly which phase/entry failed.
+enum LCDataTransferJournal {
+    private static let maxBytes = 512 * 1024
+    private static let lock = NSLock()
+
+    static var fileURL: URL {
+        LCPath.docPath
+            .appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+            .appendingPathComponent("journal.txt")
+    }
+
+    /// Starts a fresh journal for a new manual operation and points the
+    /// libarchive tracer at the same file.
+    static func reset(_ reason: String) {
+        LCSetTraceFile(fileURL.path)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let header = String(format: "%.3f [%.0f Mo] === %@ — Note's %@/%@ ===\n",
+                            Date().timeIntervalSince1970, LCProcessFootprintMB(), reason,
+                            NotesVersion.short, NotesVersion.build)
+        lock.lock()
+        defer { lock.unlock() }
+        let fd = open(fileURL.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard fd >= 0 else { return }
+        writeAll(fd, header)
+        close(fd)
+    }
+
+    static func log(_ message: String) {
+        append(String(format: "%.3f [%.0f Mo] %@\n",
+                      Date().timeIntervalSince1970, LCProcessFootprintMB(), message))
+    }
+
+    /// Called from the uncaught-exception handler too: never assumes the journal exists.
+    static func append(_ line: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        let fm = FileManager.default
+        try? fm.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let path = fileURL.path
+        if let attrs = try? fm.attributesOfItem(atPath: path),
+           let size = attrs[.size] as? NSNumber, size.intValue > maxBytes {
+            return
+        }
+        let fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0o644)
+        guard fd >= 0 else { return }
+        writeAll(fd, line)
+        close(fd)
+    }
+
+    private static func writeAll(_ fd: Int32, _ text: String) {
+        var bytes = Array(text.utf8)
+        guard !bytes.isEmpty else { return }
+        _ = bytes.withUnsafeMutableBytes { raw -> Int in
+            guard let base = raw.baseAddress else { return 0 }
+            var offset = 0
+            while offset < raw.count {
+                let n = write(fd, base + offset, raw.count - offset)
+                if n < 0 {
+                    if errno == EINTR { continue }
+                    break
+                }
+                offset += n
+            }
+            return offset
+        }
+    }
+}
+
+private func lcDataTransferExceptionHandler(_ exception: NSException) {
+    let symbols = exception.callStackSymbols.prefix(14).joined(separator: " <- ")
+    LCDataTransferJournal.append(String(format: "%.3f [%.0f Mo] EXCEPTION %@ : %@ — %@\n",
+                                        Date().timeIntervalSince1970, LCProcessFootprintMB(),
+                                        exception.name.rawValue, exception.reason ?? "-", symbols))
+}
+
 final class LCDataTransferEngine: ObservableObject {
     static let shared = LCDataTransferEngine()
+
+    private init() {
+        NSSetUncaughtExceptionHandler(lcDataTransferExceptionHandler)
+    }
 
     static let backupFolderName = "Sauvegardes"
     private static let stateFileName = ".operation-state.plist"
@@ -73,6 +157,7 @@ final class LCDataTransferEngine: ObservableObject {
         // Fresh user action: drop leftovers from a previous interrupted operation
         // so old state/entry lists cannot mix with this one.
         clearOperationArtifacts()
+        LCDataTransferJournal.reset("export")
         let dest = beginOperation(label: "Export", type: "export", dest: nil)
         runExport(dest: dest)
     }
@@ -81,6 +166,7 @@ final class LCDataTransferEngine: ObservableObject {
 
     func startImport(from url: URL) {
         clearOperationArtifacts()
+        LCDataTransferJournal.reset("import \(url.lastPathComponent)")
         beginOperation(label: "Import", type: "import", dest: nil)
         runImport(source: url, resuming: false)
     }
@@ -105,6 +191,7 @@ final class LCDataTransferEngine: ObservableObject {
     func startImportFromShared() {
         guard let candidate = sharedImportCandidate() else { return }
         clearOperationArtifacts()
+        LCDataTransferJournal.reset("import (autre app) \(candidate.lastPathComponent)")
         beginOperation(label: "Import (autre app)", type: "import", dest: nil)
         runImport(source: candidate, resuming: false)
     }
@@ -123,7 +210,10 @@ final class LCDataTransferEngine: ObservableObject {
         // After 3 failed attempts, stop auto-resuming (the user was already
         // shown the error): avoid looping on a permanently broken operation.
         let attempts = (state["attempts"] as? NSNumber)?.intValue ?? 0
+        LCSetTraceFile(LCDataTransferJournal.fileURL.path)
+        LCDataTransferJournal.log("reprise auto \(type) — essai \(attempts + 1)")
         guard attempts < 3 else {
+            LCDataTransferJournal.log("reprise auto abandonnée après 3 essais — nettoyage des fichiers temporaires")
             clearOperationArtifacts()
             return
         }
@@ -147,6 +237,7 @@ final class LCDataTransferEngine: ObservableObject {
             guard fm.fileExists(atPath: stagingURL.path), copyDone else {
                 // Killed during the initial copy: the source file picker URL is
                 // gone, so this one unfortunately cannot be resumed.
+                LCDataTransferJournal.log("reprise import impossible : copie initiale interrompue — nettoyage")
                 clearOperationArtifacts()
                 return
             }
@@ -222,6 +313,7 @@ final class LCDataTransferEngine: ObservableObject {
                     throw NSError(domain: "LCDataTransfer", code: 5,
                                   userInfo: [NSLocalizedDescriptionKey: "Espace libre insuffisant pour la sauvegarde : il faut environ \(Self.formatBytes(totalBytes)), il reste \(Self.formatBytes(free)). Libère de l'espace puis réessaie."])
                 }
+                LCDataTransferJournal.log("export: \(totalBytes) octets à archiver, \(Self.formatBytes(free)) libres")
                 let progress = Progress(totalUnitCount: max(total, 1))
                 DispatchQueue.main.async { self.liveProgress = progress }
                 let rc = LCArchiveDirectoriesResumableCancellable(sources,
@@ -238,6 +330,7 @@ final class LCDataTransferEngine: ObservableObject {
                     }
                     return
                 }
+                LCDataTransferJournal.log("export: écriture code \(rc)")
                 if rc != 0 {
                     errorText = "La création de la sauvegarde a échoué (espace libre insuffisant ou fichier illisible)."
                 } else if self.sharedBackupDir.standardizedFileURL != self.backupDir.standardizedFileURL {
@@ -247,6 +340,7 @@ final class LCDataTransferEngine: ObservableObject {
                     // the old code deleted the fresh backup before copying it
                     // onto itself, losing the export).
                     DispatchQueue.main.async { self.operationLabel = "Export — partage avec l'autre app" }
+                    LCDataTransferJournal.log("export: partage avec l'autre app")
                     do {
                         try fm.createDirectory(at: self.sharedBackupDir, withIntermediateDirectories: true)
                         let mirror = self.sharedBackupDir.appendingPathComponent(dest.lastPathComponent)
@@ -311,29 +405,21 @@ final class LCDataTransferEngine: ObservableObject {
                                       userInfo: [NSLocalizedDescriptionKey: "Espace libre insuffisant pour l'import : il faut environ \(Self.formatBytes(needed)) (copie + extraction), il reste \(Self.formatBytes(free)). Libère de l'espace puis réessaie."])
                     }
 
+                    LCDataTransferJournal.log("import: archive \(sourceSize) octets, \(Self.formatBytes(extractedBytes)) à extraire, \(Self.formatBytes(free)) libres")
                     let copyProgress = Progress(totalUnitCount: max(sourceSize, 1))
                     DispatchQueue.main.async { self.liveProgress = copyProgress }
 
+                    LCDataTransferJournal.log("import: copie début")
+                    // Copy with plain POSIX read/write and ONE reused buffer.
+                    // The old FileHandle loop created a fresh 4 MB Data per
+                    // chunk in a GCD block without autorelease pool: those
+                    // chunks stayed alive until the block ended, so memory grew
+                    // with the copied bytes and iOS killed the app around 60 %
+                    // of a large backup. This loop allocates no object at all.
                     let input = try FileHandle(forReadingFrom: source)
                     defer { try? input.close() }
-                    let created = fm.createFile(atPath: staging.path, contents: nil, attributes: nil)
-                    guard created, let output = FileHandle(forWritingAtPath: staging.path) else {
-                        throw NSError(domain: "LCDataTransfer", code: 3,
-                                      userInfo: [NSLocalizedDescriptionKey: "Création du fichier temporaire impossible (espace libre insuffisant ?)."])
-                    }
-                    // Throwing read/write APIs: on a full disk they raise a
-                    // catchable Swift error instead of an ObjC exception that
-                    // would crash the app in the middle of the copy.
-                    var outputClosed = false
-                    defer { if !outputClosed { try? output.close() } }
-                    while true {
-                        let chunk = try input.read(upToCount: 4 * 1024 * 1024) ?? Data()
-                        if chunk.isEmpty { break }
-                        try output.write(contentsOf: chunk)
-                        copyProgress.completedUnitCount += Int64(chunk.count)
-                    }
-                    try output.close()
-                    outputClosed = true
+                    try Self.copyFilePOSIX(fromFD: input.fileDescriptor, to: staging, progress: copyProgress)
+                    LCDataTransferJournal.log("import: copie terminée")
                     self.updateOperationState { $0[StateKey.copyDone] = true }
                 } else {
                     self.updateOperationState { $0[StateKey.copyDone] = true }
@@ -344,6 +430,7 @@ final class LCDataTransferEngine: ObservableObject {
                 let progress = Progress()
                 DispatchQueue.main.async { self.liveProgress = progress }
                 DispatchQueue.main.async { self.operationLabel = "Import — extraction" }
+                LCDataTransferJournal.log(resuming ? "import: extraction (reprise)" : "import: extraction début")
                 let rc = extractResumableCancellable(staging.path,
                                                      self.extractDirURL.path,
                                                      progress,
@@ -357,6 +444,7 @@ final class LCDataTransferEngine: ObservableObject {
                     }
                     return
                 }
+                LCDataTransferJournal.log("import: extraction code \(rc)")
                 guard rc == 0 else {
                     throw NSError(domain: "LCDataTransfer", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Extraction de l'archive impossible (fichier invalide ou espace libre insuffisant)."])
@@ -364,6 +452,7 @@ final class LCDataTransferEngine: ObservableObject {
 
                 // ---- Phase 3: merge into the live data roots (resumable, per prefix).
                 DispatchQueue.main.async { self.operationLabel = "Import — finalisation" }
+                LCDataTransferJournal.log("import: fusion début")
                 let alreadyMerged = ((NSDictionary(contentsOf: self.stateURL) as? [String: Any])?[StateKey.merged] as? [String]) ?? []
                 var merged = alreadyMerged
 
@@ -389,14 +478,17 @@ final class LCDataTransferEngine: ObservableObject {
                                                                 excludingTopLevel: [Self.backupFolderName])
                         merged.append(prefix)
                         self.updateOperationState { $0[StateKey.merged] = merged }
+                        LCDataTransferJournal.log("import: fusion \(prefix) terminée (fichiers ignorés : \(skippedFiles))")
                     }
                 }
                 if merged.isEmpty {
                     throw NSError(domain: "LCDataTransfer", code: 2,
                                   userInfo: [NSLocalizedDescriptionKey: "Aucune donnée connue trouvée dans ce fichier de sauvegarde."])
                 }
+                LCDataTransferJournal.log("import: fusion terminée")
             } catch {
                 errorText = Self.friendlyMessage(for: error)
+                LCDataTransferJournal.log("import: échec — \(errorText ?? "")")
             }
             if scoped { source.stopAccessingSecurityScopedResource() }
 
@@ -423,6 +515,7 @@ final class LCDataTransferEngine: ObservableObject {
             // Deliberate cancel: drop the operation state and partial artifacts
             // so nothing auto-resumes at the next launch.
             clearOperationArtifacts()
+            LCDataTransferJournal.log("terminé: annulé")
             if let outputPath { try? FileManager.default.removeItem(at: outputPath) }
             liveProgress = nil
             busy = false
@@ -430,6 +523,7 @@ final class LCDataTransferEngine: ObservableObject {
             lastMessage = "Opération annulée."
             return
         }
+        LCDataTransferJournal.log(success ? "terminé: succès (\(successMessage))" : "terminé: échec (\(errorText ?? "erreur inconnue"))")
         if success {
             progressFraction = 1
             clearOperationArtifacts()
@@ -491,23 +585,31 @@ final class LCDataTransferEngine: ObservableObject {
             at: url,
             includingPropertiesForKeys: [.fileSizeKey, .isDirectoryKey, .isSymbolicLinkKey]
         ) else { return 0 }
-        for case let fileURL as URL in enumerator {
-            let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey, .isSymbolicLinkKey])
-            if values?.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                continue
+        // Pool around -nextObject too: the URL and attribute temporaries are
+        // autoreleased before the loop body, so they must be drained here.
+        while true {
+            let done = autoreleasepool { () -> Bool in
+                guard let any = enumerator.nextObject() else { return true }
+                guard let fileURL = any as? URL else { return false }
+                let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey, .isSymbolicLinkKey])
+                if values?.isSymbolicLink == true {
+                    enumerator.skipDescendants()
+                    return false
+                }
+                let relative = String(fileURL.path.dropFirst(url.path.count))
+                let components = (relative as NSString).pathComponents
+                let excluded = components.first == "Sauvegardes"
+                    || components.contains(where: { $0 == "Caches" || $0 == "tmp" || $0 == ".DS_Store" })
+                if excluded {
+                    if values?.isDirectory == true { enumerator.skipDescendants() }
+                    return false
+                }
+                if values?.isDirectory != true, let size = values?.fileSize {
+                    total += Int64(size)
+                }
+                return false
             }
-            let relative = String(fileURL.path.dropFirst(url.path.count))
-            let components = (relative as NSString).pathComponents
-            let excluded = components.first == "Sauvegardes"
-                || components.contains(where: { $0 == "Caches" || $0 == "tmp" || $0 == ".DS_Store" })
-            if excluded {
-                if values?.isDirectory == true { enumerator.skipDescendants() }
-                continue
-            }
-            if values?.isDirectory != true, let size = values?.fileSize {
-                total += Int64(size)
-            }
+            if done { break }
         }
         return total
     }
@@ -530,6 +632,67 @@ final class LCDataTransferEngine: ObservableObject {
 
     static func formatBytes(_ bytes: UInt64) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+    }
+
+    // MARK: - Copie POSIX (mémoire constante)
+
+    /// Copies the open input descriptor into `destination` with plain POSIX
+    /// read/write calls and ONE reusable buffer (no Foundation object per
+    /// chunk). The old FileHandle loop allocated a fresh 4 MB Data per chunk
+    /// in a long GCD block with no autorelease pool: those chunks piled up in
+    /// the pool until the block ended, so memory grew with the copied bytes
+    /// and iOS killed the app around 60 % of a large backup.
+    private static func copyFilePOSIX(fromFD inFD: Int32, to destination: URL, progress: Progress) throws {
+        let outFD = open(destination.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        guard outFD >= 0 else { throw Self.posixError(errno) }
+        var outOpen = true
+        defer { if outOpen { close(outFD) } }
+
+        let chunkSize = 1024 * 1024
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: chunkSize, alignment: MemoryLayout<UInt8>.alignment)
+        defer { buffer.deallocate() }
+
+        var copied: Int64 = 0
+        var nextLog: Int64 = 64 * 1024 * 1024
+        let total = max(progress.totalUnitCount, 0)
+        while true {
+            let n = read(inFD, buffer, chunkSize)
+            if n < 0 {
+                if errno == EINTR { continue }
+                throw Self.posixError(errno)
+            }
+            if n == 0 { break }
+            var written = 0
+            while written < n {
+                let w = write(outFD, buffer + written, n - written)
+                if w < 0 {
+                    if errno == EINTR { continue }
+                    throw Self.posixError(errno)
+                }
+                written += w
+            }
+            copied += Int64(n)
+            progress.completedUnitCount = copied
+            if copied >= nextLog {
+                nextLog += 64 * 1024 * 1024
+                LCDataTransferJournal.log("import: copie \(copied / (1024 * 1024)) Mo / \(total / (1024 * 1024)) Mo")
+            }
+        }
+        if close(outFD) != 0 {
+            let code = errno
+            outOpen = false
+            throw Self.posixError(code)
+        }
+        outOpen = false
+    }
+
+    private static func posixError(_ code: Int32) -> NSError {
+        let reason = String(cString: strerror(code))
+        let underlying = NSError(domain: NSPOSIXErrorDomain, code: Int(code),
+                                 userInfo: [NSLocalizedDescriptionKey: reason])
+        return NSError(domain: "LCDataTransfer", code: 6,
+                       userInfo: [NSLocalizedDescriptionKey: "Copie de la sauvegarde impossible : \(reason).",
+                                  NSUnderlyingErrorKey: underlying])
     }
 
     static func isOutOfSpace(_ error: Error) -> Bool {

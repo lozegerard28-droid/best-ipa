@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.2"
+    static let currentFeatureVersion = "3.9.3"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -554,7 +554,7 @@ struct NotesWhatsNewView: View {
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
         Feature(icon: "externaldrive.fill.badge.timemachine", color: .blue, title: "Sauvegarde et restauration fiabilisées",
-                detail: "L'export et l'import de toutes les données (Réglages › Données & Sauvegardes, archive .zip) ne plantent plus à mi-chemin : la copie et l'extraction libèrent leur mémoire au fur et à mesure, l'espace libre est vérifié avant de commencer et un stockage plein affiche un message clair au lieu de fermer l'app. Les liens symboliques des bacs à sable (par exemple tmp des apps invitées) sont restaurés tels quels, sans suivre leur cible. L'export ne double plus la sauvegarde quand le dossier partagé est indisponible, et la reprise automatique après interruption est limitée à 3 essais pour ne plus boucler au lancement.")
+                detail: "Nouveau correctif pour l'import d'une grosse sauvegarde .zip qui fermait encore l'app vers 60 % : la copie du fichier dans l'app utilise maintenant un seul tampon réutilisé (lecture et écriture POSIX), sans blocs de 4 Mo qui s'accumulaient en mémoire. L'export et l'extraction gardent les protections de la 3.9.2 (mémoire libérée au fur et à mesure, espace libre vérifié, liens symboliques restaurés tels quels). Un journal est écrit dans le dossier « Sauvegardes » (journal.txt) : il note chaque étape, la mémoire utilisée et les dernières entrées extraites. Si l'app se ferme encore, ce journal dit exactement où.")
     ]
 
     var body: some View {

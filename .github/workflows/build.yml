@@ -778,13 +778,38 @@ jobs:
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.9.2" or str(info.get("CFBundleVersion")) != "301":
+          verst = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if verst < (3, 9, 2) or int(str(info.get("CFBundleVersion", "0"))) < 301:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.9.2" or str(helper_info.get("CFBundleVersion")) != "301":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 9, 2) or int(str(helper_info.get("CFBundleVersion", "0"))) < 301:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.9.2 OK — import/export zip : mémoire libérée, espace libre vérifié, liens symboliques préservés, reprise bornée, version 3.9.2/301")
+          print("guard 3.9.2 OK — import/export zip : mémoire libérée, espace libre vérifié, liens symboliques préservés, reprise bornée, version >= 3.9.2/301")
+          PYEOF
+
+      - name: Guard — 3.9.3 (import zip : copie POSIX sans accumulation mémoire + journal de diagnostic dans Sauvegardes)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("journal.txt".encode(), "import: copie terminée".encode(), "la copie du fichier dans l'app utilise maintenant un seul tampon".encode(), "extraction: terminée (fatale=".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.3 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("L'export et l'import de toutes les données".encode(),):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.9.3" or str(info.get("CFBundleVersion")) != "302":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.9.3" or str(helper_info.get("CFBundleVersion")) != "302":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.9.3 OK — import zip : copie POSIX sans accumulation mémoire, journal de diagnostic, version 3.9.3/302")
           PYEOF
 
       - name: Upload Artifact

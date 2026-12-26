@@ -53,6 +53,14 @@ extern int extractResumableCancellable(NSString* _Nonnull fileToExtract,
 extern int LCArchiveUncompressedSize(NSString* _Nonnull archivePath,
                                      unsigned long long* _Nonnull totalSize);
 
+/// Optional trace file (UTF-8 text, appended). While set, export and extraction
+/// log their milestones (big entries, errors, memory footprint) so that a hard
+/// crash (jetsam, segfault) leaves its last known step on disk.
+extern void LCSetTraceFile(NSString* _Nullable path);
+
+/// App memory footprint in MiB (phys_footprint); -1 when unavailable.
+extern double LCProcessFootprintMB(void);
+
 /// Reads one member of a ZIP/APK archive into memory. Returns nil if the entry is missing,
 /// unreadable, or larger than maxBytes.
 extern NSData* _Nullable LCZipReadEntry(NSString* _Nonnull archivePath,
