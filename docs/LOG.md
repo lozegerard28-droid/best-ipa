@@ -1278,3 +1278,10 @@ Agent: A
 - **Note** : le patch « premium » JS préexistant est conservé (autonome, hors ligne) ; StoreKit/IAP inchangé (connexion Apple uniquement si l'utilisateur initie un achat — inutile ici).
 
 Agent: A
+
+## TF2 1.0.67 — restauration après écrasement concurrent (Agent A)
+- La publication TW 1.31.6/ST 4.6.6 (17:00) a écrasé apps.json (TF2 revenu à 1.0.66) et _worker.js (routes TF2 perdues, 404 sur /the-final-earth-2-1.0.67.ipa) — signalé par le propriétaire.
+- Fusion sans perte : apps.json + apps-calcul-ette.json = TF2 1.0.67 (adfree v1) EN TÊTE + TW 1.31.6 (1331) + ST 4.6.6 (212) + Note's 3.9.3 ; les 2 fichiers sont désormais identiques.
+- _worker.js : 3 routes TF2 restaurées (/.ipa → adfree-1.0.67, /-1.0.67 → idem, /-1.0.66 → sidegames rétention) + toutes les routes adfree6 TW/ST conservées ; _worker.js ré-ajouté au stage calcul-ette (absent).
+- Deploys : anonymousdev-1 a20b06ec, calcul-ette e12325b2. E2E : IPA live 1.0.67 re-téléchargée et vérifiée (24 577 969 o, 150 entrées, shim pub, ErrorReporter no-op, 7 LC faibles).
+- Rappel coordination : toujours re-partir du main courant avant d'éditer apps.json/_worker.js.

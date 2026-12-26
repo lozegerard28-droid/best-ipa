@@ -1278,12 +1278,21 @@
       "tintColor": "#4CAF50",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "1.31.5",
-      "versionDate": "2026-12-25T21:58:00Z",
-      "versionDescription": "Tower War 1.31.5 (1330) — sans pub, sans mod, compatible LiveContainer.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/towerwar.ipa",
-      "size": 187238644,
+      "version": "1.31.6",
+      "versionDate": "2026-12-26T17:00:00Z",
+      "versionDescription": "**Tower War 1.31.6 (1331) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » AudioToolbox / libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, InMobi, Moloco, FBAudienceNetwork, Ogury, Smaato, Amazon APS…).\n• **Mise à jour Note's** : version 1.31.6 (build 1331).\n\n**Tower War 1.31.6 (1331) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 1.31.6 (build 1331).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.6.ipa",
+      "size": 187239203,
       "versions": [
+        {
+          "version": "1.31.6",
+          "buildVersion": "1331",
+          "date": "2026-12-26T17:00:00Z",
+          "localizedDescription": "**Tower War 1.31.6 (1331) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » AudioToolbox / libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, InMobi, Moloco, FBAudienceNetwork, Ogury, Smaato, Amazon APS…).\n• **Mise à jour Note's** : version 1.31.6 (build 1331).\n\n**Tower War 1.31.6 (1331) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 1.31.6 (build 1331).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/towerwar-1.31.6.ipa",
+          "size": 187239203,
+          "minOSVersion": "15.5"
+        },
         {
           "version": "1.31.5",
           "buildVersion": "1330",
@@ -1332,12 +1341,21 @@
       "tintColor": "#2196F3",
       "category": "games",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "4.6.5",
-      "versionDate": "2026-12-25T21:58:00Z",
-      "versionDescription": "State.io 4.6.5 (211) — sans pub, sans mod, compatible LiveContainer.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/stateio.ipa",
-      "size": 118291909,
+      "version": "4.6.6",
+      "versionDate": "2026-12-26T17:00:00Z",
+      "versionDescription": "**State.io 4.6.6 (212) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, FBAudienceNetwork, InMobi, Moloco, Ogury, Smaato, DTExchange…).\n• **Mise à jour Note's** : version 4.6.6 (build 212).\n\n**State.io 4.6.6 (212) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 4.6.6 (build 212).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.6.ipa",
+      "size": 118292164,
       "versions": [
+        {
+          "version": "4.6.6",
+          "buildVersion": "212",
+          "date": "2026-12-26T17:00:00Z",
+          "localizedDescription": "**State.io 4.6.6 (212) — SANS PUB, correctif de chargement (26/12)**\n\n• **Correctif de chargement** : depuis la suppression des SDK de pub, les imports des binaires pointaient vers la mauvaise bibliothèque (décalage des numéros de bibliothèque). Les emplacements d'origine sont rétablis en lien faible (weak) : les symboles des SDK retirés valent 0 au lieu de faire échouer dyld (fin des erreurs « Symbol not found » libobjc / CFNetwork).\n• **Aucune publicité** — SDK de pub retirés (AppLovin, FBAudienceNetwork, InMobi, Moloco, Ogury, Smaato, DTExchange…).\n• **Mise à jour Note's** : version 4.6.6 (build 212).\n\n**State.io 4.6.6 (212) — AD-FREE, load fix (26/12)**\n\n• **Load fix**: after the ad SDKs were removed, binary imports pointed at the wrong library (library numbers shifted). The original slots are restored as weak links, so removed-SDK symbols resolve to 0 instead of failing dyld.\n• **No ads** — ad SDKs removed.\n• **Note's update**: version 4.6.6 (build 212).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/stateio-4.6.6.ipa",
+          "size": 118292164,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "4.6.5",
           "buildVersion": "211",
