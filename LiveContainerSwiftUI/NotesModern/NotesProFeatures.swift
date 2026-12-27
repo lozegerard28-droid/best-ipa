@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.6"
+    static let currentFeatureVersion = "3.9.7"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,8 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "internaldrive.fill", color: .orange, title: "Détail et purge des données « Autres »",
-                detail: "La Gestion du stockage montre maintenant ce que contiennent les données « Autres » : sauvegardes .zip de Note's, cache de l'app, cache web, dossiers de données laissés par des apps désinstallées, données locales de Note's et fichiers divers. Le bouton de purge supprime les caches, les dossiers orphelins et les anciennes sauvegardes (la plus récente est gardée ; l'option « Tout purger » enlève aussi les sauvegardes). Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés."),
-        Feature(icon: "trash", color: .red, title: "Supprimer une app partagée",
-                detail: "Le menu d'une app (appui long), le bouton « - » du mode modification et l'ancien menu de l'app proposent maintenant « Supprimer l'app » même pour les apps partagées entre tes instances Note's. Tu choisis de conserver ou de supprimer aussi leurs données. L'app disparaît de toutes les instances qui la partagent.")
+        Feature(icon: "checkmark.circle.fill", color: .orange, title: "Purge des données « Autres » au choix",
+                detail: "Dans Réglages › Gestion du stockage, la liste des données « Autres » a maintenant des cases à cocher : coche les postes à purger (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées) puis appuie sur « Purger la sélection ». Si les sauvegardes sont cochées, tu choisis encore de garder la plus récente ou de tout supprimer. Les données de Note's, les fichiers divers, tes apps et leurs données ne sont jamais touchés.")
     ]
 
     var body: some View {

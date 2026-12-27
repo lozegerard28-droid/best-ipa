@@ -227,6 +227,7 @@ struct LCStorageSummarySection: View {
 struct LCStorageOtherSection: View {
     let breakdown: LCStorageBreakdown?
     let isPurging: Bool
+    @Binding var selectedIDs: Set<String>
     let onPurge: (Bool) -> Void
 
     @State private var showPurgeOptions = false
@@ -235,8 +236,26 @@ struct LCStorageOtherSection: View {
         breakdown?.otherItems ?? []
     }
 
-    private var purgeableSize: Int64 {
-        items.filter { $0.isPurgeable }.reduce(0) { $0 + $1.size }
+    private var purgeableItems: [LCStorageOtherItem] {
+        items.filter { $0.isPurgeable }
+    }
+
+    private var selectedItems: [LCStorageOtherItem] {
+        purgeableItems.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var selectedSize: Int64 {
+        selectedItems.reduce(0) { $0 + $1.size }
+    }
+
+    private var backupsSelected: Bool {
+        selectedIDs.contains(LCStorageOtherItemID.backups)
+    }
+
+    private var purgeButtonTitle: String {
+        selectedItems.isEmpty
+            ? "Purger la sélection"
+            : "Purger la sélection (\(formatStorageSize(selectedSize)))"
     }
 
     var body: some View {
@@ -249,37 +268,71 @@ struct LCStorageOtherSection: View {
                     showPurgeOptions = true
                 } label: {
                     HStack {
-                        Label("Purger les données « Autres »", systemImage: "trash")
+                        Label(purgeButtonTitle, systemImage: "trash")
                         Spacer()
                         if isPurging {
                             ProgressView()
                         }
                     }
                 }
-                .disabled(isPurging || purgeableSize == 0)
+                .disabled(isPurging || selectedItems.isEmpty)
             } header: {
                 Text("Détail des données « Autres »")
             } footer: {
-                Text("« Autres » = tout ce qui n'est ni une app, ni un conteneur, ni un groupe d'apps, ni un tweak. La purge supprime les caches, les dossiers de données orphelins et les anciennes sauvegardes. Tes apps, leurs données, tes notes locales et tes réglages ne sont pas touchés.")
+                Text("Coche dans la liste les éléments à purger. « Autres » = tout ce qui n'est ni une app, ni un conteneur, ni un groupe d'apps, ni un tweak. La purge supprime uniquement les éléments cochés. Les données de Note's et les fichiers divers ne sont jamais purgés. Tes apps, leurs données, tes notes locales et tes réglages ne sont pas touchés.")
             }
             .confirmationDialog("Purger les données « Autres » ?", isPresented: $showPurgeOptions, titleVisibility: .visible) {
-                Button("Purger en gardant la dernière sauvegarde", role: .destructive) {
-                    onPurge(false)
-                }
-                Button("Tout purger, sauvegardes comprises", role: .destructive) {
-                    onPurge(true)
+                if backupsSelected {
+                    Button("Purger en gardant la dernière sauvegarde", role: .destructive) {
+                        onPurge(false)
+                    }
+                    Button("Tout purger, sauvegardes comprises", role: .destructive) {
+                        onPurge(true)
+                    }
+                } else {
+                    Button("Purger la sélection", role: .destructive) {
+                        onPurge(false)
+                    }
                 }
                 Button("Annuler", role: .cancel) {}
             } message: {
-                Text("Environ \(formatStorageSize(purgeableSize)) à libérer dans les catégories purgeables. La première option garde la sauvegarde la plus récente.")
+                if backupsSelected {
+                    Text("Environ \(formatStorageSize(selectedSize)) à libérer dans les éléments cochés. La première option garde la sauvegarde la plus récente ; la seconde supprime aussi toutes les sauvegardes.")
+                } else {
+                    Text("Environ \(formatStorageSize(selectedSize)) à libérer dans les éléments cochés. Les données de Note's et les fichiers divers ne sont pas touchés.")
+                }
             }
         }
     }
 
+    @ViewBuilder
     private func otherRow(_ item: LCStorageOtherItem) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        if item.isPurgeable {
+            let isSelected = selectedIDs.contains(item.id)
+            Button {
+                toggle(item.id)
+            } label: {
+                rowContent(item, isSelected: isSelected)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        } else {
+            rowContent(item, isSelected: nil)
+        }
+    }
+
+    private func rowContent(_ item: LCStorageOtherItem, isSelected: Bool?) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            if let isSelected {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.body)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+            }
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
+                    .foregroundStyle(.primary)
                 Text(item.detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -294,6 +347,15 @@ struct LCStorageOtherSection: View {
                 .layoutPriority(1)
         }
         .padding(.vertical, 2)
+        .contentShape(Rectangle())
+    }
+
+    private func toggle(_ id: String) {
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
     }
 }
 

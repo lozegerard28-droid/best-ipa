@@ -30,6 +30,15 @@ struct LCStorageOtherItem: Identifiable {
     let isPurgeable: Bool
 }
 
+/// Identifiants des postes purgeables de « Autres » : la liste à cases à cocher
+/// et le plan de purge s'appuient dessus.
+enum LCStorageOtherItemID {
+    static let backups = "backups"
+    static let caches = "caches"
+    static let web = "web"
+    static let orphans = "orphans"
+}
+
 struct LCStoragePurgeResult: Sendable {
     let freed: Int64
     let errors: [String]
@@ -72,12 +81,16 @@ final class LCStorageManagementModel: ObservableObject {
         }
     }
 
-    /// Purge les données « Autres » : cache de l'app, cache web, dossiers de
-    /// données d'apps désinstallées, restes d'opérations interrompues et
-    /// sauvegardes .zip (la plus récente est conservée, sauf si
-    /// `deleteAllBackups` est vrai). Les apps, leurs conteneurs, les données
-    /// locales de Note's et les réglages ne sont jamais touchés.
-    func purgeOther(apps: [LCAppModel], hiddenApps: [LCAppModel], deleteAllBackups: Bool) async -> LCStoragePurgeResult {
+    /// Purge uniquement les postes cochés dans « Autres » (`selectedIDs`) :
+    /// cache de l'app, cache web, dossiers de données d'apps désinstallées,
+    /// restes d'opérations interrompues et sauvegardes .zip (pour les
+    /// sauvegardes, la plus récente est conservée, sauf si `deleteAllBackups`
+    /// est vrai). Les apps, leurs conteneurs, les données locales de Note's et
+    /// les réglages ne sont jamais touchés.
+    func purgeOther(apps: [LCAppModel], hiddenApps: [LCAppModel], selectedIDs: Set<String>, deleteAllBackups: Bool) async -> LCStoragePurgeResult {
+        guard !selectedIDs.isEmpty else {
+            return LCStoragePurgeResult(freed: 0, errors: ["Aucun élément sélectionné."])
+        }
         guard !isPurging, !isCalculating else {
             return LCStoragePurgeResult(freed: 0, errors: ["Un calcul ou un nettoyage est déjà en cours."])
         }
@@ -88,7 +101,7 @@ final class LCStorageManagementModel: ObservableObject {
         isPurging = true
         defer { isPurging = false }
 
-        let plan = Self.makePurgePlan(apps: apps + hiddenApps, deleteAllBackups: deleteAllBackups)
+        let plan = Self.makePurgePlan(apps: apps + hiddenApps, selectedIDs: selectedIDs, deleteAllBackups: deleteAllBackups)
         for name in plan.orphanFolderNames {
             LCUtils.removeAppKeychain(dataUUID: name)
         }
@@ -245,16 +258,16 @@ final class LCStorageManagementModel: ObservableObject {
         var otherItems: [LCStorageOtherItem] = []
         if backupsSize > 0 {
             otherItems.append(LCStorageOtherItem(
-                id: "backups",
+                id: LCStorageOtherItemID.backups,
                 title: "Sauvegardes Note's",
-                detail: "Archives .zip de « Sauvegarder » et leur copie partagée (dossiers « Sauvegardes »). La purge simple garde la plus récente.",
+                detail: "Archives .zip de « Sauvegarder » et leur copie partagée (dossiers « Sauvegardes »). La purge garde la plus récente, sauf si tu choisis de tout supprimer.",
                 size: backupsSize,
                 isPurgeable: true
             ))
         }
         if cachesSize > 0 {
             otherItems.append(LCStorageOtherItem(
-                id: "caches",
+                id: LCStorageOtherItemID.caches,
                 title: "Cache de l'app",
                 detail: "Fichiers temporaires de Note's (images, réponses réseau, pages déjà vues).",
                 size: cachesSize,
@@ -263,7 +276,7 @@ final class LCStorageManagementModel: ObservableObject {
         }
         if webCachesSize > 0 {
             otherItems.append(LCStorageOtherItem(
-                id: "web",
+                id: LCStorageOtherItemID.web,
                 title: "Cache web",
                 detail: "Données des sites ouverts dans Note's (WebKit, HTTP). La purge peut te déconnecter de ces sites.",
                 size: webCachesSize,
@@ -272,7 +285,7 @@ final class LCStorageManagementModel: ObservableObject {
         }
         if orphansSize > 0 {
             otherItems.append(LCStorageOtherItem(
-                id: "orphans",
+                id: LCStorageOtherItemID.orphans,
                 title: "Données d'apps désinstallées",
                 detail: "\(orphanFolders.count) dossier(s) de données rattaché(s) à aucune app installée.",
                 size: orphansSize,
@@ -345,52 +358,56 @@ final class LCStorageManagementModel: ObservableObject {
         return orphans
     }
 
-    nonisolated private static func makePurgePlan(apps: [LCAppModel], deleteAllBackups: Bool) -> PurgePlan {
+    nonisolated private static func makePurgePlan(apps: [LCAppModel], selectedIDs: Set<String>, deleteAllBackups: Bool) -> PurgePlan {
         let fm = FileManager.default
         let libraryURL = fm.urls(for: .libraryDirectory, in: .userDomainMask).first
         let cachesURL = fm.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? libraryURL?.appendingPathComponent("Caches", isDirectory: true)
 
         var emptyFolders: [URL] = []
-        if let cachesURL { emptyFolders.append(cachesURL) }
-        if let libraryURL {
+        if selectedIDs.contains(LCStorageOtherItemID.caches), let cachesURL {
+            emptyFolders.append(cachesURL)
+        }
+        if selectedIDs.contains(LCStorageOtherItemID.web), let libraryURL {
             emptyFolders.append(libraryURL.appendingPathComponent("WebKit", isDirectory: true))
             emptyFolders.append(libraryURL.appendingPathComponent("HTTPStorages", isDirectory: true))
         }
 
-        let backupRoots = uniquePaths([
-            LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true),
-            LCPath.lcGroupDocPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
-        ])
         var removeItems: [URL] = []
-        // Restes d'une sauvegarde ou d'un import interrompu (jamais quand une
-        // opération tourne : purgeOther vérifie déjà busy == false).
-        let privateBackupDir = LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
-        for name in [".import-staging.zip", ".import-extract", ".export-progress.plist", ".import-progress.plist", ".operation-state.plist"] {
-            removeItems.append(privateBackupDir.appendingPathComponent(name))
-        }
+        if selectedIDs.contains(LCStorageOtherItemID.backups) {
+            let backupRoots = uniquePaths([
+                LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true),
+                LCPath.lcGroupDocPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+            ])
+            // Restes d'une sauvegarde ou d'un import interrompu (jamais quand une
+            // opération tourne : purgeOther vérifie déjà busy == false).
+            let privateBackupDir = LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+            for name in [".import-staging.zip", ".import-extract", ".export-progress.plist", ".import-progress.plist", ".operation-state.plist"] {
+                removeItems.append(privateBackupDir.appendingPathComponent(name))
+            }
 
-        var zips: [(url: URL, name: String, date: Date)] = []
-        for root in backupRoots {
-            guard let children = try? fm.contentsOfDirectory(
-                at: root,
-                includingPropertiesForKeys: [.contentModificationDateKey],
-                options: []
-            ) else { continue }
-            for child in children where child.pathExtension.lowercased() == "zip" {
-                let date = (try? child.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-                zips.append((child, child.lastPathComponent, date))
+            var zips: [(url: URL, name: String, date: Date)] = []
+            for root in backupRoots {
+                guard let children = try? fm.contentsOfDirectory(
+                    at: root,
+                    includingPropertiesForKeys: [.contentModificationDateKey],
+                    options: []
+                ) else { continue }
+                for child in children where child.pathExtension.lowercased() == "zip" {
+                    let date = (try? child.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                    zips.append((child, child.lastPathComponent, date))
+                }
+            }
+            if deleteAllBackups {
+                removeItems.append(contentsOf: zips.map { $0.url })
+            } else if let newest = zips.max(by: { $0.date < $1.date }) {
+                // Même nom dans le dossier privé et dans la copie partagée : on
+                // garde les deux exemplaires de la sauvegarde la plus récente.
+                removeItems.append(contentsOf: zips.filter { $0.name != newest.name }.map { $0.url })
             }
         }
-        if deleteAllBackups {
-            removeItems.append(contentsOf: zips.map { $0.url })
-        } else if let newest = zips.max(by: { $0.date < $1.date }) {
-            // Même nom dans le dossier privé et dans la copie partagée : on
-            // garde les deux exemplaires de la sauvegarde la plus récente.
-            removeItems.append(contentsOf: zips.filter { $0.name != newest.name }.map { $0.url })
-        }
 
-        let orphans = orphanContainerFolders(apps: apps)
+        let orphans = selectedIDs.contains(LCStorageOtherItemID.orphans) ? orphanContainerFolders(apps: apps) : []
         return PurgePlan(
             emptyFolderContents: emptyFolders,
             removeItems: removeItems,
