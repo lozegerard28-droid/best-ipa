@@ -1002,8 +1002,8 @@ final class NotesUIAutomation: ObservableObject {
     /// principal, comme iCTRL et Poki : PNG si fourni, sinon JPEG de l'image).
     private func screenScreenshotData() -> (data: Data, format: String)? {
         let read: () -> AnyObject? = {
-            guard let cls = NSClassFromString("XCUIScreen"), let screen = callClassObject(cls, "mainScreen") else { return nil }
-            return callObject(screen, "screenshot")
+            guard let cls = NSClassFromString("XCUIScreen"), let screen = self.callClassObject(cls, "mainScreen") else { return nil }
+            return self.callObject(screen, "screenshot")
         }
         let shot: AnyObject? = Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
         guard let shot else { return nil }
