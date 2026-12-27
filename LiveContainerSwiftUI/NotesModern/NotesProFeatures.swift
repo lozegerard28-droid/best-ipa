@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.5"
+    static let currentFeatureVersion = "3.9.6"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,8 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "person.2.fill", color: .orange, title: "Import direct entre deux Apple ID",
-                detail: "L'import direct depuis une autre instance échouait quand elle avait été signée avec un autre Apple ID : chaque Apple ID a son propre dossier partagé entre apps, donc le jeton de transfert n'était pas le même et l'autre instance refusait la copie. Désormais, toutes les Note's ouvertes sur l'iPhone sont détectées (signées avec un autre Apple ID ou re-signées avec un autre bundle id). À la première demande, l'autre instance affiche « Autoriser l'import des données ? » avec un code à 4 caractères à vérifier ; l'accord est mémorisé pour cette instance et l'import démarre tout seul. Même Apple ID : rien à autoriser, comme avant. Les deux instances doivent être en 3.9.5 ou plus.")
+        Feature(icon: "internaldrive.fill", color: .orange, title: "Détail et purge des données « Autres »",
+                detail: "La Gestion du stockage montre maintenant ce que contiennent les données « Autres » : sauvegardes .zip de Note's, cache de l'app, cache web, dossiers de données laissés par des apps désinstallées, données locales de Note's et fichiers divers. Le bouton de purge supprime les caches, les dossiers orphelins et les anciennes sauvegardes (la plus récente est gardée ; l'option « Tout purger » enlève aussi les sauvegardes). Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés."),
+        Feature(icon: "trash", color: .red, title: "Supprimer une app partagée",
+                detail: "Le menu d'une app (appui long), le bouton « - » du mode modification et l'ancien menu de l'app proposent maintenant « Supprimer l'app » même pour les apps partagées entre tes instances Note's. Tu choisis de conserver ou de supprimer aussi leurs données. L'app disparaît de toutes les instances qui la partagent.")
     ]
 
     var body: some View {

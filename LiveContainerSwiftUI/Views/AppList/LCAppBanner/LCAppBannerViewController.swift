@@ -202,17 +202,15 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
             self?.openSettings()
         })
 
-        if !model.uiIsShared {
-            sectionChildren.append(UIAction(
-                title: "lc.appBanner.uninstall".loc,
-                image: UIImage(systemName: "trash"),
-                attributes: .destructive
-            ) { [weak self] _ in
-                Task { [weak self] in
-                    await self?.uninstall()
-                }
-            })
-        }
+        sectionChildren.append(UIAction(
+            title: "lc.appBanner.uninstall".loc,
+            image: UIImage(systemName: "trash"),
+            attributes: .destructive
+        ) { [weak self] _ in
+            Task { [weak self] in
+                await self?.uninstall()
+            }
+        })
 
         menuChildren.append(UIMenu(
             title: appInfo.relativeBundlePath ?? "",
@@ -279,7 +277,12 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
             if shouldRemoveAppFolders {
                 for container in containers {
                     let dataUUID = container.folderName
-                    try fileManager.removeItem(at: LCPath.dataPath.appendingPathComponent(dataUUID))
+                    // containerURL choisit Data/Application (app privée) ou
+                    // LiveContainer/Data/Application du dossier partagé (app
+                    // partagée). Un conteneur externe n'est jamais supprimé.
+                    if container.storageBookMark == nil {
+                        try fileManager.removeItem(at: container.containerURL)
+                    }
                     LCUtils.removeAppKeychain(dataUUID: dataUUID)
                     DataManager.shared.model.appDataFolderNames.removeAll { $0 == dataUUID }
                 }

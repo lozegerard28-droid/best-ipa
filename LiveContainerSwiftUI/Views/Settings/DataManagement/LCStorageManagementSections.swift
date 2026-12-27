@@ -224,6 +224,79 @@ struct LCStorageSummarySection: View {
     }
 }
 
+struct LCStorageOtherSection: View {
+    let breakdown: LCStorageBreakdown?
+    let isPurging: Bool
+    let onPurge: (Bool) -> Void
+
+    @State private var showPurgeOptions = false
+
+    private var items: [LCStorageOtherItem] {
+        breakdown?.otherItems ?? []
+    }
+
+    private var purgeableSize: Int64 {
+        items.filter { $0.isPurgeable }.reduce(0) { $0 + $1.size }
+    }
+
+    var body: some View {
+        if breakdown != nil, !items.isEmpty {
+            Section {
+                ForEach(items) { item in
+                    otherRow(item)
+                }
+                Button(role: .destructive) {
+                    showPurgeOptions = true
+                } label: {
+                    HStack {
+                        Label("Purger les données « Autres »", systemImage: "trash")
+                        Spacer()
+                        if isPurging {
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(isPurging || purgeableSize == 0)
+            } header: {
+                Text("Détail des données « Autres »")
+            } footer: {
+                Text("« Autres » = tout ce qui n'est ni une app, ni un conteneur, ni un groupe d'apps, ni un tweak. La purge supprime les caches, les dossiers de données orphelins et les anciennes sauvegardes. Tes apps, leurs données, tes notes locales et tes réglages ne sont pas touchés.")
+            }
+            .confirmationDialog("Purger les données « Autres » ?", isPresented: $showPurgeOptions, titleVisibility: .visible) {
+                Button("Purger en gardant la dernière sauvegarde", role: .destructive) {
+                    onPurge(false)
+                }
+                Button("Tout purger, sauvegardes comprises", role: .destructive) {
+                    onPurge(true)
+                }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Environ \(formatStorageSize(purgeableSize)) à libérer dans les catégories purgeables. La première option garde la sauvegarde la plus récente.")
+            }
+        }
+    }
+
+    private func otherRow(_ item: LCStorageOtherItem) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                Text(item.detail)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            Text(formatStorageSize(item.size))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .layoutPriority(1)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 struct LCInstalledAppsSection: View {
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false
     let breakdown: LCStorageBreakdown?

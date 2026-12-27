@@ -287,7 +287,11 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 appPendingUninstall = nil
             }
         } message: {
-            Text("Le paquet de l'application sera retiré de votre écran d'accueil Note's.")
+            if appPendingUninstall?.uiIsShared == true {
+                Text("Cette app est partagée entre tes Note's : elle sera supprimée de toutes les instances qui la partagent. Le paquet de l'application sera retiré de l'écran d'accueil.")
+            } else {
+                Text("Le paquet de l'application sera retiré de votre écran d'accueil Note's.")
+            }
         }
         .alert(
             "Supprimer aussi les données ?",
@@ -1171,7 +1175,13 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             if deleteContainers {
                 for container in containers {
                     let uuid = container.folderName
-                    try? fm.removeItem(at: LCPath.dataPath.appendingPathComponent(uuid))
+                    // containerURL pointe sur le bon dossier : Data/Application
+                    // pour une app privée, LiveContainer/Data/Application du
+                    // dossier partagé pour une app partagée. Un conteneur
+                    // externe (favori d'un autre dossier) n'est jamais supprimé.
+                    if container.storageBookMark == nil {
+                        try? fm.removeItem(at: container.containerURL)
+                    }
                     LCUtils.removeAppKeychain(dataUUID: uuid)
                     sharedModel.appDataFolderNames.removeAll { $0 == uuid }
                 }
@@ -1823,8 +1833,8 @@ private struct SpringBoardAppIconCell: View {
                     appContextMenu
                 }
 
-                // SpringBoard Jiggle "-" Delete Badge
-                if isJiggling && !model.uiIsShared {
+                // SpringBoard Jiggle "-" Delete Badge (apps privées et partagées)
+                if isJiggling {
                     Button(action: onRequestDelete) {
                         Image(systemName: "minus")
                             .font(.system(size: 11, weight: .bold))
@@ -1951,10 +1961,8 @@ private struct SpringBoardAppIconCell: View {
                 Label(model.uiIsHidden ? "Rendre visible" : "Masquer l'app", systemImage: model.uiIsHidden ? "eye" : "eye.slash")
             }
 
-            if !model.uiIsShared {
-                Button(role: .destructive, action: onRequestDelete) {
-                    Label("Supprimer l'app", systemImage: "trash")
-                }
+            Button(role: .destructive, action: onRequestDelete) {
+                Label("Supprimer l'app", systemImage: "trash")
             }
         }
     }

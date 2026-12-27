@@ -20,6 +20,21 @@ struct LCAppStorageContainerItem: Identifiable {
     let isExternalContainer: Bool
 }
 
+/// Détail d'une catégorie rangée dans « Autres » (sauvegardes, caches, dossiers
+/// orphelins, données locales de Note's, fichiers divers).
+struct LCStorageOtherItem: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let size: Int64
+    let isPurgeable: Bool
+}
+
+struct LCStoragePurgeResult: Sendable {
+    let freed: Int64
+    let errors: [String]
+}
+
 struct LCStorageBreakdown {
     let totalSize: Int64
     let appBundleSize: Int64
@@ -29,6 +44,7 @@ struct LCStorageBreakdown {
     let tweaksSize: Int64
     let otherSize: Int64
 
+    let otherItems: [LCStorageOtherItem]
     let appItems: [LCAppStorageItem]
 }
 
@@ -36,6 +52,7 @@ struct LCStorageBreakdown {
 final class LCStorageManagementModel: ObservableObject {
     @Published var breakdown: LCStorageBreakdown?
     @Published var isCalculating = false
+    @Published var isPurging = false
     @Published var errorInfo: String?
 
     func refresh(apps: [LCAppModel], hiddenApps: [LCAppModel]) async {
@@ -55,12 +72,51 @@ final class LCStorageManagementModel: ObservableObject {
         }
     }
 
+    /// Purge les données « Autres » : cache de l'app, cache web, dossiers de
+    /// données d'apps désinstallées, restes d'opérations interrompues et
+    /// sauvegardes .zip (la plus récente est conservée, sauf si
+    /// `deleteAllBackups` est vrai). Les apps, leurs conteneurs, les données
+    /// locales de Note's et les réglages ne sont jamais touchés.
+    func purgeOther(apps: [LCAppModel], hiddenApps: [LCAppModel], deleteAllBackups: Bool) async -> LCStoragePurgeResult {
+        guard !isPurging, !isCalculating else {
+            return LCStoragePurgeResult(freed: 0, errors: ["Un calcul ou un nettoyage est déjà en cours."])
+        }
+        guard !LCDataTransferEngine.shared.busy else {
+            return LCStoragePurgeResult(freed: 0, errors: ["Une sauvegarde ou un import est en cours. Réessaie quand il sera terminé."])
+        }
+
+        isPurging = true
+        defer { isPurging = false }
+
+        let plan = Self.makePurgePlan(apps: apps + hiddenApps, deleteAllBackups: deleteAllBackups)
+        for name in plan.orphanFolderNames {
+            LCUtils.removeAppKeychain(dataUUID: name)
+        }
+        let result = await Task.detached(priority: .userInitiated) {
+            Self.executePurgePlan(plan)
+        }.value
+        await refresh(apps: apps, hiddenApps: hiddenApps)
+        return result
+    }
+
     private enum StorageCategory {
         case appBundle
         case containers
         case temporaryFiles
         case appGroup
         case tweaks
+        case backups
+        case caches
+        case webCaches
+        case appSupport
+        case orphanContainers
+    }
+
+    private struct PurgePlan: Sendable {
+        var emptyFolderContents: [URL]
+        var removeItems: [URL]
+        var orphanFolders: [URL]
+        var orphanFolderNames: [String]
     }
 
     nonisolated private static func calculateBreakdown(apps: [LCAppModel], hiddenApps: [LCAppModel]) async throws -> LCStorageBreakdown {
@@ -87,6 +143,22 @@ final class LCStorageManagementModel: ObservableObject {
         let containerRoots = uniquePaths([LCPath.dataPath, LCPath.lcGroupDataPath])
         let appGroupRoots = uniquePaths([LCPath.appGroupPath, LCPath.lcGroupAppGroupPath])
         let tweakRoots = uniquePaths([LCPath.tweakPath, LCPath.lcGroupTweakPath])
+
+        let fm = FileManager.default
+        let libraryURL = fm.urls(for: .libraryDirectory, in: .userDomainMask).first
+        let cachesURL = fm.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? libraryURL?.appendingPathComponent("Caches", isDirectory: true)
+        let webRoots = uniquePaths(["WebKit", "HTTPStorages"].compactMap { name in
+            libraryURL?.appendingPathComponent(name, isDirectory: true)
+        })
+        let appSupportURL = LCDataRoot.appSupportURL
+        let backupRoots = uniquePaths([
+            LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true),
+            LCPath.lcGroupDocPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+        ])
+        // Les apps masquées comptent aussi quand leur liste est verrouillée :
+        // leurs dossiers ne doivent jamais passer pour des orphelins.
+        let orphanFolders = orphanContainerFolders(apps: apps + hiddenApps)
         
         
         sizesByCategory[.appBundle] = 0
@@ -123,6 +195,27 @@ final class LCStorageManagementModel: ObservableObject {
                 (.tweaks, try await calculateCombinedSize(of: tweakRoots))
             }
 
+            group.addTask(priority: .utility) {
+                (.backups, try await calculateCombinedSize(of: backupRoots))
+            }
+
+            group.addTask(priority: .utility) {
+                guard let cachesURL else { return (.caches, 0) }
+                return (.caches, try await calculateSize(at: cachesURL))
+            }
+
+            group.addTask(priority: .utility) {
+                (.webCaches, try await calculateCombinedSize(of: webRoots))
+            }
+
+            group.addTask(priority: .utility) {
+                (.appSupport, try await calculateSize(at: appSupportURL))
+            }
+
+            group.addTask(priority: .utility) {
+                (.orphanContainers, try await calculateCombinedSize(of: orphanFolders))
+            }
+
             for try await (category, size) in group {
                 sizesByCategory[category] = size
             }
@@ -135,12 +228,77 @@ final class LCStorageManagementModel: ObservableObject {
         let tweaksSize = sizesByCategory[.tweaks] ?? 0
         let knownRootsSize = try await calculateCombinedSize(of: knownRoots)
         var librarySize: Int64 = 0
-        if let libraryPath = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first {
+        if let libraryPath = libraryURL {
             librarySize = try await calculateSize(at: libraryPath)
         }
         // Other is the residual after explicit categories are removed from the known storage roots, plus loose root-level files.
         let residualOtherSize = knownRootsSize - appBundleSize - containersSize - appGroupSize - tweaksSize
         let otherSize = residualOtherSize + librarySize
+
+        // Ce que contient « Autres », pour que l'utilisateur sache quoi purger.
+        let backupsSize = sizesByCategory[.backups] ?? 0
+        let cachesSize = sizesByCategory[.caches] ?? 0
+        let webCachesSize = sizesByCategory[.webCaches] ?? 0
+        let appSupportSize = sizesByCategory[.appSupport] ?? 0
+        let orphansSize = sizesByCategory[.orphanContainers] ?? 0
+
+        var otherItems: [LCStorageOtherItem] = []
+        if backupsSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "backups",
+                title: "Sauvegardes Note's",
+                detail: "Archives .zip de « Sauvegarder » et leur copie partagée (dossiers « Sauvegardes »). La purge simple garde la plus récente.",
+                size: backupsSize,
+                isPurgeable: true
+            ))
+        }
+        if cachesSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "caches",
+                title: "Cache de l'app",
+                detail: "Fichiers temporaires de Note's (images, réponses réseau, pages déjà vues).",
+                size: cachesSize,
+                isPurgeable: true
+            ))
+        }
+        if webCachesSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "web",
+                title: "Cache web",
+                detail: "Données des sites ouverts dans Note's (WebKit, HTTP). La purge peut te déconnecter de ces sites.",
+                size: webCachesSize,
+                isPurgeable: true
+            ))
+        }
+        if orphansSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "orphans",
+                title: "Données d'apps désinstallées",
+                detail: "\(orphanFolders.count) dossier(s) de données rattaché(s) à aucune app installée.",
+                size: orphansSize,
+                isPurgeable: true
+            ))
+        }
+        if appSupportSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "appSupport",
+                title: "Données de Note's",
+                detail: "Notes locales, réglages, fonds d'écran, coffre-fort. Toujours conservées.",
+                size: appSupportSize,
+                isPurgeable: false
+            ))
+        }
+        let classifiedSize = backupsSize + cachesSize + webCachesSize + appSupportSize + orphansSize
+        let miscSize = max(0, otherSize - classifiedSize)
+        if miscSize > 0 {
+            otherItems.append(LCStorageOtherItem(
+                id: "misc",
+                title: "Fichiers divers",
+                detail: "Préférences et fichiers restants (racine de Documents, dossier partagé, Bibliothèque). Non purgés automatiquement.",
+                size: miscSize,
+                isPurgeable: false
+            ))
+        }
 
         return LCStorageBreakdown(
             totalSize: appBundleSize + containersSize + temporaryFilesSize + appGroupSize + tweaksSize + otherSize,
@@ -150,8 +308,150 @@ final class LCStorageManagementModel: ObservableObject {
             appGroupSize: appGroupSize,
             tweaksSize: tweaksSize,
             otherSize: otherSize,
+            otherItems: otherItems,
             appItems: appItems
         )
+    }
+
+    /// Dossiers de `Data/Application` (privés et partagés) qui ne sont le
+    /// conteneur d'aucune app installée : restes d'apps désinstallées.
+    nonisolated private static func orphanContainerFolders(apps: [LCAppModel]) -> [URL] {
+        let fm = FileManager.default
+        var usedPaths = Set<String>()
+        for app in apps {
+            for container in app.uiContainers {
+                guard container.storageBookMark == nil, !container.folderName.isEmpty else { continue }
+                usedPaths.insert(container.containerURL.standardizedFileURL.path)
+            }
+        }
+
+        var orphans: [URL] = []
+        for root in uniquePaths([LCPath.dataPath, LCPath.lcGroupDataPath]) {
+            guard let children = try? fm.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            ) else {
+                continue
+            }
+            for child in children {
+                let isDirectory = (try? child.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
+                guard isDirectory else { continue }
+                if !usedPaths.contains(child.standardizedFileURL.path) {
+                    orphans.append(child)
+                }
+            }
+        }
+        return orphans
+    }
+
+    nonisolated private static func makePurgePlan(apps: [LCAppModel], deleteAllBackups: Bool) -> PurgePlan {
+        let fm = FileManager.default
+        let libraryURL = fm.urls(for: .libraryDirectory, in: .userDomainMask).first
+        let cachesURL = fm.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? libraryURL?.appendingPathComponent("Caches", isDirectory: true)
+
+        var emptyFolders: [URL] = []
+        if let cachesURL { emptyFolders.append(cachesURL) }
+        if let libraryURL {
+            emptyFolders.append(libraryURL.appendingPathComponent("WebKit", isDirectory: true))
+            emptyFolders.append(libraryURL.appendingPathComponent("HTTPStorages", isDirectory: true))
+        }
+
+        let backupRoots = uniquePaths([
+            LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true),
+            LCPath.lcGroupDocPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+        ])
+        var removeItems: [URL] = []
+        // Restes d'une sauvegarde ou d'un import interrompu (jamais quand une
+        // opération tourne : purgeOther vérifie déjà busy == false).
+        let privateBackupDir = LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
+        for name in [".import-staging.zip", ".import-extract", ".export-progress.plist", ".import-progress.plist", ".operation-state.plist"] {
+            removeItems.append(privateBackupDir.appendingPathComponent(name))
+        }
+
+        var zips: [(url: URL, name: String, date: Date)] = []
+        for root in backupRoots {
+            guard let children = try? fm.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: []
+            ) else { continue }
+            for child in children where child.pathExtension.lowercased() == "zip" {
+                let date = (try? child.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                zips.append((child, child.lastPathComponent, date))
+            }
+        }
+        if deleteAllBackups {
+            removeItems.append(contentsOf: zips.map { $0.url })
+        } else if let newest = zips.max(by: { $0.date < $1.date }) {
+            // Même nom dans le dossier privé et dans la copie partagée : on
+            // garde les deux exemplaires de la sauvegarde la plus récente.
+            removeItems.append(contentsOf: zips.filter { $0.name != newest.name }.map { $0.url })
+        }
+
+        let orphans = orphanContainerFolders(apps: apps)
+        return PurgePlan(
+            emptyFolderContents: emptyFolders,
+            removeItems: removeItems,
+            orphanFolders: orphans,
+            orphanFolderNames: orphans.map { $0.lastPathComponent }
+        )
+    }
+
+    nonisolated private static func executePurgePlan(_ plan: PurgePlan) -> LCStoragePurgeResult {
+        let fm = FileManager.default
+        var freed: Int64 = 0
+        var errors: [String] = []
+
+        for folder in plan.emptyFolderContents {
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue,
+                  let children = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: []) else {
+                continue
+            }
+            for child in children {
+                freed += allocatedSize(at: child, isDirectory: true)
+                do {
+                    try fm.removeItem(at: child)
+                } catch {
+                    errors.append("\(child.lastPathComponent) : \(error.localizedDescription)")
+                }
+            }
+        }
+
+        for item in plan.removeItems + plan.orphanFolders {
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: item.path, isDirectory: &isDirectory) else { continue }
+            freed += allocatedSize(at: item, isDirectory: isDirectory.boolValue)
+            do {
+                try fm.removeItem(at: item)
+            } catch {
+                errors.append("\(item.lastPathComponent) : \(error.localizedDescription)")
+            }
+        }
+
+        return LCStoragePurgeResult(freed: freed, errors: errors)
+    }
+
+    nonisolated private static func allocatedSize(at url: URL, isDirectory: Bool) -> Int64 {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return 0 }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
+        if !isDir.boolValue {
+            let values = try? url.resourceValues(forKeys: keys)
+            return Int64(values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? values?.fileSize ?? 0)
+        }
+        guard let enumerator = fm.enumerator(at: url, includingPropertiesForKeys: Array(keys), options: [], errorHandler: nil) else {
+            return 0
+        }
+        var total: Int64 = 0
+        for case let fileURL as URL in enumerator {
+            guard let values = try? fileURL.resourceValues(forKeys: keys), values.isRegularFile == true else { continue }
+            total += Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0)
+        }
+        return total
     }
 
     nonisolated private static func calculateAppItem(
