@@ -117,8 +117,9 @@ summary { cursor:pointer; }
 
   <div class="card">
     <h2>iCTRL — touchers, arbre, saisie <span id="icPill" class="pill">…</span></h2>
-    <p class="mut">Le moteur est INTÉGRÉ à Note's : rien à installer, aucune autre app, aucun SideStore. Note's ouvre lui-même la session d'automatisation auprès d'iOS (DDI montée ; au premier démarrage, iOS demande le code de l'iPhone — une fois par redémarrage). Touchers, appuis longs, glissements, saisie, maison, lancement d'apps, liens et arbre d'accessibilité sont exécutés par Note's et passent par testmanagerd. Le moteur démarre tout seul au premier geste ; « Démarrer le moteur intégré » sert à le lancer (ou le relancer) à la main. Dans le cadre : un toucher (appui bref), un appui long (maintiens appuyé) ou un glissement (déplace le doigt) — le geste est envoyé à la même place sur l'écran.</p>
+    <p class="mut">Le moteur est INTÉGRÉ à Note's : rien à installer, aucune autre app, aucun SideStore. Note's ouvre lui-même la session d'automatisation auprès d'iOS (DDI montée ; au premier démarrage, iOS demande le code de l'iPhone — une fois par redémarrage). Touchers, appuis longs, glissements, saisie, maison, lancement d'apps, liens et arbre d'accessibilité sont exécutés par Note's et passent par testmanagerd. Le moteur démarre tout seul au premier geste ; « Démarrer le moteur intégré » sert à le lancer (ou le relancer) à la main. Pour le PREMIER démarrage, appuie sur « Ouvrir Note's » puis lance le moteur depuis Note's (Outils › Contrôle à distance › Démarrer le moteur intégré) : le code de l'iPhone s'affiche pendant que Note's est au premier plan ; une fois le moteur prêt, reviens ici. Dans le cadre : un toucher (appui bref), un appui long (maintiens appuyé) ou un glissement (déplace le doigt) — le geste est envoyé à la même place sur l'écran.</p>
     <div class="row" style="margin:8px 0">
+      <button id="btnIcOpenNotes">Ouvrir Note's</button>
       <button id="btnIcStart" class="primary">Démarrer le moteur intégré</button>
       <button id="btnIcMount">Monter la DDI</button>
       <button id="btnIcProbe">Actualiser l'état</button>
@@ -204,6 +205,7 @@ summary { cursor:pointer; }
   "use strict";
   var q = new URLSearchParams(location.search);
   var token = q.get("token") || localStorage.getItem("notesToken") || "";
+  var notesScheme = "__NOTES_SCHEME__";
   var draft = { name: "", repeatCount: 1, loop: false, pauseBetweenLoops: 0, steps: [] };
   var recording = false;
   var lastActionAt = 0;
@@ -420,7 +422,7 @@ summary { cursor:pointer; }
         if (!icSize.w) icLoadSize();
       } else {
         pill.textContent = ic.phaseTitle || "moteur intégré"; pill.className = "pill off";
-        info.textContent = "Moteur intégré Note's : " + (ic.phaseTitle || "arrêté") + (ic.error ? " — " + ic.error : "") + ". Il démarre tout seul au premier geste (ou « Démarrer le moteur intégré ») : réponds au code de l'iPhone s'il est demandé." + (ic.ddi ? "" : " DDI non montée : appuie sur « Monter la DDI ».");
+        info.textContent = "Moteur intégré Note's : " + (ic.phaseTitle || "arrêté") + (ic.error ? " — " + ic.error : "") + ". Premier démarrage : « Ouvrir Note's » puis Outils › Contrôle à distance › « Démarrer le moteur intégré », pour répondre au code de l'iPhone au premier plan ; ensuite le moteur démarre tout seul au premier geste depuis /remote." + (ic.ddi ? "" : " DDI non montée : appuie sur « Monter la DDI ».");
       }
       return;
     }
@@ -762,6 +764,7 @@ summary { cursor:pointer; }
   $("icPad").addEventListener("pointercancel", function () { icPadDown = null; });
   $("btnIcProbe").onclick = icProbe;
   $("btnIcMount").onclick = icMount;
+  $("btnIcOpenNotes").onclick = function () { location.href = notesScheme; };
   $("btnIcStart").onclick = icStart;
   $("btnIcType").onclick = icType;
   $("btnIcHome").onclick = icHome;

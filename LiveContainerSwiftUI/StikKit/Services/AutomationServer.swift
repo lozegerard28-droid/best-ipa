@@ -148,6 +148,10 @@ final class AutomationServer: ObservableObject {
     private var pending: NWListener?
     /// Connexions HTTP en cours, annulées par stop().
     private var connections: [ObjectIdentifier: NWConnection] = [:]
+    /// Traitement des requêtes lentes (RPC iCTRL, capture) hors de la file
+    /// réseau : un geste qui attend l'autorisation iOS (code de l'iPhone) ou
+    /// une lecture d'arbre ne bloque plus /remote ni les autres requêtes.
+    private let workQueue = DispatchQueue(label: "com.notes.automation.work", qos: .userInitiated, attributes: .concurrent)
     /// Appelants de start(completion:) en attente du résultat.
     private var startWaiters: [(Bool) -> Void] = []
     private var holdsKeepAlive = false
@@ -411,10 +415,19 @@ final class AutomationServer: ObservableObject {
         receive(on: connection, buffer: Data())
     }
 
-    /// Retire la connexion de la liste et la ferme.
+    /// Retire la connexion de la liste et la ferme (toujours sur la file réseau).
     private func close(_ connection: NWConnection) {
         connections.removeValue(forKey: ObjectIdentifier(connection))
         connection.cancel()
+    }
+
+    /// Envoie une réponse préparée sur la file de travail puis ferme la
+    /// connexion sur la file réseau (qui seule modifie `connections`).
+    private func sendFromWorkQueue(_ response: AutomationHTTPResponse, on connection: NWConnection) {
+        connection.send(content: response.serialized(), completion: .contentProcessed { [weak self] _ in
+            guard let self else { connection.cancel(); return }
+            self.queue.async { self.close(connection) }
+        })
     }
 
     private func receive(on connection: NWConnection, buffer: Data) {
@@ -503,7 +516,8 @@ final class AutomationServer: ObservableObject {
             redirect.extraHeaders["Location"] = "/remote"
             response = redirect
         case ("GET", "/remote"), ("GET", "/remote/"):
-            var page = AutomationHTTPResponse(contentType: "text/html; charset=utf-8", body: Data(RemoteWebUI.html.utf8))
+            let html = RemoteWebUI.html.replacingOccurrences(of: "__NOTES_SCHEME__", with: PairingFileStore.callbackScheme + "://")
+            var page = AutomationHTTPResponse(contentType: "text/html; charset=utf-8", body: Data(html.utf8))
             page.extraHeaders["Cache-Control"] = "no-store"
             response = page
         case ("GET", "/favicon.ico"):
@@ -554,7 +568,17 @@ final class AutomationServer: ObservableObject {
         case ("GET", "/schema"):
             response = authorized(request) ? Self.jsonResponse(schema()) : unauthorized()
         case ("POST", "/rpc"):
-            response = authorized(request) ? handleRPC(request) : unauthorized()
+            if authorized(request) {
+                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                workQueue.async { [weak self] in
+                    guard let self else { return }
+                    let rpcResponse = self.handleRPC(request)
+                    self.sendFromWorkQueue(rpcResponse, on: connection)
+                }
+                return
+            } else {
+                response = unauthorized()
+            }
         case ("GET", "/ictrl/runner.ipa"):
             if let url = ICTRLEngine.shared.runnerIPAURL(), let data = try? Data(contentsOf: url) {
                 var file = AutomationHTTPResponse(contentType: "application/octet-stream", body: data)
@@ -566,14 +590,21 @@ final class AutomationServer: ObservableObject {
             }
         case ("GET", "/screenshot.png"):
             if authorized(request) {
-                do {
-                    let data = try AutomationEngine.shared.queue.sync { try AutomationEngine.shared.screenshotPNG() }
-                    var shot = AutomationHTTPResponse(contentType: "image/png", body: data)
-                    shot.extraHeaders["Cache-Control"] = "no-store"
-                    response = shot
-                } catch {
-                    response = Self.jsonResponse(["error": error.localizedDescription], status: 500, reason: "Internal Server Error")
+                DispatchQueue.main.async { [weak self] in self?.requestCount += 1 }
+                workQueue.async { [weak self] in
+                    guard let self else { return }
+                    let shotResponse: AutomationHTTPResponse
+                    do {
+                        let data = try AutomationEngine.shared.queue.sync { try AutomationEngine.shared.screenshotPNG() }
+                        var shot = AutomationHTTPResponse(contentType: "image/png", body: data)
+                        shot.extraHeaders["Cache-Control"] = "no-store"
+                        shotResponse = shot
+                    } catch {
+                        shotResponse = Self.jsonResponse(["error": error.localizedDescription], status: 500, reason: "Internal Server Error")
+                    }
+                    self.sendFromWorkQueue(shotResponse, on: connection)
                 }
+                return
             } else {
                 response = unauthorized()
             }
@@ -853,7 +884,7 @@ final class AutomationServer: ObservableObject {
                 ["name": "ictrl.mount", "params": [String: Any]()],
                 ["name": "ictrl.pair", "params": ["client_name": "String (optionnel)"]],
                 ["name": "ictrl.start", "params": [String: Any]()],
-                ["name": "ictrl.call", "params": ["method": "String (tap, drag, type, page_source, home, launch_app…)", "params": "objet de paramètres iCTRL"]],
+                ["name": "ictrl.call", "params": ["method": "String (tap, double_tap, drag, swipe, scroll, page, type, page_source, home, launch_app…)", "params": "objet de paramètres iCTRL"]],
             ],
             "ictrl": [
                 "runner": "iCTRLUITests-Runner (OpenMinis/iCTRL) sur 127.0.0.1:8200 (ou 8201…8205)",

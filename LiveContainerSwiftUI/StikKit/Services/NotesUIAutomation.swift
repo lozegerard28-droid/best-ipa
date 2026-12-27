@@ -115,7 +115,7 @@ final class NotesUIAutomation: ObservableObject {
 
     /// Méthodes iCTRL exécutées par le moteur intégré.
     static let supportedMethods: Set<String> = [
-        "tap", "long_press", "drag", "swipe", "type", "home",
+        "tap", "double_tap", "long_press", "drag", "swipe", "scroll", "page", "page_down", "page_up", "type", "home",
         "launch_app", "activate_app", "terminate_app", "open_url", "open",
         "page_source", "ui_tree", "view_tree", "device_info", "screenshot",
     ]
@@ -149,6 +149,10 @@ final class NotesUIAutomation: ObservableObject {
     private var axPatched = false
     private var axLoaded = false
     private var axLoadFailed = false
+    private let axStateLock = NSLock()
+    private var axInFlight = false
+    private var quiescencePatched = false
+    private var interactionBoundsApplied = false
 
     private let prepareQueue = DispatchQueue(label: "com.notes.uiautomation.prepare", qos: .userInitiated)
     private let opQueue = DispatchQueue(label: "com.notes.uiautomation.ops", qos: .userInitiated)
@@ -298,6 +302,7 @@ final class NotesUIAutomation: ObservableObject {
             finishFailure("frameworks d'automatisation incomplets (XCTRunnerDaemonSession=\(hasSessionClass), chemins tactiles=\(hasPaths)) — DDI montée ? Voir le diagnostic.", kind: .unavailable)
             return
         }
+        patchQuiescenceIfNeeded()
         log("ouverture de la session d'automatisation (testmanagerd)…")
         let sessionStart = Date()
         guard let session = openDaemonSession() else {
@@ -321,6 +326,7 @@ final class NotesUIAutomation: ObservableObject {
         }
         automationEnabled = true
         log("automation activée en \(automationSeconds) s — touchers, saisie et arbre passent par testmanagerd.")
+        applyInteractionBounds()
         patchAccessibilityNotificationsIfNeeded()
         stateCond.lock()
         _starting = false
@@ -359,7 +365,7 @@ final class NotesUIAutomation: ObservableObject {
     func call(method: String, params: [String: Any] = [:], timeout: TimeInterval = 45) throws -> Any {
         let name = method.lowercased()
         guard handles(name) else {
-            throw NotesUIAutomationError("Moteur intégré : méthode « \(method) » non prise en charge (tap, long_press, drag, type, home, launch_app, terminate_app, open_url, page_source, device_info, screenshot).")
+            throw NotesUIAutomationError("Moteur intégré : méthode « \(method) » non prise en charge (tap, double_tap, long_press, drag, swipe, scroll, page, type, home, launch_app, terminate_app, open_url, page_source, device_info, screenshot).")
         }
         if name == "device_info" {
             return deviceInfo()
@@ -376,8 +382,11 @@ final class NotesUIAutomation: ObservableObject {
     private func perform(_ method: String, params: [String: Any], timeout: TimeInterval) throws -> [String: Any] {
         switch method {
         case "tap": return try performTap(params)
+        case "double_tap": return try performDoubleTap(params)
         case "long_press": return try performLongPress(params)
-        case "drag", "swipe": return try performDrag(params)
+        case "drag": return try performDrag(params)
+        case "swipe", "scroll": return try performSwipe(params, method: method)
+        case "page", "page_down", "page_up": return try performPage(params, method: method)
         case "type": return try performType(params)
         case "home": return try performHome()
         case "launch_app", "activate_app": return try performLaunch(params)
@@ -455,6 +464,22 @@ final class NotesUIAutomation: ObservableObject {
         return ["message": "Appui long à (\(Int(p.x)), \(Int(p.y))) (\(text) s)", "engine": "integrated"]
     }
 
+    private func performDoubleTap(_ params: [String: Any]) throws -> [String: Any] {
+        let p = try point(params, "x", "y")
+        let record = try makeRecord("Note's double tap")
+        let path = try newTouchPath(at: p, offset: 0.0)
+        // Deux appuis dans un seul chemin, espacés de 70 ms (comme iCTRL) :
+        // deux envois séparés dépassent la fenêtre du double toucher.
+        try pressDown(path, at: 0.0)
+        try liftUp(path, at: 0.05)
+        try pressDown(path, at: 0.12)
+        try liftUp(path, at: 0.17)
+        try addPath(record, path)
+        try synthesize(record, label: "double toucher")
+        log("👆 double toucher (\(Int(p.x)), \(Int(p.y))) envoyé.")
+        return ["message": "Double toucher à (\(Int(p.x)), \(Int(p.y)))", "engine": "integrated"]
+    }
+
     private func performDrag(_ params: [String: Any]) throws -> [String: Any] {
         guard let fromX = firstDouble(params, ["from_x", "x1", "start_x"]),
               let fromY = firstDouble(params, ["from_y", "y1", "start_y"]),
@@ -465,26 +490,126 @@ final class NotesUIAutomation: ObservableObject {
         }
         let duration = max(0.05, min(10.0, firstDouble(params, ["duration"]) ?? 0.3))
         let hold = max(0.0, min(2.0, firstDouble(params, ["hold"]) ?? 0.05))
+        try sendDrag(from: CGPoint(x: fromX, y: fromY), to: CGPoint(x: toX, y: toY), duration: duration, hold: hold, label: "glissement")
+        log("👆 glissement (\(Int(fromX)), \(Int(fromY))) → (\(Int(toX)), \(Int(toY))) envoyé.")
+        return ["message": "Glissement (\(Int(fromX)), \(Int(fromY))) → (\(Int(toX)), \(Int(toY)))", "engine": "integrated"]
+    }
+
+    /// Construit et envoie un glissement : appui, déplacement, maintien éventuel
+    /// (échantillons immobiles avec micro-oscillation : des points identiques
+    /// peuvent être fusionnés, sans eux le doigt part avec de l'élan), lever.
+    private func sendDrag(from start: CGPoint, to end: CGPoint, duration: Double, hold: Double, label: String) throws {
         let record = try makeRecord("Note's drag")
-        let path = try newTouchPath(at: CGPoint(x: fromX, y: fromY), offset: 0.0)
+        let path = try newTouchPath(at: start, offset: 0.0)
         try pressDown(path, at: 0.0)
-        try move(path, to: CGPoint(x: toX, y: toY), at: duration)
-        // Maintien final (hold ≥ 0,1 s) : échantillons immobiles avec micro-oscillation
-        // (des points identiques peuvent être fusionnés) pour que le doigt s'arrête net.
+        try move(path, to: end, at: duration)
         if hold >= 0.1 {
             var t = duration + 0.04
             var jitter = 0.3
             while t < duration + hold - 0.01 {
-                try move(path, to: CGPoint(x: toX, y: toY + jitter), at: t)
+                try move(path, to: CGPoint(x: end.x, y: end.y + jitter), at: t)
                 jitter = -jitter
                 t += 0.04
             }
         }
         try liftUp(path, at: duration + hold)
         try addPath(record, path)
-        try synthesize(record, label: "glissement")
-        log("👆 glissement (\(Int(fromX)), \(Int(fromY))) → (\(Int(toX)), \(Int(toY))) envoyé.")
-        return ["message": "Glissement (\(Int(fromX)), \(Int(fromY))) → (\(Int(toX)), \(Int(toY)))", "engine": "integrated"]
+        try synthesize(record, label: label)
+    }
+
+    /// Glissement façon iCTRL : `direction` (up/down/left/right) + `distance`
+    /// (points ; 100 pour swipe, 300 pour scroll) depuis `x`/`y` (centre de
+    /// l'écran par défaut), `velocity` (fast/normal/slow) ; ou directement
+    /// `from_x/from_y/to_x/to_y` comme `drag`.
+    private func performSwipe(_ params: [String: Any], method: String) throws -> [String: Any] {
+        if firstDouble(params, ["from_x", "x1", "start_x"]) != nil {
+            return try performDrag(params)
+        }
+        let size = screenSizePoints()
+        guard size.width > 0, size.height > 0 else {
+            throw NotesUIAutomationError("Glissement : taille de l'écran indisponible.")
+        }
+        let start = CGPoint(x: firstDouble(params, ["x"]) ?? Double(size.width / 2),
+                            y: firstDouble(params, ["y"]) ?? Double(size.height / 2))
+        guard start.x.isFinite, start.y.isFinite else {
+            throw NotesUIAutomationError("Glissement : coordonnées x/y invalides (points).")
+        }
+        let direction = ((params["direction"] as? String) ?? "up").lowercased()
+        let defaultDistance: Double = method == "scroll" ? 300.0 : 100.0
+        let distance = max(1.0, firstDouble(params, ["distance"]) ?? defaultDistance)
+        var end = start
+        switch direction {
+        case "up": end.y -= CGFloat(distance)
+        case "down": end.y += CGFloat(distance)
+        case "left": end.x -= CGFloat(distance)
+        case "right": end.x += CGFloat(distance)
+        default:
+            throw NotesUIAutomationError("Glissement : direction inconnue « \(direction) » (up, down, left, right).")
+        }
+        end.x = min(max(end.x, 0), size.width)
+        end.y = min(max(end.y, 0), size.height)
+        let duration: Double
+        if let explicit = firstDouble(params, ["duration"]) {
+            duration = max(0.05, min(10.0, explicit))
+        } else {
+            switch ((params["velocity"] as? String) ?? "normal").lowercased() {
+            case "fast", "flick": duration = method == "scroll" ? 0.15 : 0.05
+            case "slow", "precise": duration = 0.5
+            default: duration = method == "scroll" ? 0.35 : 0.15
+            }
+        }
+        let defaultHold: Double = method == "scroll" ? 0.12 : 0.05
+        let hold = max(0.0, min(2.0, firstDouble(params, ["hold"]) ?? defaultHold))
+        try sendDrag(from: start, to: end, duration: duration, hold: hold, label: "glissement")
+        log("👆 glissement \(direction) (\(Int(start.x)), \(Int(start.y))) → (\(Int(end.x)), \(Int(end.y))) envoyé.")
+        return ["message": "Glissement \(direction) (\(Int(start.x)), \(Int(start.y))) → (\(Int(end.x)), \(Int(end.y)))",
+                "direction": direction,
+                "from": ["x": Double(start.x), "y": Double(start.y)],
+                "to": ["x": Double(end.x), "y": Double(end.y)],
+                "engine": "integrated"]
+    }
+
+    /// Page façon iCTRL : `direction` down (défaut : le doigt monte, contenu
+    /// suivant) ou up, `distance` en écrans (0,1 à 5 ; un écran = 66 % de la
+    /// hauteur, pour que deux lectures se chevauchent d'un tiers), en glissements
+    /// max 4 avec maintien final (pas d'élan).
+    private func performPage(_ params: [String: Any], method: String) throws -> [String: Any] {
+        let size = screenSizePoints()
+        guard size.width > 0, size.height > 0 else {
+            throw NotesUIAutomationError("Page : taille de l'écran indisponible.")
+        }
+        let h = Double(size.height)
+        let cx = Double(size.width) / 2
+        var goingDown: Bool
+        if method == "page_up" { goingDown = false }
+        else if method == "page_down" { goingDown = true }
+        else { goingDown = ((params["direction"] as? String) ?? "down").lowercased() != "up" }
+        let pages = max(0.1, min(5.0, firstDouble(params, ["distance"]) ?? 1.0))
+        let duration = max(0.05, min(10.0, firstDouble(params, ["duration"]) ?? 0.35))
+        let perDrag = h * 0.66
+        let total = perDrag * pages
+        var remaining = total
+        var drags = 0
+        let fromY = goingDown ? h * 0.78 : h * 0.22
+        while remaining > 1, drags < 4 {
+            let travel = min(remaining, perDrag)
+            let endY = goingDown ? max(h * 0.12, fromY - travel) : min(h * 0.88, fromY + travel)
+            try sendDrag(from: CGPoint(x: cx, y: fromY), to: CGPoint(x: cx, y: endY), duration: duration, hold: 0.25, label: "page")
+            remaining -= travel
+            drags += 1
+        }
+        let moved = max(0, total - remaining) / perDrag
+        let movedText = String(format: "%.2g", moved)
+        log("👆 page \(goingDown ? "suivante" : "précédente") (\(movedText) écran(s)) envoyée.")
+        return ["message": "Page \(goingDown ? "vers le bas" : "vers le haut") (\(movedText) écran(s))", "moved_screens": moved, "engine": "integrated"]
+    }
+
+    /// Taille de l'écran en points, lue sur le fil principal (0 si indisponible).
+    private func screenSizePoints() -> CGSize {
+        onMain {
+            let size = UIScreen.main.bounds.size
+            return size.width > 0 && size.height > 0 ? size : CGSize.zero
+        }
     }
 
     // MARK: - Saisie de texte
@@ -557,6 +682,52 @@ final class NotesUIAutomation: ObservableObject {
 
     private func performHome() throws -> [String: Any] {
         var failureDetail: String?
+        var pressSent = false
+        // 1) Bouton Maison public de XCTest (comme iCTRL) : XCUIDevice.shared.press(.home).
+        if let deviceCls = NSClassFromString("XCUIDevice"), let device = callClassObject(deviceCls, "sharedDevice"),
+           let imp = instanceIMP(device, "press:"), let types = methodTypes(device, "press:"),
+           types.count == 4, types[0] == "v", ["q", "Q", "i", "I"].contains(types[3]) {
+            let sel = NSSelectorFromString("press:")
+            switch types[3] {
+            case "q":
+                typealias Fn = @convention(c) (AnyObject, Selector, Int64) -> Void
+                unsafeBitCast(imp, to: Fn.self)(device, sel, 0)
+            case "Q":
+                typealias Fn = @convention(c) (AnyObject, Selector, UInt64) -> Void
+                unsafeBitCast(imp, to: Fn.self)(device, sel, 0)
+            case "i":
+                typealias Fn = @convention(c) (AnyObject, Selector, Int32) -> Void
+                unsafeBitCast(imp, to: Fn.self)(device, sel, 0)
+            default:
+                typealias Fn = @convention(c) (AnyObject, Selector, UInt32) -> Void
+                unsafeBitCast(imp, to: Fn.self)(device, sel, 0)
+            }
+            pressSent = true
+            let springPid = axClient().flatMap { callObject($0, "systemApplication") }.flatMap { elementPID($0) } ?? 0
+            for _ in 0..<12 {
+                usleep(100_000)
+                if springPid > 0, frontmostPID() == springPid {
+                    log("🏠 bouton Maison (XCUIDevice.press(.home)) : écran d'accueil atteint.")
+                    return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "home-button"]
+                }
+            }
+            log("🏠 bouton Maison envoyé, SpringBoard pas encore au premier plan — activation directe de SpringBoard.")
+        }
+        // 2) Activer SpringBoard comme une app (WebDriverAgent, iCTRL) : le
+        // changement de premier plan ne dépend pas de la synthèse du bouton,
+        // qui reste sans effet sur les iPhone sans bouton physique (iOS 26/27).
+        do {
+            if let failure = try launchAppViaDaemon("com.apple.springboard", timeout: 6) {
+                failureDetail = joinDetail(failureDetail, failure)
+            } else {
+                usleep(150_000)
+                log("🏠 SpringBoard activé (testmanagerd).")
+                return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "activate-springboard"]
+            }
+        } catch {
+            failureDetail = joinDetail(failureDetail, error.localizedDescription)
+        }
+        // 3) Événement bouton (XCDeviceEvent) — conservé comme secours.
         if let eventCls = NSClassFromString("XCDeviceEvent"),
            let makeImp = classIMP(eventCls, "deviceEventWithPage:usage:duration:"),
            let makeTypes = methodTypes(eventCls as AnyObject, "deviceEventWithPage:usage:duration:"),
@@ -576,24 +747,19 @@ final class NotesUIAutomation: ObservableObject {
                 let ok = unsafeBitCast(performImp, to: Perform.self)(device, NSSelectorFromString("performDeviceEvent:error:"), event, &error)
                 if ok {
                     log("🏠 bouton Maison envoyé (XCDeviceEvent 0x0C/0x40).")
-                    return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "home-button"]
+                    return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "device-event"]
                 }
-                failureDetail = error?.localizedDescription
+                failureDetail = joinDetail(failureDetail, error?.localizedDescription ?? "performDeviceEvent refusé")
             }
         }
-        do {
-            if let failure = try launchAppViaDaemon("com.apple.springboard", timeout: 8) {
-                failureDetail = joinDetail(failureDetail, failure)
-            } else {
-                log("🏠 SpringBoard activé (repli maison).")
-                return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "activate-springboard"]
-            }
-        } catch {
-            failureDetail = joinDetail(failureDetail, error.localizedDescription)
-        }
+        // 4) LSApplicationWorkspace.
         if workspaceOpen("com.apple.springboard") {
             log("🏠 SpringBoard ouvert (LSApplicationWorkspace).")
             return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "workspace"]
+        }
+        if pressSent {
+            log("🏠 bouton Maison envoyé (vérification impossible) — retour considéré comme demandé.")
+            return ["message": "Retour à l'écran d'accueil", "foreground_app": "com.apple.springboard", "method": "home-button"]
         }
         throw NotesUIAutomationError("Maison : iOS a refusé ou n'a pas répondu (\(failureDetail ?? "aucune erreur retournée")) — vérifie que l'écran n'est pas verrouillé.")
     }
@@ -761,86 +927,155 @@ final class NotesUIAutomation: ObservableObject {
         return false
     }
 
-    // MARK: - Capture d'écran (testmanagerd)
+    // MARK: - Capture d'écran (testmanagerd, puis XCUIScreen en secours)
 
     private func performScreenshot() throws -> [String: Any] {
-        guard let session = currentSession(), let proxy = callObject(session, "daemonProxy") else {
-            throw NotesUIAutomationError("testmanagerd : session ou daemonProxy absent.")
+        var failureDetail = "session ou daemonProxy absent"
+        if let session = currentSession(), let proxy = callObject(session, "daemonProxy") {
+            var display: Int64 = 0
+            if let screenCls = NSClassFromString("XCUIScreen"), let screen = callClassObject(screenCls, "mainScreen"),
+               let imp = instanceIMP(screen, "displayID"), let types = methodTypes(screen, "displayID"),
+               let displayType = types.first, ["q", "Q"].contains(displayType) {
+                typealias Fn = @convention(c) (AnyObject, Selector) -> Int64
+                display = unsafeBitCast(imp, to: Fn.self)(screen, NSSelectorFromString("displayID"))
+            }
+            let name = "_XCT_requestScreenshotOfScreenWithID:withRect:uti:compressionQuality:withReply:"
+            if let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name), types.count == 8 {
+                let args = Array(types[3...7])
+                let rectType = "{CGRect={CGPoint=dd}{CGSize=dd}}"
+                if ["q", "Q"].contains(args[0]), args[1] == rectType, args[2] == "@", args[3] == "d", types[0] == "v" {
+                    typealias Reply = @convention(block) (NSData?, NSError?) -> Void
+                    typealias Fn = @convention(c) (AnyObject, Selector, Int64, CGRect, NSString, Double, Reply) -> Void
+                    let semaphore = DispatchSemaphore(value: 0)
+                    let box = NUADataBox()
+                    let reply: Reply = { data, error in
+                        box.lock.lock()
+                        box.data = data
+                        box.error = error
+                        box.lock.unlock()
+                        semaphore.signal()
+                    }
+                    unsafeBitCast(imp, to: Fn.self)(proxy, NSSelectorFromString(name), display, CGRect.null, "public.jpeg" as NSString, 0.7, reply)
+                    if semaphore.wait(timeout: .now() + 2.5) == .timedOut {
+                        failureDetail = "testmanagerd n'a pas répondu en 2,5 s"
+                    } else {
+                        box.lock.lock()
+                        let data = box.data
+                        let failure = box.error
+                        box.lock.unlock()
+                        if let data, !data.isEmpty {
+                            let bytes = data as Data
+                            return [
+                                "message": "Capture \(bytes.count) octets (JPEG)",
+                                "format": "jpeg",
+                                "bytes": bytes.count,
+                                "image_base64": bytes.base64EncodedString(),
+                                "jpeg_base64": bytes.base64EncodedString(),
+                                "engine": "integrated",
+                                "method": "daemon",
+                            ]
+                        }
+                        failureDetail = failure?.localizedDescription ?? "réponse vide"
+                    }
+                } else {
+                    failureDetail = "signature de capture inattendue sur cette version d'iOS (\(args.joined(separator: ", ")))"
+                }
+            } else {
+                failureDetail = "sélecteur de capture absent du daemonProxy"
+            }
         }
-        var display: Int64 = 0
-        if let screenCls = NSClassFromString("XCUIScreen"), let screen = callClassObject(screenCls, "mainScreen"),
-           let imp = instanceIMP(screen, "displayID"), let types = methodTypes(screen, "displayID"),
-           let displayType = types.first, ["q", "Q"].contains(displayType) {
-            typealias Fn = @convention(c) (AnyObject, Selector) -> Int64
-            display = unsafeBitCast(imp, to: Fn.self)(screen, NSSelectorFromString("displayID"))
+        if let shot = screenScreenshotData() {
+            log("📸 capture d'écran XCUIScreen (\(shot.data.count) octets, \(shot.format)).")
+            return [
+                "message": "Capture \(shot.data.count) octets (\(shot.format == "png" ? "PNG" : "JPEG"))",
+                "format": shot.format,
+                "bytes": shot.data.count,
+                "image_base64": shot.data.base64EncodedString(),
+                "engine": "integrated",
+                "method": "xcUIScreen",
+            ]
         }
-        let name = "_XCT_requestScreenshotOfScreenWithID:withRect:uti:compressionQuality:withReply:"
-        guard let imp = instanceIMP(proxy, name), let types = methodTypes(proxy, name), types.count == 8 else {
-            throw NotesUIAutomationError("testmanagerd : capture d'écran indisponible sur cette version d'iOS.")
+        throw NotesUIAutomationError("Capture impossible : \(failureDetail) ; XCUIScreen.main.screenshot() indisponible.")
+    }
+
+    /// Capture de secours par XCUIScreen.main.screenshot() (lue sur le fil
+    /// principal, comme iCTRL et Poki : PNG si fourni, sinon JPEG de l'image).
+    private func screenScreenshotData() -> (data: Data, format: String)? {
+        let read: () -> AnyObject? = {
+            guard let cls = NSClassFromString("XCUIScreen"), let screen = callClassObject(cls, "mainScreen") else { return nil }
+            return callObject(screen, "screenshot")
         }
-        let args = Array(types[3...7])
-        let rectType = "{CGRect={CGPoint=dd}{CGSize=dd}}"
-        guard ["q", "Q"].contains(args[0]), args[1] == rectType, args[2] == "@", args[3] == "d",
-              types[0] == "v" else {
-            throw NotesUIAutomationError("testmanagerd : signature de capture inattendue sur cette version d'iOS (\(args.joined(separator: ", "))).")
+        let shot: AnyObject? = Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
+        guard let shot else { return nil }
+        if let data = callReturnsObject(shot, "pngRepresentation") as? Data, !data.isEmpty {
+            return (data, "png")
         }
-        typealias Reply = @convention(block) (NSData?, NSError?) -> Void
-        typealias Fn = @convention(c) (AnyObject, Selector, Int64, CGRect, NSString, Double, Reply) -> Void
-        let semaphore = DispatchSemaphore(value: 0)
-        let box = NUADataBox()
-        let reply: Reply = { data, error in
-            box.lock.lock()
-            box.data = data
-            box.error = error
-            box.lock.unlock()
-            semaphore.signal()
+        if let data = callReturnsObject(shot, "PNGRepresentation") as? Data, !data.isEmpty {
+            return (data, "png")
         }
-        unsafeBitCast(imp, to: Fn.self)(proxy, NSSelectorFromString(name), display, CGRect.null, "public.jpeg" as NSString, 0.7, reply)
-        if semaphore.wait(timeout: .now() + 10.0) == .timedOut {
-            throw NotesUIAutomationError("Capture : testmanagerd n'a pas répondu en 10 s.")
+        if let image = callReturnsObject(shot, "image") as? UIImage {
+            if let png = image.pngData() { return (png, "png") }
+            if let jpeg = image.jpegData(compressionQuality: 0.7) { return (jpeg, "jpeg") }
         }
-        box.lock.lock()
-        let data = box.data
-        let failure = box.error
-        box.lock.unlock()
-        guard let data, !data.isEmpty else {
-            throw NotesUIAutomationError("Capture refusée : \(failure?.localizedDescription ?? "réponse vide").")
-        }
-        let bytes = data as Data
-        return [
-            "message": "Capture \(bytes.count) octets (JPEG)",
-            "format": "jpeg",
-            "bytes": bytes.count,
-            "image_base64": bytes.base64EncodedString(),
-            "engine": "integrated",
-        ]
+        return nil
     }
 
     // MARK: - Arbre d'accessibilité (XCAXClient_iOS via XCUIDevice.accessibilityInterface)
 
+    /// Interface d'accessibilité XCTest (via XCUIDevice, comme Poki et iCTRL).
+    private func axClient() -> AnyObject? {
+        if let deviceCls = NSClassFromString("XCUIDevice"), let device = callClassObject(deviceCls, "sharedDevice"),
+           let ax = callObject(device, "accessibilityInterface") {
+            return ax
+        }
+        return NSClassFromString("XCAXClient_iOS").flatMap { callClassObject($0, "sharedClient") }
+    }
+
+    /// PID de l'app au premier plan d'après activeApplications (0 si inconnu).
+    private func frontmostPID() -> Int32 {
+        guard let ax = axClient(), let apps = callObject(ax, "activeApplications") as? NSArray else { return 0 }
+        for item in apps {
+            let element = item as AnyObject
+            guard let pid = elementPID(element), pid > 0 else { continue }
+            if kill(pid, 0) == 0 || errno != ESRCH { return pid }
+        }
+        return 0
+    }
+
     private func performPageSource(_ params: [String: Any]) throws -> [String: Any] {
         let maxElements = max(50, min(1500, Int(doubleValue(params["max_elements"]) ?? 400)))
         let maxDepth = max(2, min(40, Int(doubleValue(params["max_depth"]) ?? 20)))
-        return try runBounded(10.0, on: axQueue) { [weak self] in
-            guard let self else { throw NotesUIAutomationError("Moteur libéré.") }
-            return try self.snapshotSource(maxElements: maxElements, maxDepth: maxDepth)
+        // Une seule lecture à la fois : si la précédente n'a toujours pas
+        // répondu (serveur AX bloqué), une nouvelle attendrait derrière elle
+        // puis échouerait aussi — on refuse tout de suite.
+        axStateLock.lock()
+        if axInFlight {
+            axStateLock.unlock()
+            throw NotesUIAutomationError("arbre d'accessibilité : une lecture précédente n'a pas encore répondu — réessaie dans un instant (les gestes restent disponibles).")
         }
-    }
-
-    private func runBounded<T>(_ timeout: TimeInterval, on queue: DispatchQueue, _ work: @escaping () throws -> T) throws -> T {
+        axInFlight = true
+        axStateLock.unlock()
         let semaphore = DispatchSemaphore(value: 0)
-        let outcome = NUAOutcome<T>()
-        queue.async {
+        let outcome = NUAOutcome<[String: Any]>()
+        axQueue.async { [weak self] in
+            defer {
+                if let self {
+                    self.axStateLock.lock()
+                    self.axInFlight = false
+                    self.axStateLock.unlock()
+                }
+                semaphore.signal()
+            }
             do {
-                outcome.value = try work()
+                guard let self else { throw NotesUIAutomationError("Moteur libéré.") }
+                outcome.value = try self.snapshotSource(maxElements: maxElements, maxDepth: maxDepth)
                 outcome.error = nil
             } catch {
                 outcome.error = error
             }
-            semaphore.signal()
         }
-        if semaphore.wait(timeout: .now() + timeout) == .timedOut {
-            throw NotesUIAutomationError("arbre d'accessibilité : l'appareil n'a pas répondu en \(Int(timeout)) s (réessaie ; les gestes restent disponibles).")
+        if semaphore.wait(timeout: .now() + 10.0) == .timedOut {
+            throw NotesUIAutomationError("arbre d'accessibilité : l'appareil n'a pas répondu en 10 s (réessaie ; les gestes restent disponibles).")
         }
         if let error = outcome.error { throw error }
         guard let value = outcome.value else {
@@ -927,7 +1162,7 @@ final class NotesUIAutomation: ObservableObject {
     }
 
     private func snapshotAttributes() -> [AnyObject] {
-        let keyPaths: [NSString] = ["elementType", "identifier", "label", "value", "placeholderValue", "frame", "enabled", "selected", "children"]
+        let keyPaths: [NSString] = ["elementType", "identifier", "label", "value", "placeholderValue", "frame", "enabled", "selected", "hasFocus", "hasKeyboardFocus", "children"]
         let fallback: [AnyObject] = keyPaths.map { $0 as AnyObject }
         guard let cls = NSClassFromString("XCElementSnapshot") else { return fallback }
         let name = "axAttributesForElementSnapshotKeyPaths:isMacOS:"
@@ -974,8 +1209,9 @@ final class NotesUIAutomation: ObservableObject {
         let name = "accessibilityElementForElementAtPoint:error:"
         guard let imp = instanceIMP(ax, name), let types = methodTypes(ax, name),
               matches(types, "@", ["{CGPoint=dd}", "^@"]) else { return nil }
-        let bounds = UIScreen.main.bounds
-        let point = CGPoint(x: bounds.midX, y: bounds.midY)
+        let size = screenSizePoints()
+        guard size.width > 0, size.height > 0 else { return nil }
+        let point = CGPoint(x: size.width / 2, y: size.height / 2)
         typealias Fn = @convention(c) (AnyObject, Selector, CGPoint, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Unmanaged<AnyObject>?
         var error: NSError?
         return unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(name), point, &error)?.takeUnretainedValue()
@@ -994,6 +1230,12 @@ final class NotesUIAutomation: ObservableObject {
         }
         if let value = nonEmptyString(callReturnsObject(node, "value")) {
             attrs += " value=\"\(xmlEscape(value))\""
+        }
+        if let placeholder = nonEmptyString(callReturnsObject(node, "placeholderValue")) {
+            attrs += " placeholder=\"\(xmlEscape(placeholder))\""
+        }
+        if callReturnsBool(node, "hasKeyboardFocus") == true || callReturnsBool(node, "hasFocus") == true {
+            attrs += " focused=\"true\""
         }
         if let frame = callReturnsCGRect(node, "frame"), !frame.isNull, !frame.isInfinite {
             attrs += " x=\"\(Int(frame.origin.x.rounded()))\" y=\"\(Int(frame.origin.y.rounded()))\""
@@ -1396,6 +1638,75 @@ final class NotesUIAutomation: ObservableObject {
         guard let method = class_getInstanceMethod(cls, sel) else { return }
         let block: @convention(block) (AnyObject, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void = { _, _, _, _ in }
         method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+
+    /// Borne les attentes internes de XCTest, comme iCTRL et WebDriverAgent :
+    /// l'attente d'état d'application passe à 2 s (après l'autorisation iOS,
+    /// jamais avant : sinon XCTest sort du processus pendant l'autorisation) et
+    /// le délai des messages d'accessibilité à 10 s, pour qu'un arbre lent ne
+    /// tienne pas la file des gestes plusieurs minutes.
+    private func applyInteractionBounds() {
+        if interactionBoundsApplied { return }
+        interactionBoundsApplied = true
+        let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+        if let symbol = dlsym(rtldDefault, "_XCTSetApplicationStateTimeout") {
+            typealias Setter = @convention(c) (Double) -> Void
+            unsafeBitCast(symbol, to: Setter.self)(2.0)
+            log("bornes d'interaction : attente d'état d'application limitée à 2 s (_XCTSetApplicationStateTimeout).")
+        } else {
+            log("bornes d'interaction : _XCTSetApplicationStateTimeout introuvable (sans effet).")
+        }
+        guard let ax = axClient() else {
+            log("bornes d'interaction : interface d'accessibilité indisponible pour le délai AX.")
+            return
+        }
+        let setWithError = "_setAXTimeout:error:"
+        if let imp = instanceIMP(ax, setWithError), let types = methodTypes(ax, setWithError),
+           types.count == 5, ["B", "c"].contains(types[0]), types[3] == "d", types[4] == "^@" {
+            typealias Fn = @convention(c) (AnyObject, Selector, Double, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
+            var error: NSError?
+            let ok = unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(setWithError), 10.0, &error)
+            if ok {
+                log("bornes d'interaction : délai des messages d'accessibilité limité à 10 s (_setAXTimeout:error:).")
+            } else {
+                log("bornes d'interaction : _setAXTimeout:error: a refusé 10 s (\(error?.localizedDescription ?? "sans détail")).")
+            }
+            return
+        }
+        let plain = "setAXTimeout:"
+        if let imp = instanceIMP(ax, plain), let types = methodTypes(ax, plain), types.count == 4, types[3] == "d" {
+            typealias Fn = @convention(c) (AnyObject, Selector, Double) -> Void
+            unsafeBitCast(imp, to: Fn.self)(ax, NSSelectorFromString(plain), 10.0)
+            log("bornes d'interaction : délai des messages d'accessibilité limité à 10 s (setAXTimeout:).")
+        } else {
+            log("bornes d'interaction : réglage du délai AX absent sur cette version d'iOS.")
+        }
+    }
+
+    /// Désactive l'attente de quiescence de XCTest (comme iCTRL) : aucun geste
+    /// ni lancement n'attend que l'interface se stabilise.
+    private func patchQuiescenceIfNeeded() {
+        if quiescencePatched { return }
+        quiescencePatched = true
+        guard let cls = NSClassFromString("XCUIApplicationProcess") else {
+            log("quiescence : XCUIApplicationProcess absent (attente laissée telle quelle).")
+            return
+        }
+        let first = NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")
+        if let method = class_getInstanceMethod(cls, first) {
+            let block: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+            log("quiescence : attente désactivée (waitForQuiescenceIncludingAnimationsIdle:).")
+            return
+        }
+        let second = NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")
+        if let method = class_getInstanceMethod(cls, second) {
+            let block: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }
+            method_setImplementation(method, imp_implementationWithBlock(block))
+            log("quiescence : attente désactivée (…:isPreEvent:).")
+            return
+        }
+        log("quiescence : aucun sélecteur d'attente sur cette version d'iOS.")
     }
 
     // MARK: - Frameworks développeur (DDI)

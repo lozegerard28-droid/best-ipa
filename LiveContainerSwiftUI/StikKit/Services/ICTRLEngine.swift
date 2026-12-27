@@ -326,7 +326,7 @@ final class ICTRLEngine: ObservableObject {
         let integratedPhase = automation.statusPhase
         let integratedTitle = automation.statusPhaseTitle
         let integratedError = automation.statusError
-        let info = (probe && !integratedReady) ? self.probe() : runner
+        let info = (probe && !integratedReady && loadKey() != nil) ? self.probe() : runner
         let paired = integratedReady || (info.map { keyMatches($0) } ?? (loadKey() != nil))
         let pairing = onMain { isPairing }
         let message = onMain { pairMessage }

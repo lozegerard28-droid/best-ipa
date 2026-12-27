@@ -896,20 +896,45 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Coche dans la liste les éléments à purger".encode(), "La purge supprime uniquement les éléments cochés.".encode(), "Purger la sélection".encode(), "Aucun élément sélectionné.".encode(), "Purge des données « Autres » au choix".encode()):
+          for marker in ("Coche dans la liste les éléments à purger".encode(), "La purge supprime uniquement les éléments cochés.".encode(), "Purger la sélection".encode(), "Aucun élément sélectionné.".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.9.7 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Détail et purge des données « Autres »".encode(), "Supprimer une app partagée".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.9.7" or str(info.get("CFBundleVersion")) != "306":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 9, 7) or int(str(info.get("CFBundleVersion", "0"))) < 306:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.9.7" or str(helper_info.get("CFBundleVersion")) != "306":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 9, 7) or int(str(helper_info.get("CFBundleVersion", "0"))) < 306:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.9.7 OK — purge des donnees Autres au choix par cases a cocher, version 3.9.7/306")
+          print("guard 3.9.7 OK — purge des donnees Autres au choix par cases a cocher, version >= 3.9.7/306")
+          PYEOF
+
+      - name: Guard — 3.9.8 (moteur iCTRL fiabilise — bornes XCTest, quiescence, Maison, capture XCUIScreen, /remote non bloquant, nouveaux gestes)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in (b"double_tap", b"Note's double tap", b"_XCTSetApplicationStateTimeout", b"_setAXTimeout:error:", b"waitForQuiescenceIncludingAnimationsIdle:", "Double toucher à".encode(), "Glissement : paramètres from_x/from_y/to_x/to_y requis (points).".encode(), "Page : taille de l'écran indisponible.".encode(), "écran(s)) envoyée.".encode(), "bornes d'interaction :".encode(), "quiescence : attente désactivée".encode(), b"XCUIScreen.main.screenshot() indisponible.", "une lecture précédente n'a pas encore répondu".encode(), b"hasKeyboardFocus", b"com.notes.automation.work", b"__NOTES_SCHEME__", "Ouvrir Note's".encode(), "iCTRL : moteur intégré fiabilisé".encode(), "/remote plus réactif et nouveaux gestes".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.9.8 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Purge des données « Autres » au choix".encode(), "Détail et purge des données « Autres »".encode(), "Supprimer une app partagée".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.9.8" or str(info.get("CFBundleVersion")) != "307":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.9.8" or str(helper_info.get("CFBundleVersion")) != "307":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.9.8 OK — moteur iCTRL fiabilise (bornes XCTest, quiescence, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page), version 3.9.8/307")
           PYEOF
 
       - name: Upload Artifact
