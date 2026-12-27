@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.7",
+          "buildVersion": "306",
+          "date": "2026-12-27T17:00:00Z",
+          "localizedDescription": "**Note's 3.9.7** (306) — Gestion du stockage : coche dans la liste des données « Autres » ce que tu veux purger\n\n• Purge au choix : dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » a maintenant une case à cocher (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées). Coche ce que tu veux enlever, décoche le reste, puis appuie sur « Purger la sélection » (le bouton affiche la taille des éléments cochés).\n• Par défaut, tous les postes purgeables sont cochés au premier affichage. Les postes « Données de Note's » et « Fichiers divers » n'ont pas de case : ils ne sont jamais purgés.\n• Sauvegardes : si « Sauvegardes Note's » est cochée, la confirmation propose encore « Purger en gardant la dernière sauvegarde » ou « Tout purger, sauvegardes comprises ». Sinon, une seule confirmation « Purger la sélection » suffit.\n• Seuls les éléments cochés sont supprimés ; la liste et les tailles sont recalculées après la purge. Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés ; une sauvegarde ou un import en cours bloque la purge.\n• Rappels 3.9.6 : détail des données « Autres » et suppression des apps partagées.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.7.ipa",
+          "size": 107845113,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.9.6",
           "buildVersion": "305",
           "date": "2026-12-27T09:28:00Z",
@@ -659,11 +668,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.9.6",
-      "versionDate": "2026-12-27T09:28:00Z",
-      "versionDescription": "**Note's 3.9.6** (305) — Gestion du stockage : tu vois enfin ce que contiennent les données « Autres » et tu peux les purger ; les apps partagées se suppriment aussi\n\n• Gestion du stockage › « Autres » : la catégorie est maintenant détaillée ligne par ligne : Sauvegardes Note's (archives .zip et leur copie partagée), Cache de l'app, Cache web, Données d'apps désinstallées (dossiers de données orphelins), Données de Note's (notes locales, réglages, fonds d'écran, coffre — toujours conservées) et Fichiers divers. Tu sais ainsi où passent les 40 Go.\n• Purge : le bouton « Purger les données « Autres » » supprime les caches, les dossiers de données orphelins et les anciennes sauvegardes .zip. Deux choix dans la confirmation : « Purger en gardant la dernière sauvegarde » ou « Tout purger, sauvegardes comprises ». Les apps, leurs conteneurs, tes notes locales et tes réglages ne sont jamais touchés ; une sauvegarde ou un import en cours bloque la purge. Le résultat affiche l'espace libéré.\n• Apps partagées : « Supprimer l'app » est maintenant proposé aussi pour les apps partagées entre tes instances Note's (appui long sur l'icône, bouton « - » du mode modification, ancien menu de l'app). Comme pour les autres apps, tu choisis de conserver ou de supprimer aussi leurs données. L'app disparaît de toutes les instances qui la partagent.\n• Rappels 3.9.5 : import direct entre deux Apple ID différents (autorisation unique dans l'autre instance + code à vérifier), toutes les instances Note's détectées.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.6.ipa",
-      "size": 107836528
+      "version": "3.9.7",
+      "versionDate": "2026-12-27T17:00:00Z",
+      "versionDescription": "**Note's 3.9.7** (306) — Gestion du stockage : coche dans la liste des données « Autres » ce que tu veux purger\n\n• Purge au choix : dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » a maintenant une case à cocher (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées). Coche ce que tu veux enlever, décoche le reste, puis appuie sur « Purger la sélection » (le bouton affiche la taille des éléments cochés).\n• Par défaut, tous les postes purgeables sont cochés au premier affichage. Les postes « Données de Note's » et « Fichiers divers » n'ont pas de case : ils ne sont jamais purgés.\n• Sauvegardes : si « Sauvegardes Note's » est cochée, la confirmation propose encore « Purger en gardant la dernière sauvegarde » ou « Tout purger, sauvegardes comprises ». Sinon, une seule confirmation « Purger la sélection » suffit.\n• Seuls les éléments cochés sont supprimés ; la liste et les tailles sont recalculées après la purge. Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés ; une sauvegarde ou un import en cours bloque la purge.\n• Rappels 3.9.6 : détail des données « Autres » et suppression des apps partagées.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.7.ipa",
+      "size": 107845113
     },
     {
       "name": "Note's 2",
@@ -675,12 +684,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.6",
-      "versionDate": "2026-12-27T09:28:00Z",
-      "versionDescription": "**Note's 2 3.9.6** (305) — Gestion du stockage : détail et purge des données « Autres » (sauvegardes, caches, dossiers orphelins) ; suppression des apps partagées. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.6.ipa",
-      "size": 107819918,
+      "version": "3.9.7",
+      "versionDate": "2026-12-27T17:00:00Z",
+      "versionDescription": "**Note's 2 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.7.ipa",
+      "size": 107828454,
       "versions": [
+        {
+          "version": "3.9.7",
+          "buildVersion": "306",
+          "date": "2026-12-27T17:00:00Z",
+          "localizedDescription": "**Note's 2 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.7.ipa",
+          "size": 107828454,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.6",
           "buildVersion": "305",
@@ -945,12 +963,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.6",
-      "versionDate": "2026-12-27T09:28:00Z",
-      "versionDescription": "**Note's 3 3.9.6** (305) — Gestion du stockage : détail et purge des données « Autres » (sauvegardes, caches, dossiers orphelins) ; suppression des apps partagées. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.6.ipa",
-      "size": 107819831,
+      "version": "3.9.7",
+      "versionDate": "2026-12-27T17:00:00Z",
+      "versionDescription": "**Note's 3 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.7.ipa",
+      "size": 107828355,
       "versions": [
+        {
+          "version": "3.9.7",
+          "buildVersion": "306",
+          "date": "2026-12-27T17:00:00Z",
+          "localizedDescription": "**Note's 3 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.7.ipa",
+          "size": 107828355,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.6",
           "buildVersion": "305",
