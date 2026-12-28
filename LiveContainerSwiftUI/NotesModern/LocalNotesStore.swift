@@ -249,6 +249,7 @@ final class LocalNotesStore: ObservableObject {
             var mutableURL = url
             try? mutableURL.setResourceValues(rv)
         }
+        NotesAutoBackupManager.shared.noteDataChanged("notes")
     }
 
     // MARK: - Counts & Smart Metrics

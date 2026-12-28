@@ -1,0 +1,1272 @@
+//
+//  NotesSettingsSubviews.swift
+//  Note's
+//
+//  Sous-menus de l'onglet Réglages, façon app Réglages d'iOS :
+//  Apparence, Écran d'accueil, Sécurité, Signature JIT-Less, Exécution,
+//  Débogage & Android, Comportement, Stockage et Sauvegarde & synchronisation.
+//
+
+import Foundation
+import Security
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+import UserNotifications
+
+// MARK: - Ligne de menu réutilisable
+
+struct NotesSettingsIconLabel: View {
+    let icon: String
+    let color: Color
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 29, height: 29)
+                .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Text(title)
+                .font(.system(size: 16))
+                .foregroundColor(.primary)
+        }
+    }
+}
+
+struct NotesSettingsMenuLabel: View {
+    let icon: String
+    let color: Color
+    let title: String
+    var value: String? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 29, height: 29)
+                .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Text(title)
+                .font(.system(size: 16))
+                .foregroundColor(.primary)
+            Spacer(minLength: 8)
+            if let value, !value.isEmpty {
+                Text(value)
+                    .font(.system(size: 14))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+        }
+    }
+}
+
+/// Tâche protégée par le code parent : demande le code avant d'exécuter l'action.
+@MainActor
+func notesRequireParentalAuthorization(for action: NotesParentalProtectedAction) async -> Bool {
+    let manager = NotesParentalControlManager.shared
+    guard manager.requiresPIN(for: action) else { return true }
+    return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        let request = NotesParentalAuthRequest(action: action, continuation: continuation)
+        manager.enqueueAuthorization(request)
+    }
+}
+
+// MARK: - Apparence
+
+struct NotesAppearanceSettingsView: View {
+    @ObservedObject private var security = NotesSecurityManager.shared
+    @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
+    @AppStorage("LCFrameShortcutIcons") private var frameShortIcon = false
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 10) {
+                    ForEach(NotesAppearanceMode.allCases) { mode in
+                        appearanceOptionCard(mode)
+                    }
+                }
+                .padding(.vertical, 6)
+            } header: {
+                Text("Thème")
+            } footer: {
+                Text("Basculez instantanément entre le mode Automatique iOS, Clair ou Sombre sur l'ensemble de Note's et sa barre Liquid Glass.")
+            }
+
+            Section {
+                Picker(selection: $security.wallpaperTheme) {
+                    ForEach(NotesWallpaperTheme.allCases) { theme in
+                        Text(theme.title.loc).tag(theme)
+                    }
+                } label: {
+                    NotesSettingsIconLabel(icon: "sparkles", color: .pink, title: "Fond d'écran Apps")
+                }
+            } header: {
+                Text("Fond d'écran")
+            } footer: {
+                Text("Choisis le dégradé affiché derrière l'écran d'accueil. Pour une photo personnelle, va dans Écran d'accueil › Personnaliser l'écran d'accueil.")
+            }
+
+            Section {
+                if #available(iOS 18.0, *) {
+                    Toggle(isOn: $darkModeIcon) {
+                        NotesSettingsIconLabel(icon: "moon.stars.fill", color: .indigo, title: "Icônes d'apps en mode sombre")
+                    }
+                    .tint(NotesPalette.accent)
+                }
+                Toggle(isOn: $frameShortIcon) {
+                    NotesSettingsIconLabel(icon: "app.badge", color: .orange, title: "Encadrer les raccourcis WebClip")
+                }
+                .tint(NotesPalette.accent)
+            } header: {
+                Text("Icônes")
+            } footer: {
+                Text("Le mode sombre des icônes suit iOS 18 et plus. Les raccourcis WebClip encadrés sont plus faciles à repérer sur l'écran d'accueil.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Apparence")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func appearanceOptionCard(_ mode: NotesAppearanceMode) -> some View {
+        let isSelected = security.appearanceMode == mode
+        return Button {
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                security.appearanceMode = mode
+            }
+        } label: {
+            VStack(spacing: 8) {
+                ZStack {
+                    switch mode {
+                    case .light:
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color(red: 0.96, green: 0.95, blue: 0.93))
+                        miniScreenMockup(isDark: false)
+                    case .dark:
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(Color(red: 0.08, green: 0.09, blue: 0.13))
+                        miniScreenMockup(isDark: true)
+                    case .auto:
+                        HStack(spacing: 0) {
+                            Color(red: 0.96, green: 0.95, blue: 0.93)
+                            Color(red: 0.08, green: 0.09, blue: 0.13)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        miniScreenMockup(isDark: false)
+                            .opacity(0.88)
+                    }
+                }
+                .frame(height: 62)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? Color(red: 0.98, green: 0.56, blue: 0.06) : Color.primary.opacity(0.10),
+                            lineWidth: isSelected ? 2.2 : 0.8
+                        )
+                )
+
+                HStack(spacing: 4) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : mode.iconName)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(isSelected ? Color(red: 0.98, green: 0.56, blue: 0.06) : .secondary)
+                    Text(mode.title.loc)
+                        .font(.system(size: 12.5, weight: isSelected ? .bold : .medium, design: .rounded))
+                        .foregroundColor(isSelected ? .primary : .secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func miniScreenMockup(isDark: Bool) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 5) {
+                ForEach(0..<4, id: \.self) { idx in
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .fill(idx == 0
+                              ? Color(red: 0.98, green: 0.56, blue: 0.06)
+                              : (isDark ? Color.white.opacity(0.22) : Color.black.opacity(0.14)))
+                        .frame(width: 11, height: 11)
+                }
+            }
+            Spacer().frame(height: 6)
+            Capsule()
+                .fill(isDark ? Color.white.opacity(0.20) : Color.white.opacity(0.85))
+                .frame(width: 48, height: 9)
+        }
+    }
+}
+
+// MARK: - Écran d'accueil
+
+struct NotesHomeScreenSettingsView: View {
+    @EnvironmentObject private var sharedModel: SharedModel
+    @AppStorage("LCStrictHiding", store: LCUtils.appGroupUserDefault) private var strictHiding = false
+
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    NotesHomeCustomizationView()
+                } label: {
+                    NotesSettingsMenuLabel(icon: "square.grid.3x3.square", color: .orange, title: "Personnaliser l'écran d'accueil")
+                }
+            } footer: {
+                Text("Fond d'écran clair et sombre, taille des icônes (Standard ou Grandes), Dock, étiquettes et retour haptique.")
+            }
+
+            if sharedModel.isHiddenAppUnlocked {
+                Section {
+                    Toggle(isOn: $strictHiding) {
+                        NotesSettingsIconLabel(icon: "eye.trianglebadge.exclamationmark.fill", color: .red, title: "Masquage strict des apps cachées")
+                    }
+                    .tint(NotesPalette.accent)
+                } footer: {
+                    Text("Les apps cachées ne sont plus ouvertes par les liens tant que le mode caché n'est pas déverrouillé.")
+                }
+            }
+
+            NotesAppIconPickerSection()
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Écran d'accueil")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Sécurité & code secret
+
+struct NotesSecuritySettingsView: View {
+    @ObservedObject private var security = NotesSecurityManager.shared
+    @ObservedObject private var localNotesStore = LocalNotesStore.shared
+
+    @State private var showChangePasscodeModal = false
+    @State private var showEnablePasscodeModal = false
+    @State private var showDisablePasscodeModal = false
+    @State private var successShow = false
+    @State private var successInfo = ""
+
+    var body: some View {
+        List {
+            Section {
+                if security.isPasscodeEnabled {
+                    Button {
+                        security.lockNow(openDecoyDirectly: true)
+                    } label: {
+                        NotesSettingsIconLabel(icon: "note.text", color: Color(red: 0.96, green: 0.60, blue: 0.08), title: "Basculer vers le leurre Notes")
+                    }
+                    .foregroundColor(.primary)
+
+                    Button {
+                        security.lockNow(openDecoyDirectly: false)
+                    } label: {
+                        NotesSettingsIconLabel(icon: "lock.fill", color: .orange, title: "Verrouiller sur le clavier secret")
+                    }
+                    .foregroundColor(.primary)
+
+                    Button {
+                        showChangePasscodeModal = true
+                    } label: {
+                        HStack {
+                            NotesSettingsIconLabel(icon: "key.fill", color: .blue, title: "Modifier le code secret")
+                            Spacer()
+                            Text("\(security.passcodeLength) chiffres")
+                                .font(.system(size: 14))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .foregroundColor(.primary)
+
+                    if security.canUseBiometrics() {
+                        Toggle(isOn: $security.biometricsEnabled) {
+                            NotesSettingsIconLabel(
+                                icon: security.biometricTypeString == "Touch ID" ? "touchid" : "faceid",
+                                color: .green,
+                                title: "Déverrouiller avec \(security.biometricTypeString)"
+                            )
+                        }
+                        .tint(.green)
+                    }
+
+                    Toggle(isOn: $security.stealthLaunchIntoNotes) {
+                        NotesSettingsIconLabel(icon: "eye.slash.fill", color: .indigo, title: "Lancement furtif direct sur Notes")
+                    }
+                    .tint(Color(red: 0.96, green: 0.56, blue: 0.06))
+
+                    Toggle(isOn: $security.wrongCodeOpensDecoy) {
+                        NotesSettingsIconLabel(icon: "theatermasks.fill", color: .purple, title: "Code erroné ouvre Notes")
+                    }
+                    .tint(Color(red: 0.96, green: 0.56, blue: 0.06))
+
+                    Picker(selection: $security.autoLockDelay) {
+                        ForEach(NotesAutoLockDelay.allCases) { option in
+                            Text(option.title.loc).tag(option)
+                        }
+                    } label: {
+                        NotesSettingsIconLabel(icon: "timer", color: .red, title: "Verrouillage automatique")
+                    }
+
+                    Button(role: .destructive) {
+                        showDisablePasscodeModal = true
+                    } label: {
+                        NotesSettingsIconLabel(icon: "lock.open.fill", color: .red, title: "Désactiver le code secret (Sans code)")
+                    }
+                } else {
+                    HStack {
+                        NotesSettingsIconLabel(icon: "lock.open.fill", color: .green, title: "Protection par code")
+                        Spacer()
+                        Text("Désactivée")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(.secondary)
+                    }
+
+                    Button {
+                        showEnablePasscodeModal = true
+                    } label: {
+                        NotesSettingsIconLabel(icon: "lock.shield.fill", color: Color(red: 0.98, green: 0.56, blue: 0.06), title: "Configurer un code secret")
+                    }
+                    .foregroundColor(.primary)
+
+                    Button {
+                        security.openLocalNotesScratchpad()
+                    } label: {
+                        NotesSettingsIconLabel(icon: "note.text", color: .orange, title: "Ouvrir le bloc-notes local")
+                    }
+                    .foregroundColor(.primary)
+                }
+            } header: {
+                Text("Code secret")
+            } footer: {
+                if security.isPasscodeEnabled {
+                    Text("Depuis le leurre Notes (\(localNotesStore.activeNotesCount) note\(localNotesStore.activeNotesCount > 1 ? "s" : "") stockée\(localNotesStore.activeNotesCount > 1 ? "s" : "") en local hors iCloud), saisissez votre code dans Rechercher ou tapez « code= » dans une note pour revenir ici.")
+                } else {
+                    Text("Vous utilisez Note's sans code secret : l'application s'ouvre directement sur vos apps. Vous pouvez activer un code ou ouvrir le bloc-notes local à tout moment.")
+                }
+            }
+
+            Section {
+                Toggle(isOn: $security.privacyBlurEnabled) {
+                    NotesSettingsIconLabel(icon: "rectangle.portrait.on.rectangle.portrait.angled.fill", color: .teal, title: "Flou de confidentialité multitâche")
+                }
+                .tint(Color(red: 0.96, green: 0.56, blue: 0.06))
+
+                NavigationLink {
+                    NotesAdvancedSecurityView()
+                } label: {
+                    HStack {
+                        NotesSettingsIconLabel(icon: "lock.shield.fill", color: .red, title: "Sécurité avancée")
+                        Spacer()
+                        if security.failedAttemptsSinceLastUnlock > 0 {
+                            Text("\(security.failedAttemptsSinceLastUnlock)")
+                                .font(.system(size: 13, weight: .bold, design: .rounded))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(Color.red, in: Capsule())
+                        }
+                    }
+                }
+            } header: {
+                Text("Confidentialité & protection")
+            } footer: {
+                Text("Flou dans le sélecteur d'apps, protection contre l'enregistrement d'écran, verrouillage après capture, délai progressif après erreurs et journal des tentatives.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Sécurité & code secret")
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(isPresented: $showChangePasscodeModal) {
+            ZStack(alignment: .topTrailing) {
+                PasscodeLockView(mode: .changePasscode {
+                    showChangePasscodeModal = false
+                    successInfo = "Votre code secret a bien été mis à jour."
+                    successShow = true
+                })
+                modalCloseButton { showChangePasscodeModal = false }
+            }
+        }
+        .fullScreenCover(isPresented: $showEnablePasscodeModal) {
+            ZStack(alignment: .topTrailing) {
+                PasscodeLockView(mode: .enableNewPasscode {
+                    showEnablePasscodeModal = false
+                    successInfo = "Protection par code secret activée."
+                    successShow = true
+                })
+                modalCloseButton { showEnablePasscodeModal = false }
+            }
+        }
+        .fullScreenCover(isPresented: $showDisablePasscodeModal) {
+            ZStack(alignment: .topTrailing) {
+                PasscodeLockView(mode: .disablePasscodeConfirm {
+                    showDisablePasscodeModal = false
+                    successInfo = "Code secret désactivé. Note's s'ouvre désormais directement."
+                    successShow = true
+                })
+                modalCloseButton { showDisablePasscodeModal = false }
+            }
+        }
+        .alert("Succès", isPresented: $successShow) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(successInfo.loc)
+        }
+    }
+
+    private func modalCloseButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundColor(.primary.opacity(0.75))
+                .frame(width: 34, height: 34)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .padding(.top, 16)
+        .padding(.trailing, 20)
+    }
+}
+
+// MARK: - Signature JIT-Less
+
+struct NotesSigningSettingsView: View {
+    @EnvironmentObject private var sharedModel: SharedModel
+    @State private var certificateDataFound = false
+    @State private var store: Store = .Unknown
+
+    @State private var errorShow = false
+    @State private var errorInfo = ""
+    @State private var successShow = false
+    @State private var successInfo = ""
+    @State private var exportShareURL: URL? = nil
+    @State private var showExportShareSheet = false
+
+    @StateObject private var certificateImportAlert = YesNoHelper()
+    @StateObject private var certificateImportFromBuiltInSideStoreAlert = YesNoHelper()
+    @StateObject private var certificateRemoveAlert = YesNoHelper()
+    @StateObject private var certificateImportFileAlert = AlertHelper<URL>()
+    @StateObject private var certificateImportPasswordAlert = InputHelper()
+
+    private let storeName = LCUtils.getStoreName()
+
+    init() {
+        _certificateDataFound = State(initialValue: LCSharedUtils.certificatePassword() != nil)
+        _store = State(initialValue: LCUtils.store())
+    }
+
+    var body: some View {
+        List {
+            if sharedModel.multiLCStatus != 2 {
+                Section {
+                    HStack {
+                        NotesSettingsIconLabel(
+                            icon: certificateDataFound ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
+                            color: certificateDataFound ? .green : .orange,
+                            title: "État JIT-Less"
+                        )
+                        Spacer()
+                        Text(certificateDataFound ? "Certificat actif" : "Non configuré")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(certificateDataFound ? .green : .orange)
+                    }
+
+                    if !certificateDataFound {
+                        Button {
+                            Task { await importCertificate() }
+                        } label: {
+                            NotesSettingsIconLabel(icon: "doc.badge.key.fill", color: .blue, title: "Importer un certificat (.p12)")
+                        }
+                        .foregroundColor(.primary)
+                    } else {
+                        Button(role: .destructive) {
+                            Task { await removeCertificate() }
+                        } label: {
+                            NotesSettingsIconLabel(icon: "trash.fill", color: .red, title: "Supprimer le certificat")
+                        }
+                    }
+
+                    Button {
+                        Task { await exportCertificate() }
+                    } label: {
+                        NotesSettingsIconLabel(icon: "square.and.arrow.up.fill", color: .green, title: "Exporter le certificat de signature (.p12)")
+                    }
+                    .foregroundColor(.primary)
+
+                    if store == .AltStore || store == .SideStore {
+                        Button {
+                            Task { await importCertificateFromSideStore() }
+                        } label: {
+                            NotesSettingsIconLabel(
+                                icon: "arrow.triangle.2.circlepath.circle.fill",
+                                color: .indigo,
+                                title: certificateDataFound
+                                    ? "Actualiser le certificat (\(storeName))"
+                                    : "Importer depuis \(storeName)"
+                            )
+                        }
+                        .foregroundColor(.primary)
+                    }
+
+                    NavigationLink {
+                        LCJITLessDiagnoseView()
+                    } label: {
+                        NotesSettingsIconLabel(icon: "stethoscope", color: .mint, title: "Diagnostic JIT-Less")
+                    }
+                } header: {
+                    Text("Certificat de signature")
+                } footer: {
+                    Text("Le mode JIT-Less signe automatiquement vos IPA en local avec votre certificat développeur afin de les exécuter sans ordinateur ni JIT.")
+                }
+            } else {
+                Section {
+                    Text("Cette instance secondaire utilise le certificat de l'instance principale de Note's. La signature se règle dans l'instance principale.")
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                } header: {
+                    Text("Signature JIT-Less")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Signature JIT-Less")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            certificateDataFound = (LCSharedUtils.certificatePassword() != nil)
+        }
+        .sheet(isPresented: $showExportShareSheet) {
+            if let exportShareURL {
+                ActivityViewController(activityItems: [exportShareURL])
+            }
+        }
+        .alert("Erreur", isPresented: $errorShow) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorInfo.loc)
+        }
+        .alert("Succès", isPresented: $successShow) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(successInfo.loc)
+        }
+        .alert("lc.settings.importCertificate".loc, isPresented: $certificateImportAlert.show) {
+            Button("lc.common.ok".loc) { certificateImportAlert.close(result: true) }
+            Button("lc.common.cancel".loc, role: .cancel) { certificateImportAlert.close(result: false) }
+        } message: {
+            Text("lc.settings.importCertificateDesc".loc)
+        }
+        .alert("lc.settings.removeCertificate".loc, isPresented: $certificateRemoveAlert.show) {
+            Button("lc.common.ok".loc, role: .destructive) { certificateRemoveAlert.close(result: true) }
+            Button("lc.common.cancel".loc, role: .cancel) { certificateRemoveAlert.close(result: false) }
+        } message: {
+            Text("lc.settings.removeCertificateDesc".loc)
+        }
+        .alert("lc.settings.importCertFromBuiltinSideStore".loc, isPresented: $certificateImportFromBuiltInSideStoreAlert.show) {
+            Button("lc.common.ok".loc) { certificateImportFromBuiltInSideStoreAlert.close(result: true) }
+            Button("lc.common.cancel".loc, role: .cancel) { certificateImportFromBuiltInSideStoreAlert.close(result: false) }
+        } message: {
+            Text("lc.settings.importCertFromBuiltinSideStoreDesc".loc)
+        }
+        .betterFileImporter(
+            isPresented: $certificateImportFileAlert.show,
+            types: [.p12],
+            multiple: false,
+            callback: { urls in certificateImportFileAlert.close(result: urls.first) },
+            onDismiss: { certificateImportFileAlert.close(result: nil) }
+        )
+        .textFieldAlert(
+            isPresented: $certificateImportPasswordAlert.show,
+            title: "lc.settings.importCertificateInputPassword".loc,
+            text: $certificateImportPasswordAlert.initVal,
+            placeholder: "Mot de passe du certificat",
+            action: { certificateImportPasswordAlert.close(result: $0) },
+            actionCancel: { _ in
+                certificateImportPasswordAlert.close(result: nil)
+                certificateImportPasswordAlert.show = false
+            }
+        )
+    }
+
+    private func importCertificate() async {
+        guard let doImport = await certificateImportAlert.open(), doImport else { return }
+        guard let certificateURL = await certificateImportFileAlert.open() else { return }
+        guard let certificatePassword = await certificateImportPasswordAlert.open() else { return }
+
+        let certificateData: Data
+        do {
+            certificateData = try Data(contentsOf: certificateURL)
+        } catch {
+            errorInfo = error.localizedDescription
+            errorShow = true
+            return
+        }
+
+        guard LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword) != nil else {
+            errorInfo = "lc.settings.invalidCertError".loc
+            errorShow = true
+            return
+        }
+
+        LCSharedUtils.storeCertificate(data: certificateData, password: certificatePassword)
+        certificateDataFound = true
+        UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
+    }
+
+    private func importCertificateFromSideStore() async {
+        if UserDefaults.sideStoreExist() {
+            if let ans = await certificateImportFromBuiltInSideStoreAlert.open(), ans {
+                let query: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrAccount as String: "signingCertificate",
+                    kSecReturnData as String: true,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+                ]
+                var item: CFTypeRef?
+                let status = SecItemCopyMatching(query as CFDictionary, &item)
+                guard status == errSecSuccess, let data = item as? Data else {
+                    errorInfo = status == errSecItemNotFound
+                        ? "lc.settings.importCertFromBuiltinSideStore.certNotFounndErr".loc
+                        : "Erreur trousseau (\(status))"
+                    errorShow = true
+                    return
+                }
+
+                let passwordQuery: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrAccount as String: "signingCertificatePassword",
+                    kSecReturnData as String: true,
+                    kSecMatchLimit as String: kSecMatchLimitOne,
+                    kSecAttrService as String: "com.kdt.livecontainer",
+                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+                ]
+                var passwordItem: CFTypeRef?
+                var password = ""
+                if SecItemCopyMatching(passwordQuery as CFDictionary, &passwordItem) == errSecSuccess,
+                   let pwdData = passwordItem as? Data,
+                   let pwd = String(data: pwdData, encoding: .utf8) {
+                    password = pwd
+                }
+                onSideStoreCertificateCallback(certificateData: data, password: password)
+                return
+            }
+        }
+
+        let storeScheme = (store == .AltStore) ? "altstore-classic" : "sidestore"
+        guard let url = URL(string: "\(storeScheme)://certificate?callback_template=livecontainer%3A%2F%2Fcertificate%3Fcert%3D%24%28BASE64_CERT%29%26password%3D%24%28PASSWORD%29") else {
+            return
+        }
+        await UIApplication.shared.open(url)
+    }
+
+    private func onSideStoreCertificateCallback(certificateData: Data, password: String) {
+        LCSharedUtils.storeCertificate(data: certificateData, password: password)
+        certificateDataFound = true
+        successInfo = "Certificat importé avec succès."
+        successShow = true
+    }
+
+    private func removeCertificate() async {
+        guard let doRemove = await certificateRemoveAlert.open(), doRemove else { return }
+        LCSharedUtils.removeStoredCertificate()
+        certificateDataFound = false
+        UserDefaults.standard.set(nil, forKey: "LCAppGroupID")
+    }
+
+    private func exportCertificate() async {
+        let pair = LCSharedUtils.certificatePair()
+        guard let data = pair?["data"] as? Data, !data.isEmpty else {
+            errorInfo = "Aucun certificat de signature à exporter. Importe d'abord un certificat."
+            errorShow = true
+            return
+        }
+        let password = (pair?["password"] as? String) ?? ""
+        do {
+            let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Export", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyyMMdd-HHmm"
+            let name = "Certificat-Notes-\(formatter.string(from: Date())).p12"
+            let url = dir.appendingPathComponent(name)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            exportShareURL = url
+            successInfo = "Certificat exporté : « \(name) » dans le dossier Export de l'app."
+            if password.isEmpty {
+                successInfo += "\nMot de passe : aucun."
+            } else {
+                successInfo += "\nMot de passe : \(password)"
+            }
+            successShow = true
+            showExportShareSheet = true
+        } catch {
+            errorInfo = error.localizedDescription
+            errorShow = true
+        }
+    }
+}
+
+// MARK: - Exécution & multitâche
+
+struct NotesExecutionSettingsView: View {
+    @EnvironmentObject private var sharedModel: SharedModel
+    @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var sideJITServerAddress: String = ""
+    @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID: String = ""
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
+    @AppStorage("notes.jitScriptMode") private var jitScriptModeRaw: String = JITScriptMode.auto.rawValue
+    @AppStorage("LCSelected32BitEmulator", store: LCUtils.appGroupUserDefault) private var selected32BitEmulator: String = ""
+
+    @AppStorage("LCLoadTweaksToSelf") private var injectToLCItself = false
+    @AppStorage("LCIgnoreJITOnLaunch") private var ignoreJITOnLaunch = false
+    @AppStorage("LCKeepSelectedWhenQuit") private var keepSelectedWhenQuit = false
+    @AppStorage("LCWaitForDebugger") private var waitForDebugger = false
+    @AppStorage("LCSharePrivateDataWithLiveProcess") private var sharePrivateDataWithLiveProcess = false
+    @AppStorage("BKNoWatchdogs") private var disableLiveProcessWatchdog = false
+
+    private let store = LCUtils.store()
+
+    var body: some View {
+        List {
+            Section {
+                if #available(iOS 16.1, *) {
+                    NavigationLink {
+                        LCMultitaskSettingView()
+                    } label: {
+                        NotesSettingsIconLabel(icon: "macwindow.on.rectangle", color: .purple, title: "Multitâche & Fenêtres PiP")
+                    }
+                }
+
+                if (store != .Unknown && store != .ADP) || LCUtils.isAppGroupAltStoreLike() {
+                    NavigationLink {
+                        LCMultiLCManagementView()
+                    } label: {
+                        NotesSettingsIconLabel(
+                            icon: "square.on.square.dashed",
+                            color: .cyan,
+                            title: sharedModel.multiLCStatus == 2 ? "Instance secondaire" : "Multiples Note's"
+                        )
+                    }
+                    .disabled(sharedModel.multiLCStatus == 2)
+                }
+            } header: {
+                Text("Multitâche & instances")
+            } footer: {
+                Text("Fenêtres flottantes et PiP, et gestion de plusieurs Note's sur le même iPhone (apps partagées, certificat commun).")
+            }
+
+            Section {
+                Picker(selection: $jitEnabler) {
+                    ForEach(JITEnablerType.allCases) { enablerType in
+                        Text(enablerType.displayName).tag(enablerType)
+                    }
+                } label: {
+                    NotesSettingsIconLabel(icon: "bolt.fill", color: .yellow, title: "Moteur JIT")
+                }
+
+                Text("Choisis le moteur externe qui active le JIT au lancement d'une app. Pour activer le JIT de Note's sans app externe : Outils › Activer le JIT pour Note's (appairage + boucle locale requis).")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                Picker(selection: Binding(
+                    get: { JITScriptMode(rawValue: jitScriptModeRaw) ?? .auto },
+                    set: { jitScriptModeRaw = $0.rawValue }
+                )) {
+                    ForEach(JITScriptMode.allCases) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                } label: {
+                    NotesSettingsIconLabel(icon: "curlybraces", color: .orange, title: "Mode de script JIT (avancé)")
+                }
+
+                Text((JITScriptMode(rawValue: jitScriptModeRaw) ?? .auto).detail)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                if jitEnabler == .SideJITServer || jitEnabler == .JITStreamerEBLegacy {
+                    HStack {
+                        Text("Serveur JIT")
+                        Spacer()
+                        TextField(
+                            jitEnabler == .SideJITServer ? "http://x.x.x.x:8080" : "http://[fd00::]:9172",
+                            text: $sideJITServerAddress
+                        )
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                    }
+                }
+
+                if jitEnabler == .SideJITServer {
+                    HStack {
+                        Text("UDID")
+                        Spacer()
+                        TextField("UDID de l'appareil", text: $deviceUDID)
+                            .multilineTextAlignment(.trailing)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                    }
+                }
+
+                if !sharedModel.arm32EmuApps.isEmpty {
+                    Picker(selection: $selected32BitEmulator) {
+                        Text("Aucun").tag("")
+                        ForEach(sharedModel.arm32EmuApps, id: \.self) { app in
+                            Text(app.appInfo.displayName()).tag(app.appInfo.relativeBundlePath!)
+                        }
+                    } label: {
+                        NotesSettingsIconLabel(icon: "cpu", color: .gray, title: "Émulateur 32-bit")
+                    }
+                }
+            } header: {
+                Text("Moteur JIT")
+            }
+
+            if sharedModel.developerMode {
+                Section {
+                    Toggle("Injecter les tweaks dans l'hôte", isOn: $injectToLCItself)
+                    Toggle("Ignorer JIT au lancement", isOn: $ignoreJITOnLaunch)
+                    Toggle("Garder l'app sélectionnée en quittant", isOn: $keepSelectedWhenQuit)
+                    Toggle("Attendre le débogueur", isOn: $waitForDebugger)
+                    Toggle("Partager les données privées avec LiveProcess", isOn: $sharePrivateDataWithLiveProcess)
+                    Toggle("Désactiver le watchdog LiveProcess", isOn: $disableLiveProcessWatchdog)
+                    Button("Réinitialiser le cache des symboles") {
+                        LCUtils.appGroupUserDefault.removeObject(forKey: "symbolOffsetCache")
+                    }
+                } header: {
+                    Text("Options Développeur")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Exécution & multitâche")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Débogage & Android
+
+struct NotesToolsSettingsView: View {
+    var body: some View {
+        List {
+            Section {
+                NavigationLink {
+                    ModernStikToolsView()
+                } label: {
+                    NotesSettingsIconLabel(icon: "terminal.fill", color: .orange, title: "Outils de débogage & JIT")
+                }
+                NavigationLink {
+                    VPNNoteView()
+                } label: {
+                    NotesSettingsIconLabel(icon: "shield.lefthalf.filled", color: .blue, title: "VPN Note's (boucle locale)")
+                }
+                NavigationLink {
+                    ModernAndroidView()
+                } label: {
+                    NotesSettingsIconLabel(icon: "gamecontroller.fill", color: .green, title: "Android")
+                }
+            } header: {
+                Text("Débogage & Android")
+            } footer: {
+                Text("Appairage sur l'appareil, JIT, console, processus, infos appareil, simulation GPS, scripts, profils et bibliothèque Android — tout est intégré à Note's.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Débogage & Android")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - Comportement
+
+struct NotesBehaviorSettingsView: View {
+    @EnvironmentObject private var sharedModel: SharedModel
+    @ObservedObject private var parental = NotesParentalControlManager.shared
+
+    @AppStorage("LCSwitchAppWithoutAsking") private var silentSwitchApp = false
+    @AppStorage("LCOpenWebPageWithoutAsking") private var silentOpenWebPage = false
+    @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) private var dontSignApp = false
+
+    @State private var showOriginalLCSettings = false
+    @State private var successShow = false
+    @State private var successInfo = ""
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(isOn: $silentSwitchApp) {
+                    NotesSettingsIconLabel(icon: "arrow.left.arrow.right.square.fill", color: .teal, title: "Changement d'app sans confirmation")
+                }
+                .tint(NotesPalette.accent)
+
+                Toggle(isOn: $silentOpenWebPage) {
+                    NotesSettingsIconLabel(icon: "safari.fill", color: .blue, title: "Ouverture de liens directe")
+                }
+                .tint(NotesPalette.accent)
+
+                Toggle(isOn: $dontSignApp) {
+                    NotesSettingsIconLabel(icon: "nosign", color: .secondary, title: "Ne pas signer automatiquement")
+                }
+                .tint(NotesPalette.accent)
+            } header: {
+                Text("Lancement des apps")
+            } footer: {
+                Text("Ces options évitent les demandes de confirmation quand tu changes d'app ou ouvres un lien, et permettent d'importer une IPA déjà signée sans la re-signer.")
+            }
+
+            Section {
+                Button {
+                    clearNotifications()
+                } label: {
+                    NotesSettingsIconLabel(icon: "bell.slash.fill", color: .red, title: "Effacer les notifications & badges")
+                }
+                .foregroundColor(.primary)
+            } header: {
+                Text("Notifications")
+            }
+
+            Section {
+                Button {
+                    Task {
+                        if await notesRequireParentalAuthorization(for: .changeSettings) {
+                            showOriginalLCSettings = true
+                        }
+                    }
+                } label: {
+                    NotesSettingsIconLabel(icon: "gearshape.2.fill", color: .gray, title: "Tous les réglages LiveContainer")
+                }
+                .foregroundColor(.primary)
+            } header: {
+                Text("Avancé")
+            } footer: {
+                Text("Réglages d'origine de LiveContainer, pour les utilisateurs avancés.")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Comportement")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showOriginalLCSettings) {
+            LCSettingsView()
+                .environmentObject(sharedModel)
+        }
+        .alert("Succès", isPresented: $successShow) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(successInfo)
+        }
+    }
+
+    private func clearNotifications() {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllDeliveredNotifications()
+        center.removeAllPendingNotificationRequests()
+        if #available(iOS 16.0, *) {
+            center.setBadgeCount(0)
+        } else {
+            UIApplication.shared.applicationIconBadgeNumber = 0
+        }
+        successInfo = "Notifications effacées."
+        successShow = true
+    }
+}
+
+// MARK: - Stockage
+
+struct NotesStorageSettingsView: View {
+    @EnvironmentObject private var sharedModel: SharedModel
+    @ObservedObject private var parental = NotesParentalControlManager.shared
+
+    private enum Destination: String, Identifiable {
+        case storageManagement
+        case cleaner
+        case dataManagement
+        case originalSettings
+        var id: String { rawValue }
+    }
+
+    @State private var destination: Destination? = nil
+    @State private var pendingDestination: Destination? = nil
+
+    var body: some View {
+        List {
+            Section {
+                if sharedModel.multiLCStatus != 2 {
+                    Button {
+                        requestOpen(.storageManagement)
+                    } label: {
+                        NotesSettingsIconLabel(icon: "internaldrive.fill", color: .gray, title: "Gestion du stockage")
+                    }
+                    .foregroundColor(.primary)
+                }
+
+                Button {
+                    requestOpen(.cleaner)
+                } label: {
+                    NotesSettingsIconLabel(icon: "sparkles", color: .pink, title: "Espace & nettoyage rapide")
+                }
+                .foregroundColor(.primary)
+
+                Button {
+                    requestOpen(.dataManagement)
+                } label: {
+                    NotesSettingsIconLabel(icon: "folder.fill", color: .blue, title: "Répertoires et nettoyage avancé")
+                }
+                .foregroundColor(.primary)
+            } header: {
+                Text("Stockage")
+            } footer: {
+                Text("Gestion du stockage : espace utilisé par les apps, les données, les groupes d'apps et les tweaks, avec détail et purge des données « Autres ». Nettoyage rapide : caches temporaires. Répertoires : dossiers de Note's, corbeille de clés et déplacement des données.")
+            }
+
+            Section {
+                Button {
+                    requestOpen(.originalSettings)
+                } label: {
+                    NotesSettingsIconLabel(icon: "gearshape.2.fill", color: .gray, title: "Tous les réglages LiveContainer")
+                }
+                .foregroundColor(.primary)
+            } header: {
+                Text("Avancé")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Stockage")
+        .navigationBarTitleDisplayMode(.inline)
+        .background(
+            Group {
+                NavigationLink(
+                    isActive: Binding(
+                        get: { destination == .storageManagement || destination == .cleaner || destination == .dataManagement },
+                        set: { if !$0 { destination = nil } }
+                    )
+                ) {
+                    storageDestinationView
+                } label: {
+                    EmptyView()
+                }
+                .hidden()
+            }
+        )
+        .sheet(isPresented: Binding(
+            get: { destination == .originalSettings },
+            set: { if !$0 { destination = nil } }
+        )) {
+            LCSettingsView()
+                .environmentObject(sharedModel)
+        }
+    }
+
+    @ViewBuilder
+    private var storageDestinationView: some View {
+        switch destination {
+        case .storageManagement:
+            LCStorageManagementView()
+        case .cleaner:
+            NotesStorageCleanerView()
+        case .dataManagement:
+            LCDataManagementView()
+        default:
+            EmptyView()
+        }
+    }
+
+    private func requestOpen(_ target: Destination) {
+        pendingDestination = target
+        Task {
+            if await notesRequireParentalAuthorization(for: .changeSettings) {
+                destination = pendingDestination
+            }
+            pendingDestination = nil
+        }
+    }
+}
+
+// MARK: - Sauvegarde & synchronisation
+
+struct NotesBackupSettingsView: View {
+    @ObservedObject private var sync = NotesAutoBackupManager.shared
+    @State private var showFolderPicker = false
+    @State private var folderError: String? = nil
+
+    private static let lastSyncFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateStyle = .short
+        f.timeStyle = .medium
+        return f
+    }()
+
+    var body: some View {
+        List {
+            autoBackupSection
+            externalFolderSection
+            statusSection
+            LCDataTransferSection()
+        }
+        .listStyle(.insetGrouped)
+        .notesHideScrollBackground()
+        .navigationTitle("Sauvegarde & synchronisation")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $showFolderPicker, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                if !sync.setExternalFolder(url) {
+                    folderError = "Impossible d'enregistrer ce dossier. Choisis un dossier dans Fichiers ou iCloud Drive et réessaie."
+                }
+            case .failure(let error):
+                folderError = error.localizedDescription
+            }
+        }
+        .alert("Dossier partagé", isPresented: Binding(get: { folderError != nil }, set: { if !$0 { folderError = nil } })) {
+            Button("OK", role: .cancel) { folderError = nil }
+        } message: {
+            Text(folderError ?? "")
+        }
+    }
+
+    private var autoBackupSection: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { sync.isEnabled },
+                set: { sync.setEnabled($0) }
+            )) {
+                NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification")
+            }
+            .tint(NotesPalette.accent)
+
+            if sync.isSyncing {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(sync.progressText.isEmpty ? "Synchronisation…" : sync.progressText)
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                Button {
+                    sync.syncNow()
+                } label: {
+                    NotesSettingsIconLabel(icon: "arrow.clockwise.circle.fill", color: .green, title: "Synchroniser maintenant")
+                }
+                .foregroundColor(.primary)
+                .disabled(!sync.isEnabled)
+            }
+
+            if sync.pendingChanges && sync.isEnabled {
+                Text("Modifications en attente de copie…")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.orange)
+            }
+        } header: {
+            Text("Sauvegarde automatique")
+        } footer: {
+            Text("Dès qu'un dossier ou une donnée change (app installée ou supprimée, données d'une app, note locale, tweak, fond d'écran, réglage enregistré), Note's copie uniquement les fichiers modifiés dans « Sauvegardes › Synchronisation ». Rien n'est envoyé sur Internet.")
+        }
+    }
+
+    private var externalFolderSection: some View {
+        Section {
+            HStack {
+                NotesSettingsIconLabel(icon: "folder.badge.gearshape", color: .indigo, title: "Dossier partagé")
+                Spacer()
+                Text(sync.externalFolderName ?? "Aucun")
+                    .font(.system(size: 14))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+
+            Button {
+                showFolderPicker = true
+            } label: {
+                NotesSettingsIconLabel(
+                    icon: "folder.fill.badge.plus",
+                    color: .blue,
+                    title: sync.externalFolderName == nil ? "Choisir un dossier partagé…" : "Changer de dossier partagé…"
+                )
+            }
+            .foregroundColor(.primary)
+
+            if sync.externalFolderName != nil {
+                Button(role: .destructive) {
+                    sync.clearExternalFolder()
+                } label: {
+                    NotesSettingsIconLabel(icon: "folder.fill.badge.minus", color: .red, title: "Retirer le dossier partagé")
+                }
+            }
+        } header: {
+            Text("Synchronisation entre appareils")
+        } footer: {
+            Text("Choisis le même dossier sur chaque appareil (par exemple un dossier dans iCloud Drive avec le même compte Apple, ou un espace Fichiers synchronisé). Les modifications de chaque appareil y sont envoyées automatiquement et celles des autres appareils sont récupérées. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit ». Redémarre Note's après avoir reçu des apps d'un autre appareil.")
+        }
+    }
+
+    private var statusSection: some View {
+        Section {
+            HStack {
+                NotesSettingsIconLabel(icon: "clock.arrow.circlepath", color: .gray, title: "Dernière sauvegarde")
+                Spacer()
+                Text(sync.lastSyncDate.map { Self.lastSyncFormatter.string(from: $0) } ?? "Jamais")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+
+            if !sync.lastSummary.isEmpty {
+                HStack {
+                    NotesSettingsIconLabel(icon: "list.bullet", color: .teal, title: "Dernier résultat")
+                    Spacer()
+                    Text(sync.lastSummary)
+                        .font(.system(size: 13))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+
+            if let error = sync.lastError, !error.isEmpty {
+                Text(error)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.red)
+            }
+
+            HStack {
+                NotesSettingsIconLabel(icon: "doc.on.doc.fill", color: .purple, title: "Fichiers suivis")
+                Spacer()
+                Text("\(sync.lastScanFileCount)")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+
+            HStack {
+                NotesSettingsIconLabel(icon: "arrow.up.circle.fill", color: .green, title: "Copiés / reçus (dernière passe)")
+                Spacer()
+                Text("\(sync.totalPushed) / \(sync.totalPulled)")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+
+            HStack {
+                NotesSettingsIconLabel(icon: "folder.fill", color: .blue, title: "Copie locale")
+                Spacer()
+                Text("Sauvegardes/\(NotesAutoBackupManager.syncFolderName)")
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundColor(.secondary)
+            }
+        } header: {
+            Text("État")
+        } footer: {
+            Text("Sont suivis : Documents (apps, données des apps, tweaks, scripts, exports), le dossier partagé entre les Note's et Application Support (notes locales, fonds d'écran, contrôle parental, coffre…). Sont ignorés : caches, fichiers temporaires, corbeille et le dossier Sauvegardes lui-même. La copie locale est toujours visible dans Fichiers › Note's › Sauvegardes › Synchronisation.")
+        }
+    }
+}

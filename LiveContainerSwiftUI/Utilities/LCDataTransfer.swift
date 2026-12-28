@@ -1645,14 +1645,22 @@ struct LCDataTransferSection: View {
             .disabled(engine.busy)
 
             Button {
-                importing = true
+                Task {
+                    if await notesRequireParentalAuthorization(for: .importData) {
+                        importing = true
+                    }
+                }
             } label: {
                 Label("Importer depuis Fichiers", systemImage: "square.and.arrow.down")
             }
             .disabled(engine.busy)
 
             Button {
-                searchOtherInstances()
+                Task {
+                    if await notesRequireParentalAuthorization(for: .importData) {
+                        searchOtherInstances()
+                    }
+                }
             } label: {
                 if searchingInstances {
                     HStack(spacing: 8) {
@@ -1688,7 +1696,11 @@ struct LCDataTransferSection: View {
             .alert("Importer toutes les données ?", isPresented: Binding(get: { pendingLiveImport != nil }, set: { if !$0 { pendingLiveImport = nil } }), presenting: pendingLiveImport) { instance in
                 Button("Importer tout") {
                     pendingLiveImport = nil
-                    engine.startLiveImport(from: instance)
+                    Task {
+                        if await notesRequireParentalAuthorization(for: .importData) {
+                            engine.startLiveImport(from: instance)
+                        }
+                    }
                 }
                 Button("Annuler", role: .cancel) { pendingLiveImport = nil }
             } message: { instance in
@@ -1756,7 +1768,11 @@ struct LCDataTransferSection: View {
         }
         .alert("Importer la sauvegarde partagée ?", isPresented: $confirmSharedImport) {
             Button("Importer") {
-                engine.startImportFromShared()
+                Task {
+                    if await notesRequireParentalAuthorization(for: .importData) {
+                        engine.startImportFromShared()
+                    }
+                }
             }
             Button("Annuler", role: .cancel) {}
         } message: {

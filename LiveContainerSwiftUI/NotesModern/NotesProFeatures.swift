@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.9"
+    static let currentFeatureVersion = "3.10.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,12 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "checkmark.circle.fill", color: .green, title: "Purge des données « Autres » : sélection fiable",
-                detail: "Dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » s'active ou se désactive avec un interrupteur natif, et « Tout sélectionner » coche ou décoche tous les postes d'un coup. La purge reçoit exactement les postes cochés au moment de la confirmation ; la confirmation rappelle les éléments cochés et leur taille."),
-        Feature(icon: "list.bullet.rectangle", color: .teal, title: "Résultat de la purge détaillé par poste",
-                detail: "Après la purge, le message indique ce que chaque poste coché a libéré (par exemple Cache de l'app : 12 Mo), ou qu'il n'a rien supprimé (sauvegarde la plus récente conservée). Les postes non purgeables (Données de Note's, Fichiers divers) portent un cadenas et ne sont jamais supprimés.")
+        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification",
+                detail: "À chaque changement d'un dossier ou des données (app installée ou supprimée, données d'app, tweak, note locale, réglage), Note's copie uniquement les fichiers modifiés dans Sauvegardes › Synchronisation. Dans Réglages › Sauvegarde & synchronisation, choisis un Dossier partagé (par exemple sur iCloud Drive) pour retrouver les mêmes apps et les mêmes données sur plusieurs appareils : chaque appareil envoie ses modifications et récupère celles des autres."),
+        Feature(icon: "person.2.fill", color: .green, title: "Contrôle parental complet (100 % local)",
+                detail: "Contrôle parental complet : code parent, apps bloquées, limite de temps par app et par jour, plages horaires par jour de la semaine, heure du coucher, quota quotidien et bonus, pauses, demandes de temps supplémentaire (Demander plus de temps), écran Temps d'écran atteint, Déverrouillage parent de 15 minutes, statistiques sur 7 jours, historique et code parent demandé pour installer, supprimer, importer ou modifier les réglages."),
+        Feature(icon: "slider.horizontal.3", color: .orange, title: "Réglages repensés en sous-menus",
+                detail: "L'onglet Réglages devient un vrai menu façon app Réglages d'iOS : Apparence, Sécurité & code secret, Contrôle parental, Signature JIT-Less, Écran d'accueil, Langue, Exécution & multitâche, Débogage & Android, Comportement, Sauvegarde & synchronisation et Stockage, avec pour chaque ligne une icône, une valeur et un chevron.")
     ]
 
     var body: some View {

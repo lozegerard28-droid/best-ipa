@@ -23,6 +23,11 @@ import Intents
         // seul pour installer le runner embarqué ; au retour, il monte la DDI,
         // démarre le moteur et lance l'association automatiquement.
         ICTRLAutoSetup.shared.activate()
+        // Contrôle parental et sauvegarde automatique (3.10.0) : démarrent avec Note's.
+        Task { @MainActor in
+            NotesParentalControlManager.shared.start()
+            NotesAutoBackupManager.shared.start()
+        }
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
             // Fix launching app if user opens JIT waiting dialog and kills the app. Won't trigger normally.

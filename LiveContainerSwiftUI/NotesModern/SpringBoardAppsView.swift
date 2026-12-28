@@ -11,6 +11,14 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+private struct ParentalBlockedInfo: Identifiable {
+    let id = UUID()
+    let bundleID: String
+    let bundlePath: String
+    let name: String
+    let decision: NotesParentalDecision
+}
+
 struct SpringBoardAppsView: View, LCAppModelDelegate {
     @EnvironmentObject private var sharedModel: SharedModel
     @EnvironmentObject private var sharedAppSortManager: LCAppSortManager
@@ -18,6 +26,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     @ObservedObject private var security = NotesSecurityManager.shared
     @ObservedObject private var homePrefs = NotesHomePreferences.shared
     @ObservedObject private var wallpapers = NotesWallpaperStore.shared
+    @ObservedObject private var parental = NotesParentalControlManager.shared
     @Environment(\.colorScheme) private var colorScheme
 
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
@@ -36,6 +45,9 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     @State private var selectedAppForSettings: LCAppModel? = nil
     @State private var customSortSheetPresent = false
     @State private var helpSheetPresent = false
+
+    // Contrôle parental : app bloquée au lancement
+    @State private var parentalBlockedInfo: ParentalBlockedInfo? = nil
 
     // Uninstalling Confirmation State
     @State private var appPendingUninstall: LCAppModel? = nil
@@ -280,7 +292,13 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         ) {
             Button("Supprimer l'app", role: .destructive) {
                 if let target = appPendingUninstall {
-                    proceedAfterUninstallConfirm(app: target)
+                    Task {
+                        if await notesRequireParentalAuthorization(for: .delete) {
+                            proceedAfterUninstallConfirm(app: target)
+                        } else {
+                            appPendingUninstall = nil
+                        }
+                    }
                 }
             }
             Button("Annuler", role: .cancel) {
@@ -299,15 +317,23 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         ) {
             Button("Tout supprimer", role: .destructive) {
                 if let target = appPendingDataCleanup {
-                    performUninstall(app: target, deleteContainers: true)
+                    Task {
+                        if await notesRequireParentalAuthorization(for: .delete) {
+                            performUninstall(app: target, deleteContainers: true)
+                        }
+                        appPendingDataCleanup = nil
+                    }
                 }
-                appPendingDataCleanup = nil
             }
             Button("Conserver les données") {
                 if let target = appPendingDataCleanup {
-                    performUninstall(app: target, deleteContainers: false)
+                    Task {
+                        if await notesRequireParentalAuthorization(for: .delete) {
+                            performUninstall(app: target, deleteContainers: false)
+                        }
+                        appPendingDataCleanup = nil
+                    }
                 }
-                appPendingDataCleanup = nil
             }
         } message: {
             Text("Voulez-vous supprimer les conteneurs de sauvegarde liés à cette application ?")
@@ -328,6 +354,24 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             action: { installUrlInput.close(result: $0) },
             actionCancel: { _ in installUrlInput.close(result: nil) }
         )
+        .sheet(item: $parentalBlockedInfo) { info in
+            NotesParentalBlockedSheet(
+                appName: info.name,
+                bundleID: info.bundleID,
+                decision: info.decision,
+                onUnlocked: {
+                    parentalBlockedInfo = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        Task {
+                            await launchAppWithBundleId(bundleId: info.bundlePath, container: nil, urlStr: nil, forceJIT: nil)
+                        }
+                    }
+                },
+                onClose: {
+                    parentalBlockedInfo = nil
+                }
+            )
+        }
         .sheet(item: $selectedAppForSettings) { appModel in
             NavigationView {
                 LCAppSettingsView(model: appModel)
@@ -1117,6 +1161,20 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     }
 
     private func launchAppModel(_ app: LCAppModel, multitask: Bool?) async {
+        let parentalKey = app.appInfo.bundleIdentifier() ?? app.appInfo.relativeBundlePath ?? ""
+        let appName = app.appInfo.displayName() ?? "App"
+        let parentalDecision = parental.decision(for: parentalKey, name: appName)
+        if !parentalDecision.allowed {
+            parental.logBlocked(appName: appName, reasonTitle: parentalDecision.title)
+            if let rel = app.appInfo.relativeBundlePath {
+                parentalBlockedInfo = ParentalBlockedInfo(bundleID: parentalKey, bundlePath: rel, name: appName, decision: parentalDecision)
+            } else {
+                errorInfo = parentalDecision.message
+                errorShow = true
+            }
+            return
+        }
+
         if #available(iOS 16.0, *),
            multitask == nil,
            let currentDataFolder = app.uiSelectedContainer?.folderName,
@@ -1141,9 +1199,11 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             }
         }
 
+        parental.beginUsage(bundleID: parentalKey, name: appName)
         do {
             try await app.runApp(multitask: multitask)
         } catch {
+            parental.cancelUsage()
             errorInfo = error.localizedDescription
             errorShow = true
         }
@@ -1186,6 +1246,8 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                     sharedModel.appDataFolderNames.removeAll { $0 == uuid }
                 }
             }
+            parental.log(kind: "delete", title: "App supprimée : \(app.displayName)", appName: app.displayName)
+            parental.save()
         } catch {
             errorInfo = error.localizedDescription
             errorShow = true
@@ -1226,6 +1288,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     // MARK: - IPA / URL Installation Pipeline (100% Real LiveContainer Engine)
 
     func startInstallApp(_ fileUrl: URL) async {
+        guard await notesRequireParentalAuthorization(for: .install) else { return }
         do {
             await MainActor.run {
                 self.installStatusText = "Extraction & signature…"
@@ -1379,6 +1442,8 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             let feedback = UINotificationFeedbackGenerator()
             feedback.notificationOccurred(.success)
             self.installProgressVisible = false
+            NotesParentalControlManager.shared.log(kind: "install", title: "App installée : \(newAppModel.displayName)")
+            NotesParentalControlManager.shared.save()
         }
     }
 
@@ -1433,6 +1498,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             errorShow = true
             return
         }
+        guard await notesRequireParentalAuthorization(for: .install) else { return }
         guard var installUrl = URL(string: urlStr) else {
             errorInfo = "lc.appList.urlInvalidError".loc
             errorShow = true
@@ -1713,9 +1779,19 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             errorShow = true
             return
         }
+        let appName = found.appInfo.displayName() ?? bundleId
+        let parentalKey = found.appInfo.bundleIdentifier() ?? bundleId
+        let parentalDecision = parental.decision(for: parentalKey, name: appName)
+        if !parentalDecision.allowed {
+            parental.logBlocked(appName: appName, reasonTitle: parentalDecision.title)
+            parentalBlockedInfo = ParentalBlockedInfo(bundleID: parentalKey, bundlePath: bundleId, name: appName, decision: parentalDecision)
+            return
+        }
+        parental.beginUsage(bundleID: parentalKey, name: appName)
         do {
             try await found.runApp(multitask: nil, containerFolderName: container, urlStr: urlStr, forceJIT: forceJIT)
         } catch {
+            parental.cancelUsage()
             errorInfo = error.localizedDescription
             errorShow = true
         }

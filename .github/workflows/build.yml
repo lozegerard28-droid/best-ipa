@@ -946,20 +946,45 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Tout sélectionner".encode(), "poste(s) coché(s) sur ".encode(), "Éléments cochés : ".encode(), "la plus récente est conservée".encode(), "rien de supprimé".encode(), "Non purgé".encode(), "Total libéré : ".encode(), "interrupteur natif".encode(), "Résultat de la purge détaillé par poste".encode(), "Purge des données « Autres » : sélection fiable".encode()):
+          for marker in ("Tout sélectionner".encode(), "poste(s) coché(s) sur ".encode(), "Éléments cochés : ".encode(), "la plus récente est conservée".encode(), "rien de supprimé".encode(), "Non purgé".encode(), "Total libéré : ".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.9.9 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("iCTRL : moteur intégré fiabilisé".encode(), "/remote plus réactif et nouveaux gestes".encode(), "Purge des données « Autres » au choix".encode(), "Détail et purge des données « Autres »".encode(), "Supprimer une app partagée".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.9.9" or str(info.get("CFBundleVersion")) != "308":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 9, 9) or int(str(info.get("CFBundleVersion", "0"))) < 308:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.9.9" or str(helper_info.get("CFBundleVersion")) != "308":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 9, 9) or int(str(helper_info.get("CFBundleVersion", "0"))) < 308:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.9.9 OK — purge des donnees Autres fiable (interrupteurs natifs, tout selectionner, resultat detaille par poste), version 3.9.9/308")
+          print("guard 3.9.9 OK — purge des donnees Autres fiable (interrupteurs natifs, tout selectionner, resultat detaille), version >= 3.9.9/308")
+          PYEOF
+
+      - name: Guard — 3.10.0 (sauvegarde auto + synchro partagee, controle parental complet 100 % local, reglages en sous-menus)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Sauvegarde automatique à chaque modification".encode(), "Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode(), "Sauvegarde & synchronisation".encode(), "Déverrouillage parent".encode(), "Demander plus de temps".encode(), "Temps d'écran atteint".encode(), "Dossier partagé".encode(), "notes.autobackup.sync".encode(), "NotesParentalControl".encode(), "Sécurité & code secret".encode(), "Exécution & multitâche".encode(), "Signature JIT-Less".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.0 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Purge des données « Autres » : sélection fiable".encode(), "Résultat de la purge détaillé par poste".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.10.0" or str(info.get("CFBundleVersion")) != "309":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.0" or str(helper_info.get("CFBundleVersion")) != "309":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.10.0 OK — sauvegarde auto + synchro, controle parental complet 100 % local, reglages en sous-menus, version 3.10.0/309")
           PYEOF
 
       - name: Upload Artifact

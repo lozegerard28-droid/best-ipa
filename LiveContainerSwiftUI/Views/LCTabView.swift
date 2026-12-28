@@ -20,6 +20,7 @@ struct LCTabView: View {
     @Environment(\.scenePhase) var scenePhase
 
     @ObservedObject private var security = NotesSecurityManager.shared
+    @ObservedObject private var parental = NotesParentalControlManager.shared
     @ObservedObject private var transferApproval = LCLiveTransferApproval.shared
     @StateObject var downloadHelper = DownloadHelper()
     @State var shouldToggleMainWindowOpen = false
@@ -44,8 +45,13 @@ struct LCTabView: View {
                     .transition(.opacity)
 
             case .unlocked:
-                unlockedModernShell
-                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                if let lock = parental.globalLock(at: parental.now) {
+                    NotesParentalLockScreen(lock: lock)
+                        .transition(.opacity)
+                } else {
+                    unlockedModernShell
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                }
             }
 
             // App-Switcher Multitasking Privacy Blur Overlay
@@ -137,11 +143,16 @@ struct LCTabView: View {
                 showWhatsNew = false
             }
         }
+        .sheet(item: $parental.pendingAuthRequest) { request in
+            NotesParentalAuthorizeSheet(request: request)
+        }
         .task {
             security.applyAppearanceToAllWindows()
             closeDuplicatedWindow()
             checkTeamId()
             checkPrivateContainerBookmark()
+            parental.start()
+            NotesAutoBackupManager.shared.start()
         }
         .onChange(of: security.appearanceMode) { _ in
             security.applyAppearanceToAllWindows()
@@ -159,6 +170,8 @@ struct LCTabView: View {
         }
         .onChange(of: scenePhase) { newPhase in
             security.handleScenePhase(newPhase)
+            parental.handleScenePhase(newPhase)
+            NotesAutoBackupManager.shared.handleScenePhase(newPhase)
         }
         .onReceive(pub) { out in
             if let scene1 = sceneDelegate.window?.windowScene,
