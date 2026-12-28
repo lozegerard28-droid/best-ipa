@@ -662,13 +662,13 @@ final class NotesParentalControlManager: ObservableObject {
         if end != start {
             if start > end {
                 // Coucher traversant minuit : si on est après minuit et avant la fin, la fin est aujourd'hui.
-                if minute < end { return date(fromMinute: end, on: date) }
+                if minute < end { return self.date(fromMinute: end, on: date) }
                 let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date
-                return date(fromMinute: end, on: tomorrow)
+                return self.date(fromMinute: end, on: tomorrow)
             } else {
-                if minute < end { return date(fromMinute: end, on: date) }
+                if minute < end { return self.date(fromMinute: end, on: date) }
                 let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date
-                return date(fromMinute: end, on: tomorrow)
+                return self.date(fromMinute: end, on: tomorrow)
             }
         }
         return date.addingTimeInterval(3600)
