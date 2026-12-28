@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.8",
+          "buildVersion": "307",
+          "date": "2026-12-28T00:09:00Z",
+          "localizedDescription": "**Note's 3.9.8** (307) — iCTRL : moteur intégré fiabilisé et /remote plus réactif\n\n• Moteur intégré (Outils › Contrôle à distance) : les attentes internes d'iOS sont bornées (état d'application 2 s, messages d'accessibilité 10 s) et l'attente de quiescence est désactivée, comme dans iCTRL : un arbre d'accessibilité lent ne bloque plus les gestes.\n• Bouton Maison : Note's essaie d'abord le bouton public de XCTest (XCUIDevice.press(.home)) puis active SpringBoard ; la capture d'écran a un secours XCUIScreen ; l'ancien moteur séparé n'est plus sondé à chaque état (plus de gel de 6 s).\n• /remote : un geste qui attend l'autorisation iOS (code de l'iPhone) ne bloque plus l'interface (statut, captures et autres requêtes répondent tout de suite). Un bouton « Ouvrir Note's » ouvre Note's pour le premier démarrage du moteur.\n• Nouveaux gestes iCTRL : double_tap (double toucher), swipe/scroll par direction (up/down/left/right, distance, velocity) et page / page_down / page_up (66 % de l'écran par page, jusqu'à 5 pages).\n• Si un geste ou l'arbre échoue encore, le journal du moteur intégré indique l'étape et l'erreur exacte.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.8.ipa",
+          "size": 107865266,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.9.7",
           "buildVersion": "306",
           "date": "2026-12-27T17:00:00Z",
@@ -668,11 +677,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.9.7",
-      "versionDate": "2026-12-27T17:00:00Z",
-      "versionDescription": "**Note's 3.9.7** (306) — Gestion du stockage : coche dans la liste des données « Autres » ce que tu veux purger\n\n• Purge au choix : dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » a maintenant une case à cocher (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées). Coche ce que tu veux enlever, décoche le reste, puis appuie sur « Purger la sélection » (le bouton affiche la taille des éléments cochés).\n• Par défaut, tous les postes purgeables sont cochés au premier affichage. Les postes « Données de Note's » et « Fichiers divers » n'ont pas de case : ils ne sont jamais purgés.\n• Sauvegardes : si « Sauvegardes Note's » est cochée, la confirmation propose encore « Purger en gardant la dernière sauvegarde » ou « Tout purger, sauvegardes comprises ». Sinon, une seule confirmation « Purger la sélection » suffit.\n• Seuls les éléments cochés sont supprimés ; la liste et les tailles sont recalculées après la purge. Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés ; une sauvegarde ou un import en cours bloque la purge.\n• Rappels 3.9.6 : détail des données « Autres » et suppression des apps partagées.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.7.ipa",
-      "size": 107845113
+      "version": "3.9.8",
+      "versionDate": "2026-12-28T00:09:00Z",
+      "versionDescription": "**Note's 3.9.8** (307) — iCTRL : moteur intégré fiabilisé et /remote plus réactif\n\n• Moteur intégré (Outils › Contrôle à distance) : les attentes internes d'iOS sont bornées (état d'application 2 s, messages d'accessibilité 10 s) et l'attente de quiescence est désactivée, comme dans iCTRL : un arbre d'accessibilité lent ne bloque plus les gestes.\n• Bouton Maison : Note's essaie d'abord le bouton public de XCTest (XCUIDevice.press(.home)) puis active SpringBoard ; la capture d'écran a un secours XCUIScreen ; l'ancien moteur séparé n'est plus sondé à chaque état (plus de gel de 6 s).\n• /remote : un geste qui attend l'autorisation iOS (code de l'iPhone) ne bloque plus l'interface (statut, captures et autres requêtes répondent tout de suite). Un bouton « Ouvrir Note's » ouvre Note's pour le premier démarrage du moteur.\n• Nouveaux gestes iCTRL : double_tap (double toucher), swipe/scroll par direction (up/down/left/right, distance, velocity) et page / page_down / page_up (66 % de l'écran par page, jusqu'à 5 pages).\n• Si un geste ou l'arbre échoue encore, le journal du moteur intégré indique l'étape et l'erreur exacte.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.8.ipa",
+      "size": 107865266
     },
     {
       "name": "Note's 2",
@@ -684,12 +693,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.7",
-      "versionDate": "2026-12-27T17:00:00Z",
-      "versionDescription": "**Note's 2 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.7.ipa",
-      "size": 107828454,
+      "version": "3.9.8",
+      "versionDate": "2026-12-28T00:09:00Z",
+      "versionDescription": "**Note's 2 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.8.ipa",
+      "size": 107848656,
       "versions": [
+        {
+          "version": "3.9.8",
+          "buildVersion": "307",
+          "date": "2026-12-28T00:09:00Z",
+          "localizedDescription": "**Note's 2 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.8.ipa",
+          "size": 107848656,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.7",
           "buildVersion": "306",
@@ -963,12 +981,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.7",
-      "versionDate": "2026-12-27T17:00:00Z",
-      "versionDescription": "**Note's 3 3.9.7** (306) — Gestion du stockage : purge des données « Autres » au choix par cases à cocher. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.7.ipa",
-      "size": 107828355,
+      "version": "3.9.8",
+      "versionDate": "2026-12-28T00:09:00Z",
+      "versionDescription": "**Note's 3 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.8.ipa",
+      "size": 107848504,
       "versions": [
+        {
+          "version": "3.9.8",
+          "buildVersion": "307",
+          "date": "2026-12-28T00:09:00Z",
+          "localizedDescription": "**Note's 3 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.8.ipa",
+          "size": 107848504,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.7",
           "buildVersion": "306",
