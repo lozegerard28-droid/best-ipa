@@ -155,6 +155,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.9.9",
+          "buildVersion": "308",
+          "date": "2026-12-28T14:15:00Z",
+          "localizedDescription": "**Note's 3.9.9** (308) — Gestion du stockage : purge des données « Autres » fiabilisée (sélection, tout sélectionner, résultat détaillé)\n\n• Sélection fiable : dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées) s'active avec un interrupteur natif ; on peut aussi appuyer sur la ligne ou sur l'interrupteur pour changer la sélection.\n• « Tout sélectionner » : un interrupteur en haut de la liste coche ou décoche tous les postes purgeables d'un coup, avec le nombre de postes cochés (ex. 4 poste(s) coché(s) sur 4).\n• La purge utilise exactement les postes cochés : la confirmation s'affiche au niveau de l'écran, rappelle la liste des éléments cochés et leur taille, puis ne supprime que ceux-là. Si « Sauvegardes Note's » est coché, les deux choix habituels restent proposés (garder la plus récente ou tout supprimer).\n• Résultat détaillé : après la purge, le message indique ce que chaque poste coché a libéré (ex. Cache de l'app : 12 Mo libérés) ou qu'il n'a rien supprimé (sauvegarde la plus récente conservée), puis le total libéré.\n• Les postes non purgeables (Données de Note's, Fichiers divers) portent un cadenas : ils ne sont jamais supprimés. Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.9.ipa",
+          "size": 107872261,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.9.8",
           "buildVersion": "307",
           "date": "2026-12-28T00:09:00Z",
@@ -677,11 +686,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.9.8",
-      "versionDate": "2026-12-28T00:09:00Z",
-      "versionDescription": "**Note's 3.9.8** (307) — iCTRL : moteur intégré fiabilisé et /remote plus réactif\n\n• Moteur intégré (Outils › Contrôle à distance) : les attentes internes d'iOS sont bornées (état d'application 2 s, messages d'accessibilité 10 s) et l'attente de quiescence est désactivée, comme dans iCTRL : un arbre d'accessibilité lent ne bloque plus les gestes.\n• Bouton Maison : Note's essaie d'abord le bouton public de XCTest (XCUIDevice.press(.home)) puis active SpringBoard ; la capture d'écran a un secours XCUIScreen ; l'ancien moteur séparé n'est plus sondé à chaque état (plus de gel de 6 s).\n• /remote : un geste qui attend l'autorisation iOS (code de l'iPhone) ne bloque plus l'interface (statut, captures et autres requêtes répondent tout de suite). Un bouton « Ouvrir Note's » ouvre Note's pour le premier démarrage du moteur.\n• Nouveaux gestes iCTRL : double_tap (double toucher), swipe/scroll par direction (up/down/left/right, distance, velocity) et page / page_down / page_up (66 % de l'écran par page, jusqu'à 5 pages).\n• Si un geste ou l'arbre échoue encore, le journal du moteur intégré indique l'étape et l'erreur exacte.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.8.ipa",
-      "size": 107865266
+      "version": "3.9.9",
+      "versionDate": "2026-12-28T14:15:00Z",
+      "versionDescription": "**Note's 3.9.9** (308) — Gestion du stockage : purge des données « Autres » fiabilisée (sélection, tout sélectionner, résultat détaillé)\n\n• Sélection fiable : dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » (Sauvegardes Note's, Cache de l'app, Cache web, Données d'apps désinstallées) s'active avec un interrupteur natif ; on peut aussi appuyer sur la ligne ou sur l'interrupteur pour changer la sélection.\n• « Tout sélectionner » : un interrupteur en haut de la liste coche ou décoche tous les postes purgeables d'un coup, avec le nombre de postes cochés (ex. 4 poste(s) coché(s) sur 4).\n• La purge utilise exactement les postes cochés : la confirmation s'affiche au niveau de l'écran, rappelle la liste des éléments cochés et leur taille, puis ne supprime que ceux-là. Si « Sauvegardes Note's » est coché, les deux choix habituels restent proposés (garder la plus récente ou tout supprimer).\n• Résultat détaillé : après la purge, le message indique ce que chaque poste coché a libéré (ex. Cache de l'app : 12 Mo libérés) ou qu'il n'a rien supprimé (sauvegarde la plus récente conservée), puis le total libéré.\n• Les postes non purgeables (Données de Note's, Fichiers divers) portent un cadenas : ils ne sont jamais supprimés. Tes apps, leurs données, tes notes locales et tes réglages ne sont jamais touchés.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.9.9.ipa",
+      "size": 107872261
     },
     {
       "name": "Note's 2",
@@ -693,12 +702,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.8",
-      "versionDate": "2026-12-28T00:09:00Z",
-      "versionDescription": "**Note's 2 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.8.ipa",
-      "size": 107848656,
+      "version": "3.9.9",
+      "versionDate": "2026-12-28T14:15:00Z",
+      "versionDescription": "**Note's 2 3.9.9** (308) — purge des données « Autres » fiabilisée : interrupteurs natifs, « Tout sélectionner », purge exactement la sélection, résultat détaillé par poste. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.9.ipa",
+      "size": 107855606,
       "versions": [
+        {
+          "version": "3.9.9",
+          "buildVersion": "308",
+          "date": "2026-12-28T14:15:00Z",
+          "localizedDescription": "**Note's 2 3.9.9** (308) — purge des données « Autres » fiabilisée : interrupteurs natifs, « Tout sélectionner », purge exactement la sélection, résultat détaillé par poste. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.9.9.ipa",
+          "size": 107855606,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.8",
           "buildVersion": "307",
@@ -981,12 +999,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.9.8",
-      "versionDate": "2026-12-28T00:09:00Z",
-      "versionDescription": "**Note's 3 3.9.8** (307) — iCTRL : moteur intégré fiabilisé (bornes XCTest, quiescence désactivée, Maison, capture XCUIScreen, /remote non bloquant, double toucher/swipe/page). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.8.ipa",
-      "size": 107848504,
+      "version": "3.9.9",
+      "versionDate": "2026-12-28T14:15:00Z",
+      "versionDescription": "**Note's 3 3.9.9** (308) — purge des données « Autres » fiabilisée : interrupteurs natifs, « Tout sélectionner », purge exactement la sélection, résultat détaillé par poste. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.9.ipa",
+      "size": 107855456,
       "versions": [
+        {
+          "version": "3.9.9",
+          "buildVersion": "308",
+          "date": "2026-12-28T14:15:00Z",
+          "localizedDescription": "**Note's 3 3.9.9** (308) — purge des données « Autres » fiabilisée : interrupteurs natifs, « Tout sélectionner », purge exactement la sélection, résultat détaillé par poste. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.9.9.ipa",
+          "size": 107855456,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.9.8",
           "buildVersion": "307",
