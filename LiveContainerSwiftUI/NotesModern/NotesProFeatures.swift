@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.9.8"
+    static let currentFeatureVersion = "3.9.9"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "bolt.fill", color: .orange, title: "iCTRL : moteur intégré fiabilisé",
-                detail: "Le moteur intégré (Outils › Contrôle à distance) borne désormais les attentes internes d'iOS (état d'application 2 s, messages d'accessibilité 10 s) et désactive l'attente de quiescence, comme iCTRL : un arbre d'accessibilité lent ne bloque plus les gestes. Le bouton Maison essaie d'abord le bouton public de XCTest puis active SpringBoard ; la capture d'écran a un secours XCUIScreen ; l'ancien moteur séparé n'est plus sondé à chaque état (plus de gel de 6 s)."),
-        Feature(icon: "hand.tap.fill", color: .blue, title: "/remote plus réactif et nouveaux gestes",
-                detail: "Un geste qui attend l'autorisation iOS (code de l'iPhone) ne bloque plus l'interface /remote : l'état et les captures continuent de répondre. Nouveaux gestes : double toucher, glissement par direction (swipe/scroll) et page (66 % de l'écran par page). Le bouton « Ouvrir Note's » dans /remote ouvre Note's pour le premier démarrage du moteur.")
+        Feature(icon: "checkmark.circle.fill", color: .green, title: "Purge des données « Autres » : sélection fiable",
+                detail: "Dans Réglages › Gestion du stockage, chaque poste purgeable des données « Autres » s'active ou se désactive avec un interrupteur natif, et « Tout sélectionner » coche ou décoche tous les postes d'un coup. La purge reçoit exactement les postes cochés au moment de la confirmation ; la confirmation rappelle les éléments cochés et leur taille."),
+        Feature(icon: "list.bullet.rectangle", color: .teal, title: "Résultat de la purge détaillé par poste",
+                detail: "Après la purge, le message indique ce que chaque poste coché a libéré (par exemple Cache de l'app : 12 Mo), ou qu'il n'a rien supprimé (sauvegarde la plus récente conservée). Les postes non purgeables (Données de Note's, Fichiers divers) portent un cadenas et ne sont jamais supprimés.")
     ]
 
     var body: some View {

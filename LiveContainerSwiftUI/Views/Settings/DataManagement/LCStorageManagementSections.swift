@@ -228,9 +228,7 @@ struct LCStorageOtherSection: View {
     let breakdown: LCStorageBreakdown?
     let isPurging: Bool
     @Binding var selectedIDs: Set<String>
-    let onPurge: (Bool) -> Void
-
-    @State private var showPurgeOptions = false
+    let onPurge: () -> Void
 
     private var items: [LCStorageOtherItem] {
         breakdown?.otherItems ?? []
@@ -248,8 +246,34 @@ struct LCStorageOtherSection: View {
         selectedItems.reduce(0) { $0 + $1.size }
     }
 
-    private var backupsSelected: Bool {
-        selectedIDs.contains(LCStorageOtherItemID.backups)
+    private var allSelected: Bool {
+        !purgeableItems.isEmpty && purgeableItems.allSatisfy { selectedIDs.contains($0.id) }
+    }
+
+    private var allSelectedBinding: Binding<Bool> {
+        Binding(
+            get: { allSelected },
+            set: { newValue in
+                if newValue {
+                    selectedIDs = Set(purgeableItems.map { $0.id })
+                } else {
+                    selectedIDs.subtract(purgeableItems.map { $0.id })
+                }
+            }
+        )
+    }
+
+    private func selectionBinding(for id: String) -> Binding<Bool> {
+        Binding(
+            get: { selectedIDs.contains(id) },
+            set: { newValue in
+                if newValue {
+                    selectedIDs.insert(id)
+                } else {
+                    selectedIDs.remove(id)
+                }
+            }
+        )
     }
 
     private var purgeButtonTitle: String {
@@ -258,14 +282,34 @@ struct LCStorageOtherSection: View {
             : "Purger la sélection (\(formatStorageSize(selectedSize)))"
     }
 
+    private var selectionSummary: String {
+        "\(selectedItems.count) poste(s) coché(s) sur \(purgeableItems.count)"
+    }
+
     var body: some View {
         if breakdown != nil, !items.isEmpty {
             Section {
+                if purgeableItems.count > 1 {
+                    Toggle(isOn: allSelectedBinding) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tout sélectionner")
+                            Text(selectionSummary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 ForEach(items) { item in
-                    otherRow(item)
+                    if item.isPurgeable {
+                        Toggle(isOn: selectionBinding(for: item.id)) {
+                            rowLabel(item)
+                        }
+                    } else {
+                        lockedRow(item)
+                    }
                 }
                 Button(role: .destructive) {
-                    showPurgeOptions = true
+                    onPurge()
                 } label: {
                     HStack {
                         Label(purgeButtonTitle, systemImage: "trash")
@@ -279,83 +323,47 @@ struct LCStorageOtherSection: View {
             } header: {
                 Text("Détail des données « Autres »")
             } footer: {
-                Text("Coche dans la liste les éléments à purger. « Autres » = tout ce qui n'est ni une app, ni un conteneur, ni un groupe d'apps, ni un tweak. La purge supprime uniquement les éléments cochés. Les données de Note's et les fichiers divers ne sont jamais purgés. Tes apps, leurs données, tes notes locales et tes réglages ne sont pas touchés.")
-            }
-            .confirmationDialog("Purger les données « Autres » ?", isPresented: $showPurgeOptions, titleVisibility: .visible) {
-                if backupsSelected {
-                    Button("Purger en gardant la dernière sauvegarde", role: .destructive) {
-                        onPurge(false)
-                    }
-                    Button("Tout purger, sauvegardes comprises", role: .destructive) {
-                        onPurge(true)
-                    }
-                } else {
-                    Button("Purger la sélection", role: .destructive) {
-                        onPurge(false)
-                    }
-                }
-                Button("Annuler", role: .cancel) {}
-            } message: {
-                if backupsSelected {
-                    Text("Environ \(formatStorageSize(selectedSize)) à libérer dans les éléments cochés. La première option garde la sauvegarde la plus récente ; la seconde supprime aussi toutes les sauvegardes.")
-                } else {
-                    Text("Environ \(formatStorageSize(selectedSize)) à libérer dans les éléments cochés. Les données de Note's et les fichiers divers ne sont pas touchés.")
-                }
+                Text("Coche dans la liste les éléments à purger, ou active « Tout sélectionner » pour tout cocher d'un coup. « Autres » = tout ce qui n'est ni une app, ni un conteneur, ni un groupe d'apps, ni un tweak. La purge supprime uniquement les éléments cochés. Les données de Note's et les fichiers divers ne sont jamais purgés (cadenas). Tes apps, leurs données, tes notes locales et tes réglages ne sont pas touchés.")
             }
         }
     }
 
-    @ViewBuilder
-    private func otherRow(_ item: LCStorageOtherItem) -> some View {
-        if item.isPurgeable {
-            let isSelected = selectedIDs.contains(item.id)
-            Button {
-                toggle(item.id)
-            } label: {
-                rowContent(item, isSelected: isSelected)
+    private func rowLabel(_ item: LCStorageOtherItem) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(item.title)
+                Spacer(minLength: 8)
+                Text(formatStorageSize(item.size))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        } else {
-            rowContent(item, isSelected: nil)
+            Text(item.detail)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func rowContent(_ item: LCStorageOtherItem, isSelected: Bool?) -> some View {
+    private func lockedRow(_ item: LCStorageOtherItem) -> some View {
         HStack(alignment: .center, spacing: 12) {
-            if let isSelected {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.body)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .accessibilityHidden(true)
-            }
-
+            Image(systemName: "lock.fill")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Non purgé")
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
-                    .foregroundStyle(.primary)
                 Text(item.detail)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
             Spacer(minLength: 12)
-
             Text(formatStorageSize(item.size))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .layoutPriority(1)
         }
         .padding(.vertical, 2)
-        .contentShape(Rectangle())
-    }
-
-    private func toggle(_ id: String) {
-        if selectedIDs.contains(id) {
-            selectedIDs.remove(id)
-        } else {
-            selectedIDs.insert(id)
-        }
     }
 }
 

@@ -42,6 +42,9 @@ enum LCStorageOtherItemID {
 struct LCStoragePurgeResult: Sendable {
     let freed: Int64
     let errors: [String]
+    /// Taille réellement libérée par poste coché (clé = LCStorageOtherItemID),
+    /// pour afficher le détail de ce que la sélection a purgé.
+    let freedByItem: [String: Int64]
 }
 
 struct LCStorageBreakdown {
@@ -89,13 +92,13 @@ final class LCStorageManagementModel: ObservableObject {
     /// les réglages ne sont jamais touchés.
     func purgeOther(apps: [LCAppModel], hiddenApps: [LCAppModel], selectedIDs: Set<String>, deleteAllBackups: Bool) async -> LCStoragePurgeResult {
         guard !selectedIDs.isEmpty else {
-            return LCStoragePurgeResult(freed: 0, errors: ["Aucun élément sélectionné."])
+            return LCStoragePurgeResult(freed: 0, errors: ["Aucun élément sélectionné."], freedByItem: [:])
         }
         guard !isPurging, !isCalculating else {
-            return LCStoragePurgeResult(freed: 0, errors: ["Un calcul ou un nettoyage est déjà en cours."])
+            return LCStoragePurgeResult(freed: 0, errors: ["Un calcul ou un nettoyage est déjà en cours."], freedByItem: [:])
         }
         guard !LCDataTransferEngine.shared.busy else {
-            return LCStoragePurgeResult(freed: 0, errors: ["Une sauvegarde ou un import est en cours. Réessaie quand il sera terminé."])
+            return LCStoragePurgeResult(freed: 0, errors: ["Une sauvegarde ou un import est en cours. Réessaie quand il sera terminé."], freedByItem: [:])
         }
 
         isPurging = true
@@ -125,10 +128,17 @@ final class LCStorageManagementModel: ObservableObject {
         case orphanContainers
     }
 
+    /// Cible de purge rattachée au poste coché de la liste « Autres » qui l'a
+    /// demandée : la purge ne s'applique qu'aux postes effectivement cochés.
+    private struct PurgeTarget: Sendable {
+        let itemID: String
+        let url: URL
+    }
+
     private struct PurgePlan: Sendable {
-        var emptyFolderContents: [URL]
-        var removeItems: [URL]
-        var orphanFolders: [URL]
+        var emptyFolderContents: [PurgeTarget]
+        var removeItems: [PurgeTarget]
+        var orphanFolders: [PurgeTarget]
         var orphanFolderNames: [String]
     }
 
@@ -364,16 +374,16 @@ final class LCStorageManagementModel: ObservableObject {
         let cachesURL = fm.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? libraryURL?.appendingPathComponent("Caches", isDirectory: true)
 
-        var emptyFolders: [URL] = []
+        var emptyFolders: [PurgeTarget] = []
         if selectedIDs.contains(LCStorageOtherItemID.caches), let cachesURL {
-            emptyFolders.append(cachesURL)
+            emptyFolders.append(PurgeTarget(itemID: LCStorageOtherItemID.caches, url: cachesURL))
         }
         if selectedIDs.contains(LCStorageOtherItemID.web), let libraryURL {
-            emptyFolders.append(libraryURL.appendingPathComponent("WebKit", isDirectory: true))
-            emptyFolders.append(libraryURL.appendingPathComponent("HTTPStorages", isDirectory: true))
+            emptyFolders.append(PurgeTarget(itemID: LCStorageOtherItemID.web, url: libraryURL.appendingPathComponent("WebKit", isDirectory: true)))
+            emptyFolders.append(PurgeTarget(itemID: LCStorageOtherItemID.web, url: libraryURL.appendingPathComponent("HTTPStorages", isDirectory: true)))
         }
 
-        var removeItems: [URL] = []
+        var removeItems: [PurgeTarget] = []
         if selectedIDs.contains(LCStorageOtherItemID.backups) {
             let backupRoots = uniquePaths([
                 LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true),
@@ -383,7 +393,7 @@ final class LCStorageManagementModel: ObservableObject {
             // opération tourne : purgeOther vérifie déjà busy == false).
             let privateBackupDir = LCPath.docPath.appendingPathComponent(LCDataTransferEngine.backupFolderName, isDirectory: true)
             for name in [".import-staging.zip", ".import-extract", ".export-progress.plist", ".import-progress.plist", ".operation-state.plist"] {
-                removeItems.append(privateBackupDir.appendingPathComponent(name))
+                removeItems.append(PurgeTarget(itemID: LCStorageOtherItemID.backups, url: privateBackupDir.appendingPathComponent(name)))
             }
 
             var zips: [(url: URL, name: String, date: Date)] = []
@@ -399,11 +409,11 @@ final class LCStorageManagementModel: ObservableObject {
                 }
             }
             if deleteAllBackups {
-                removeItems.append(contentsOf: zips.map { $0.url })
+                removeItems.append(contentsOf: zips.map { PurgeTarget(itemID: LCStorageOtherItemID.backups, url: $0.url) })
             } else if let newest = zips.max(by: { $0.date < $1.date }) {
                 // Même nom dans le dossier privé et dans la copie partagée : on
                 // garde les deux exemplaires de la sauvegarde la plus récente.
-                removeItems.append(contentsOf: zips.filter { $0.name != newest.name }.map { $0.url })
+                removeItems.append(contentsOf: zips.filter { $0.name != newest.name }.map { PurgeTarget(itemID: LCStorageOtherItemID.backups, url: $0.url) })
             }
         }
 
@@ -411,7 +421,7 @@ final class LCStorageManagementModel: ObservableObject {
         return PurgePlan(
             emptyFolderContents: emptyFolders,
             removeItems: removeItems,
-            orphanFolders: orphans,
+            orphanFolders: orphans.map { PurgeTarget(itemID: LCStorageOtherItemID.orphans, url: $0) },
             orphanFolderNames: orphans.map { $0.lastPathComponent }
         )
     }
@@ -419,36 +429,43 @@ final class LCStorageManagementModel: ObservableObject {
     nonisolated private static func executePurgePlan(_ plan: PurgePlan) -> LCStoragePurgeResult {
         let fm = FileManager.default
         var freed: Int64 = 0
+        var freedByItem: [String: Int64] = [:]
         var errors: [String] = []
 
-        for folder in plan.emptyFolderContents {
+        for target in plan.emptyFolderContents {
+            let folder = target.url
             var isDirectory: ObjCBool = false
             guard fm.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue,
                   let children = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: []) else {
                 continue
             }
             for child in children {
-                freed += allocatedSize(at: child, isDirectory: true)
+                let size = allocatedSize(at: child, isDirectory: true)
                 do {
                     try fm.removeItem(at: child)
+                    freed += size
+                    freedByItem[target.itemID, default: 0] += size
                 } catch {
                     errors.append("\(child.lastPathComponent) : \(error.localizedDescription)")
                 }
             }
         }
 
-        for item in plan.removeItems + plan.orphanFolders {
+        for target in plan.removeItems + plan.orphanFolders {
+            let item = target.url
             var isDirectory: ObjCBool = false
             guard fm.fileExists(atPath: item.path, isDirectory: &isDirectory) else { continue }
-            freed += allocatedSize(at: item, isDirectory: isDirectory.boolValue)
+            let size = allocatedSize(at: item, isDirectory: isDirectory.boolValue)
             do {
                 try fm.removeItem(at: item)
+                freed += size
+                freedByItem[target.itemID, default: 0] += size
             } catch {
                 errors.append("\(item.lastPathComponent) : \(error.localizedDescription)")
             }
         }
 
-        return LCStoragePurgeResult(freed: freed, errors: errors)
+        return LCStoragePurgeResult(freed: freed, errors: errors, freedByItem: freedByItem)
     }
 
     nonisolated private static func allocatedSize(at url: URL, isDirectory: Bool) -> Int64 {
