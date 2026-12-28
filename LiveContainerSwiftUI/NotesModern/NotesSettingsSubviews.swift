@@ -937,7 +937,7 @@ struct NotesBehaviorSettingsView: View {
 
             Section {
                 Button {
-                    Task {
+                    Task { @MainActor in
                         if await notesRequireParentalAuthorization(for: .changeSettings) {
                             showOriginalLCSettings = true
                         }
@@ -1082,9 +1082,10 @@ struct NotesStorageSettingsView: View {
         }
     }
 
+    @MainActor
     private func requestOpen(_ target: Destination) {
         pendingDestination = target
-        Task {
+        Task { @MainActor in
             if await notesRequireParentalAuthorization(for: .changeSettings) {
                 destination = pendingDestination
             }

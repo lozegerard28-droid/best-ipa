@@ -292,7 +292,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         ) {
             Button("Supprimer l'app", role: .destructive) {
                 if let target = appPendingUninstall {
-                    Task {
+                    Task { @MainActor in
                         if await notesRequireParentalAuthorization(for: .delete) {
                             proceedAfterUninstallConfirm(app: target)
                         } else {
@@ -317,7 +317,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         ) {
             Button("Tout supprimer", role: .destructive) {
                 if let target = appPendingDataCleanup {
-                    Task {
+                    Task { @MainActor in
                         if await notesRequireParentalAuthorization(for: .delete) {
                             performUninstall(app: target, deleteContainers: true)
                         }
@@ -327,7 +327,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
             }
             Button("Conserver les données") {
                 if let target = appPendingDataCleanup {
-                    Task {
+                    Task { @MainActor in
                         if await notesRequireParentalAuthorization(for: .delete) {
                             performUninstall(app: target, deleteContainers: false)
                         }
@@ -362,7 +362,7 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
                 onUnlocked: {
                     parentalBlockedInfo = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        Task {
+                        Task { @MainActor in
                             await launchAppWithBundleId(bundleId: info.bundlePath, container: nil, urlStr: nil, forceJIT: nil)
                         }
                     }

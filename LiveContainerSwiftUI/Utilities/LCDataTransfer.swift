@@ -1645,7 +1645,7 @@ struct LCDataTransferSection: View {
             .disabled(engine.busy)
 
             Button {
-                Task {
+                Task { @MainActor in
                     if await notesRequireParentalAuthorization(for: .importData) {
                         importing = true
                     }
@@ -1656,7 +1656,7 @@ struct LCDataTransferSection: View {
             .disabled(engine.busy)
 
             Button {
-                Task {
+                Task { @MainActor in
                     if await notesRequireParentalAuthorization(for: .importData) {
                         searchOtherInstances()
                     }
@@ -1696,7 +1696,7 @@ struct LCDataTransferSection: View {
             .alert("Importer toutes les données ?", isPresented: Binding(get: { pendingLiveImport != nil }, set: { if !$0 { pendingLiveImport = nil } }), presenting: pendingLiveImport) { instance in
                 Button("Importer tout") {
                     pendingLiveImport = nil
-                    Task {
+                    Task { @MainActor in
                         if await notesRequireParentalAuthorization(for: .importData) {
                             engine.startLiveImport(from: instance)
                         }
@@ -1768,7 +1768,7 @@ struct LCDataTransferSection: View {
         }
         .alert("Importer la sauvegarde partagée ?", isPresented: $confirmSharedImport) {
             Button("Importer") {
-                Task {
+                Task { @MainActor in
                     if await notesRequireParentalAuthorization(for: .importData) {
                         engine.startImportFromShared()
                     }
