@@ -1,0 +1,587 @@
+#!/usr/bin/env python3
+"""Note's — serveur de synchronisation auto-hébergé.
+
+Serveur HTTP léger (bibliothèque standard Python uniquement) pour synchroniser
+les sauvegardes de Note's entre plusieurs appareils. Les fichiers sont stockés
+tels quels sous <dataDir>/files/<clé> (clés de la forme « Documents/... »,
+« AppSupport/... », « Group/Documents/... »).
+
+Points d'entrée :
+  GET    /health                 état du serveur (sans code d'accès)
+  GET    /api/manifest           liste des fichiers : { size, mtimeMs }
+  GET    /api/file?path=<clé>    télécharge un fichier
+  PUT    /api/file?path=<clé>    envoie un fichier (corps brut)
+  DELETE /api/file?path=<clé>    supprime un fichier
+
+Toutes les routes /api/* exigent « Authorization: Bearer <code> » ou
+« X-Notes-Token: <code> ».
+"""
+
+import argparse
+import hmac
+import json
+import os
+import re
+import signal
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+SERVICE_NAME = "notes-sync"
+PROTOCOL_VERSION = 1
+CHUNK_SIZE = 1024 * 1024
+MAX_KEY_LENGTH = 1024
+
+DEFAULT_CONFIG = "/etc/notes-sync/config.json"
+DEFAULTS = {
+    "token": "",
+    "dataDir": "/var/lib/notes-sync",
+    "host": "127.0.0.1",
+    "port": 8787,
+}
+
+
+def log(message):
+    if os.environ.get("NOTES_SYNC_DEBUG"):
+        try:
+            sys.stderr.write("[notes-sync] " + message + "\n")
+            sys.stderr.flush()
+        except Exception:
+            pass
+
+
+def load_config(path, overrides):
+    cfg = dict(DEFAULTS)
+    if path and os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for key in DEFAULTS:
+                    if key in data:
+                        cfg[key] = data[key]
+        except Exception as exc:
+            sys.stderr.write("notes-sync: config illisible (%s): %s\n" % (path, exc))
+            sys.exit(2)
+    for key, value in overrides.items():
+        if value is not None:
+            cfg[key] = value
+    try:
+        cfg["port"] = int(cfg["port"])
+    except Exception:
+        sys.stderr.write("notes-sync: port invalide\n")
+        sys.exit(2)
+    if not (1 <= cfg["port"] <= 65535):
+        sys.stderr.write("notes-sync: port hors limites (1-65535)\n")
+        sys.exit(2)
+    cfg["token"] = str(cfg.get("token") or "")
+    cfg["dataDir"] = str(cfg.get("dataDir") or DEFAULTS["dataDir"])
+    cfg["host"] = str(cfg.get("host") or DEFAULTS["host"])
+    if not cfg["token"]:
+        sys.stderr.write("notes-sync: aucun code d'accès (token) configuré\n")
+        sys.exit(2)
+    return cfg
+
+
+def validate_key(raw):
+    """Renvoie la clé normalisée ou None si elle est invalide."""
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        return None
+    if not raw or len(raw) > MAX_KEY_LENGTH:
+        return None
+    if raw.startswith("/") or "\\" in raw or "\x00" in raw:
+        return None
+    parts = raw.split("/")
+    for part in parts:
+        if part == "" or part == "." or part == "..":
+            return None
+        if len(part) > 255:
+            return None
+    key = "/".join(parts)
+    if not re.match(r"^[A-Za-z0-9._\-/ @()+,'\[\]&=~%!#$^;{}]+$", key):
+        # Autorise les noms courants (y compris espaces et caractères accentués)
+        # tout en refusant les caractères de contrôle.
+        for ch in key:
+            if ord(ch) < 32 or ch in ("\\", "\x7f"):
+                return None
+    return key
+
+
+class FileStore:
+    """Stockage fichiers + index, sûr en accès concurrent."""
+
+    def __init__(self, data_dir):
+        self.data_dir = os.path.abspath(data_dir)
+        self.files_dir = os.path.join(self.data_dir, "files")
+        self.index_path = os.path.join(self.data_dir, "index.json")
+        self.lock = threading.RLock()
+        os.makedirs(self.files_dir, exist_ok=True)
+        self.files_root_real = os.path.realpath(self.files_dir)
+        self.index = {}
+        self._load_index()
+
+    # --- Index ---
+
+    def _load_index(self):
+        loaded = None
+        try:
+            with open(self.index_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("files"), dict):
+                loaded = {}
+                for key, value in data["files"].items():
+                    if isinstance(key, str) and isinstance(value, dict):
+                        try:
+                            loaded[key] = {
+                                "size": int(value.get("size", 0)),
+                                "mtimeMs": int(value.get("mtimeMs", 0)),
+                            }
+                        except Exception:
+                            continue
+        except Exception:
+            loaded = None
+        if loaded is None:
+            self.index = self._scan_files()
+            self._save_index_locked()
+        else:
+            self.index = loaded
+            # Retire les entrées dont le fichier n'existe plus.
+            missing = [k for k in self.index if not os.path.isfile(self.local_path(k) or "")]
+            if missing:
+                for k in missing:
+                    self.index.pop(k, None)
+                self._save_index_locked()
+
+    def _scan_files(self):
+        result = {}
+        root = self.files_dir
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if not d.startswith(".notes-tmp-")]
+            for name in filenames:
+                if name.startswith(".notes-tmp-"):
+                    continue
+                full = os.path.join(dirpath, name)
+                if os.path.islink(full) or not os.path.isfile(full):
+                    continue
+                rel = os.path.relpath(full, root).replace(os.sep, "/")
+                if validate_key(rel) is None:
+                    continue
+                try:
+                    st = os.stat(full)
+                    result[rel] = {
+                        "size": int(st.st_size),
+                        "mtimeMs": int(round(st.st_mtime * 1000)),
+                    }
+                except OSError:
+                    continue
+        return result
+
+    def _save_index_locked(self):
+        try:
+            os.makedirs(self.data_dir, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=".index-", dir=self.data_dir)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(
+                        {"version": PROTOCOL_VERSION, "files": self.index},
+                        f,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                    f.write("\n")
+                os.replace(tmp, self.index_path)
+            finally:
+                if os.path.exists(tmp):
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        pass
+        except OSError as exc:
+            log("index non enregistré : %s" % exc)
+
+    # --- Chemins ---
+
+    def local_path(self, key):
+        normalized = validate_key(key)
+        if normalized is None:
+            return None
+        candidate = os.path.join(self.files_root_real, *normalized.split("/"))
+        real = os.path.realpath(candidate)
+        try:
+            if os.path.commonpath([real, self.files_root_real]) != self.files_root_real:
+                return None
+        except ValueError:
+            return None
+        if real == self.files_root_real:
+            return None
+        return candidate
+
+    # --- API ---
+
+    def manifest(self):
+        with self.lock:
+            files = {}
+            stale = []
+            for key, meta in self.index.items():
+                path = self.local_path(key)
+                if path is None or not os.path.isfile(path):
+                    stale.append(key)
+                    continue
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    stale.append(key)
+                    continue
+                files[key] = {
+                    "size": int(st.st_size),
+                    "mtimeMs": int(meta.get("mtimeMs", int(round(st.st_mtime * 1000)))),
+                }
+            if stale:
+                for key in stale:
+                    self.index.pop(key, None)
+                self._save_index_locked()
+            return files
+
+    def stat(self, key):
+        path = self.local_path(key)
+        if path is None:
+            return None
+        with self.lock:
+            if not os.path.isfile(path):
+                return None
+            try:
+                st = os.stat(path)
+            except OSError:
+                return None
+            meta = self.index.get(key) or {}
+            return {
+                "size": int(st.st_size),
+                "mtimeMs": int(meta.get("mtimeMs", int(round(st.st_mtime * 1000)))),
+                "path": path,
+            }
+
+    def store(self, key, length, mtime_ms, reader):
+        """Écrit un fichier de façon atomique en lisant exactement `length` octets."""
+        path = self.local_path(key)
+        if path is None:
+            return None
+        parent = os.path.dirname(path)
+        os.makedirs(parent, exist_ok=True)
+        # Vérifie à nouveau après création des dossiers (symlinks éventuels).
+        if self.local_path(key) is None:
+            return None
+        fd, tmp = tempfile.mkstemp(prefix=".notes-tmp-", dir=parent)
+        remaining = length
+        try:
+            with os.fdopen(fd, "wb") as out:
+                while remaining > 0:
+                    chunk = reader.read(min(CHUNK_SIZE, remaining))
+                    if not chunk:
+                        raise IOError("corps incomplet")
+                    out.write(chunk)
+                    remaining -= len(chunk)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+        with self.lock:
+            self.index[key] = {"size": int(length), "mtimeMs": int(mtime_ms)}
+            self._save_index_locked()
+        return {"size": int(length), "mtimeMs": int(mtime_ms)}
+
+    def delete(self, key):
+        path = self.local_path(key)
+        if path is None:
+            return False
+        with self.lock:
+            removed = False
+            try:
+                if os.path.isfile(path):
+                    os.unlink(path)
+                    removed = True
+            except OSError:
+                pass
+            self.index.pop(key, None)
+            self._save_index_locked()
+            # Nettoie les dossiers vides (sans remonter au-dessus de files/).
+            parent = os.path.dirname(path)
+            while parent and parent.startswith(self.files_root_real + os.sep):
+                try:
+                    os.rmdir(parent)
+                except OSError:
+                    break
+                parent = os.path.dirname(parent)
+            return removed
+
+
+class SyncHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, handler, store, token):
+        self.store = store
+        self.token = token
+        super().__init__(address, handler)
+
+
+class SyncHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "NotesSync/1"
+
+    # Journal minimal.
+    def log_message(self, fmt, *args):
+        log((fmt % args) if args else fmt)
+
+    # --- Utilitaires ---
+
+    def _send_json(self, status, payload, extra_headers=None, close=False):
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            if extra_headers:
+                for name, value in extra_headers.items():
+                    self.send_header(name, value)
+            if close:
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True
+
+    def _send_error_json(self, status, message, close=False):
+        self._send_json(status, {"ok": False, "error": message}, close=close)
+
+    def _token_from_request(self):
+        auth = self.headers.get("Authorization", "")
+        if auth:
+            parts = auth.strip().split(None, 1)
+            if len(parts) == 2 and parts[0].lower() == "bearer":
+                return parts[1].strip()
+            return ""
+        return self.headers.get("X-Notes-Token", "").strip()
+
+    def _authorized(self):
+        supplied = self._token_from_request()
+        if not supplied:
+            return False
+        try:
+            return hmac.compare_digest(supplied.encode("utf-8"), self.server.token.encode("utf-8"))
+        except Exception:
+            return False
+
+    def _require_auth(self):
+        if self._authorized():
+            return True
+        # Ferme la connexion si un corps n'a pas été lu (évite de corrompre keep-alive).
+        close = self.command in ("PUT", "POST", "PATCH")
+        self._send_error_json(401, "unauthorized", close=close)
+        return False
+
+    def _query(self):
+        try:
+            parsed = urlsplit(self.path)
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            return parsed.path, query
+        except Exception:
+            return "", {}
+
+    def _path_key(self, query):
+        values = query.get("path")
+        if not values:
+            return None, "missing path"
+        raw = values[0]
+        key = validate_key(raw)
+        if key is None:
+            return None, "invalid path"
+        return key, None
+
+    # --- Routes ---
+
+    def do_GET(self):
+        path, query = self._query()
+        if path == "/health":
+            self._send_json(200, {"ok": True, "service": SERVICE_NAME, "version": PROTOCOL_VERSION})
+            return
+        if path == "/":
+            self._send_json(200, {"service": SERVICE_NAME, "version": PROTOCOL_VERSION, "ok": True})
+            return
+        if path == "/api/manifest":
+            if not self._require_auth():
+                return
+            files = self.server.store.manifest()
+            self._send_json(200, {"version": PROTOCOL_VERSION, "files": files})
+            return
+        if path == "/api/file":
+            if not self._require_auth():
+                return
+            key, err = self._path_key(query)
+            if key is None:
+                self._send_error_json(400, err or "invalid path")
+                return
+            meta = self.server.store.stat(key)
+            if meta is None:
+                self._send_error_json(404, "not found")
+                return
+            try:
+                f = open(meta["path"], "rb")
+            except OSError:
+                self._send_error_json(404, "not found")
+                return
+            with f:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(meta["size"]))
+                self.send_header("X-Notes-Mtime", str(meta["mtimeMs"]))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    while True:
+                        chunk = f.read(CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    self.close_connection = True
+            return
+        self._send_error_json(404, "not found")
+
+    def do_HEAD(self):
+        path, query = self._query()
+        if path == "/health":
+            body = json.dumps({"ok": True, "service": SERVICE_NAME, "version": PROTOCOL_VERSION}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return
+        self._send_error_json(404, "not found")
+
+    def do_PUT(self):
+        path, query = self._query()
+        if path != "/api/file":
+            self._send_error_json(404, "not found")
+            return
+        if not self._require_auth():
+            return
+        key, err = self._path_key(query)
+        if key is None:
+            self._send_error_json(400, err or "invalid path", close=True)
+            return
+        length_header = self.headers.get("Content-Length")
+        if length_header is None:
+            self._send_error_json(411, "length required", close=True)
+            return
+        try:
+            length = int(length_header)
+        except Exception:
+            self._send_error_json(400, "invalid length", close=True)
+            return
+        if length < 0 or length > (8 * 1024 * 1024 * 1024):
+            self._send_error_json(400, "invalid length", close=True)
+            return
+        mtime_header = self.headers.get("X-Notes-Mtime")
+        if mtime_header is None or mtime_header == "":
+            mtime_ms = int(round(time.time() * 1000))
+        else:
+            try:
+                mtime_ms = int(mtime_header)
+            except Exception:
+                self._send_error_json(400, "invalid mtime", close=True)
+                return
+            if mtime_ms < 0:
+                self._send_error_json(400, "invalid mtime", close=True)
+                return
+        try:
+            result = self.server.store.store(key, length, mtime_ms, self.rfile)
+        except IOError:
+            self._send_error_json(400, "incomplete body", close=True)
+            return
+        except OSError as exc:
+            log("écriture impossible : %s" % exc)
+            self._send_error_json(500, "write failed", close=True)
+            return
+        if result is None:
+            self._send_error_json(400, "invalid path", close=True)
+            return
+        self._send_json(200, {"ok": True, "size": result["size"], "mtimeMs": result["mtimeMs"]})
+
+    def do_DELETE(self):
+        path, query = self._query()
+        if path != "/api/file":
+            self._send_error_json(404, "not found")
+            return
+        if not self._require_auth():
+            return
+        key, err = self._path_key(query)
+        if key is None:
+            self._send_error_json(400, err or "invalid path")
+            return
+        self.server.store.delete(key)
+        self._send_json(200, {"ok": True})
+
+    def do_POST(self):
+        self._send_error_json(404, "not found", close=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Note's sync server")
+    parser.add_argument("--config", default=DEFAULT_CONFIG, help="chemin du fichier config.json")
+    parser.add_argument("--host", default=None, help="adresse d'écoute")
+    parser.add_argument("--port", default=None, type=int, help="port d'écoute")
+    parser.add_argument("--token", default=None, help="code d'accès")
+    parser.add_argument("--data-dir", default=None, help="dossier des données")
+    args = parser.parse_args()
+
+    overrides = {
+        "host": args.host,
+        "port": args.port,
+        "token": args.token,
+        "dataDir": args.data_dir,
+    }
+    cfg = load_config(args.config, overrides)
+    store = FileStore(cfg["dataDir"])
+    try:
+        httpd = SyncHTTPServer((cfg["host"], cfg["port"]), SyncHandler, store, cfg["token"])
+    except OSError as exc:
+        sys.stderr.write("notes-sync: écoute impossible sur %s:%s (%s)\n" % (cfg["host"], cfg["port"], exc))
+        sys.exit(1)
+
+    def stop(signum, frame):
+        log("arrêt demandé (%s)" % signum)
+        threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+    try:
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+    except Exception:
+        pass
+
+    print("notes-sync listening on %s:%s" % (cfg["host"], cfg["port"]), flush=True)
+    try:
+        httpd.serve_forever(poll_interval=0.25)
+    finally:
+        try:
+            httpd.server_close()
+        except Exception:
+            pass
+        print("notes-sync stopped", flush=True)
+
+
+if __name__ == "__main__":
+    main()
