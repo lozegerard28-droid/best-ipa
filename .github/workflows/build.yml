@@ -996,7 +996,7 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Serveur de synchronisation".encode(), "Guide d'installation serveur".encode(), "Serveur non connecté".encode(), "notes.server.url".encode(), "notes.server.token".encode(), "X-Notes-Mtime".encode(), "Tester la connexion".encode(), "Synchronisation avec le serveur maintenant".encode(), "install-notes-sync.sh".encode(), "Langue de l'interface".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode()):
+          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Serveur de synchronisation".encode(), "Guide d'installation serveur".encode(), "Serveur non connecté".encode(), "notes.server.url".encode(), "notes.server.token".encode(), "X-Notes-Mtime".encode(), "Tester la connexion".encode(), "Synchroniser avec le serveur maintenant".encode(), "install-notes-sync.sh".encode(), "Langue de l'interface".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.1 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
