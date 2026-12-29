@@ -27,6 +27,7 @@ struct LCStorageManagementView: View {
             }
             LCInstalledAppsSection(breakdown: model.breakdown)
         }
+        .notesGlassSettingsPage()
         .navigationTitle("lc.settings.storageManagement".loc)
         .navigationBarTitleDisplayMode(.inline)
         // Confirmation attachée à l'écran (et non à une section conditionnelle) :

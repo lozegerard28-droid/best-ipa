@@ -3,10 +3,13 @@
 //  Note's
 //
 //  Onglet Réglages façon app Réglages d'iOS : une page d'accueil avec des
-//  groupes de lignes (icône, titre, valeur, chevron) et des sous-menus dédiés :
-//  Apparence, Écran d'accueil, Sécurité & code secret, Contrôle parental,
-//  Signature JIT-Less, Langue, Exécution & multitâche, Débogage & Android,
-//  Comportement, Sauvegarde & synchronisation et Stockage.
+//  groupes de lignes (icône, titre, valeur, chevron) et quatre sous-menus qui
+//  rassemblent tout ce qui va ensemble :
+//  - Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue)
+//  - Sécurité & contrôle parental (code secret, confidentialité, contrôle parental)
+//  - Apps & exécution (JIT, multitâche, signature, débogage/Android, comportement)
+//  - Sauvegarde, serveur & stockage (sauvegarde auto, synchro serveur/partagée,
+//    stockage et nettoyage)
 //
 
 import Foundation
@@ -45,105 +48,50 @@ struct ModernSettingsView: View {
                             NotesAppearanceSettingsView()
                         } label: {
                             NotesSettingsMenuLabel(
-                                icon: "circle.lefthalf.filled",
+                                icon: "paintbrush.fill",
                                 color: .indigo,
-                                title: "Apparence",
+                                title: "Apparence & interface",
                                 value: security.appearanceMode.title.loc
                             )
                         }
+                    } header: {
+                        Text("Personnalisation")
+                    } footer: {
+                        Text("Tout ce qui change l'allure de Note's : thème, fond d'écran, icônes, écran d'accueil et langue.")
+                    }
 
+                    Section {
                         NavigationLink {
                             NotesSecuritySettingsView()
                         } label: {
                             NotesSettingsMenuLabel(
                                 icon: "lock.shield.fill",
                                 color: .red,
-                                title: "Sécurité & code secret",
-                                value: security.isPasscodeEnabled ? "\(security.passcodeLength) chiffres" : "Sans code"
-                            )
-                        }
-
-                        NavigationLink {
-                            NotesParentalSettingsGateView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "person.2.fill",
-                                color: .green,
-                                title: "Contrôle parental",
-                                value: parentalValue
-                            )
-                        }
-
-                        NavigationLink {
-                            NotesSigningSettingsView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "checkmark.seal.fill",
-                                color: certificateDataFound ? .green : .orange,
-                                title: "Signature JIT-Less",
-                                value: certificateDataFound ? "Certificat actif" : "Non configuré"
-                            )
-                        }
-                    }
-
-                    Section {
-                        NavigationLink {
-                            NotesHomeScreenSettingsView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "square.grid.3x3.square",
-                                color: .orange,
-                                title: "Écran d'accueil"
-                            )
-                        }
-
-                        NavigationLink {
-                            NotesLanguageListView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "globe",
-                                color: .blue,
-                                title: "Langue",
-                                value: NotesLanguageManager.currentDisplayName
+                                title: "Sécurité & contrôle parental",
+                                value: securityValue
                             )
                         }
                     } header: {
-                        Text("Interface")
+                        Text("Protection")
+                    } footer: {
+                        Text("Code secret, confidentialité, leurre Notes et contrôle parental (temps d'écran, apps bloquées, plages horaires).")
                     }
 
                     Section {
                         NavigationLink {
-                            NotesExecutionSettingsView()
+                            NotesAppsSettingsView()
                         } label: {
                             NotesSettingsMenuLabel(
-                                icon: "bolt.fill",
-                                color: .yellow,
-                                title: "Exécution & multitâche",
+                                icon: "square.stack.3d.up.fill",
+                                color: .teal,
+                                title: "Apps & exécution",
                                 value: jitEnabler.displayName
                             )
                         }
-
-                        NavigationLink {
-                            NotesToolsSettingsView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "terminal.fill",
-                                color: .orange,
-                                title: "Débogage & Android"
-                            )
-                        }
-
-                        NavigationLink {
-                            NotesBehaviorSettingsView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "switch.2",
-                                color: .teal,
-                                title: "Comportement"
-                            )
-                        }
                     } header: {
-                        Text("Apps & exécution")
+                        Text("Apps")
+                    } footer: {
+                        Text("Exécution et multitâche, signature JIT-Less, débogage, Android et comportement des apps.")
                     }
 
                     Section {
@@ -153,18 +101,8 @@ struct ModernSettingsView: View {
                             NotesSettingsMenuLabel(
                                 icon: "externaldrive.fill.badge.timemachine",
                                 color: .blue,
-                                title: "Sauvegarde & synchronisation",
+                                title: "Sauvegarde, serveur & stockage",
                                 value: backupValue
-                            )
-                        }
-
-                        NavigationLink {
-                            NotesStorageSettingsView()
-                        } label: {
-                            NotesSettingsMenuLabel(
-                                icon: "internaldrive.fill",
-                                color: .gray,
-                                title: "Stockage"
                             )
                         }
 
@@ -181,7 +119,7 @@ struct ModernSettingsView: View {
                     } header: {
                         Text("Données & mises à jour")
                     } footer: {
-                        Text("Sauvegarde automatique et synchronisation entre appareils, stockage et nettoyage, nouveautés de la version.")
+                        Text("Sauvegarde automatique, synchronisation serveur et partagée, stockage et nettoyage, nouveautés de la version.")
                     }
 
                     // Tout en bas : soutien Ko-fi + GitHub
@@ -302,7 +240,19 @@ struct ModernSettingsView: View {
         return "Actif"
     }
 
+    private var securityValue: String {
+        let code = security.isPasscodeEnabled ? "Code \(security.passcodeLength) chiffres" : "Sans code"
+        if parental.isEnabledAndProtected { return "\(code) · Parental \(parentalValue.lowercased())" }
+        return code
+    }
+
     private var backupValue: String {
+        if sync.isServerConfigured {
+            if sync.serverState == .notAuthorized { return "Serveur : code refusé" }
+            if sync.serverState == .unreachable { return "Serveur non connecté" }
+            if sync.serverState == .checking { return "Serveur : vérification…" }
+            if sync.serverIsSyncing { return "Serveur : envoi…" }
+        }
         if !sync.isEnabled { return "Désactivée" }
         if sync.isSyncing { return "Synchronisation…" }
         if sync.pendingChanges { return "En attente" }

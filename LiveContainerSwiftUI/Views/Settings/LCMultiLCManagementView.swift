@@ -251,6 +251,7 @@ struct LCMultiLCManagementView : View {
         .onAppear {
             reloadLaunchPriorityItems()
         }
+        .notesGlassSettingsPage()
         .navigationTitle("lc.settings.multiLC".loc)
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -971,20 +971,45 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Sauvegarde automatique à chaque modification".encode(), "Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode(), "Sauvegarde & synchronisation".encode(), "Déverrouillage parent".encode(), "Demander plus de temps".encode(), "Temps d'écran atteint".encode(), "Dossier partagé".encode(), "notes.autobackup.sync".encode(), "NotesParentalControl".encode(), "Sécurité & code secret".encode(), "Exécution & multitâche".encode(), "Signature JIT-Less".encode()):
+          for marker in ("Sauvegarde automatique à chaque modification".encode(), "Déverrouillage parent".encode(), "Demander plus de temps".encode(), "Temps d'écran atteint".encode(), "Dossier partagé".encode(), "notes.autobackup.sync".encode(), "NotesParentalControl".encode(), "Exécution & multitâche".encode(), "Signature JIT-Less".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.0 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Purge des données « Autres » : sélection fiable".encode(), "Résultat de la purge détaillé par poste".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.10.0" or str(info.get("CFBundleVersion")) != "309":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 10, 0) or int(str(info.get("CFBundleVersion", "0"))) < 309:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.10.0" or str(helper_info.get("CFBundleVersion")) != "309":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 10, 0) or int(str(helper_info.get("CFBundleVersion", "0"))) < 309:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.10.0 OK — sauvegarde auto + synchro, controle parental complet 100 % local, reglages en sous-menus, version 3.10.0/309")
+          print("guard 3.10.0 OK — sauvegarde auto + synchro, controle parental complet 100 % local, reglages en sous-menus, version >= 3.10.0/309")
+          PYEOF
+
+      - name: Guard — 3.10.1 (reglages regroupes + Liquid Glass partout, serveur de synchro + guide en une commande)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Serveur de synchronisation".encode(), "Guide d'installation serveur".encode(), "Serveur non connecté".encode(), "notes.server.url".encode(), "notes.server.token".encode(), "X-Notes-Mtime".encode(), "Tester la connexion".encode(), "Synchronisation avec le serveur maintenant".encode(), "install-notes-sync.sh".encode(), "Langue de l'interface".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.1 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.10.1" or str(info.get("CFBundleVersion")) != "310":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.1" or str(helper_info.get("CFBundleVersion")) != "310":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.10.1 OK — reglages regroupes, Liquid Glass partout, serveur de synchro + guide une commande, version 3.10.1/310")
           PYEOF
 
       - name: Upload Artifact

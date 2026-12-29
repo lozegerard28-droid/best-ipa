@@ -88,6 +88,7 @@ struct LCEntitlementView : View {
                         .font(.system(.subheadline, design: .monospaced))
                 }
             }
+            .notesGlassSettingsPage()
             .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
             .navigationBarTitleDisplayMode(.inline)
         } else {
@@ -328,6 +329,7 @@ struct LCJITLessDiagnoseView : View {
                 }
 
             }
+            .notesGlassSettingsPage()
             .navigationTitle("lc.settings.jitlessDiagnose".loc)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

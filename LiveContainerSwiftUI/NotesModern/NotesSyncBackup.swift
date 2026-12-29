@@ -14,6 +14,10 @@
 //    synchronisé), les changements y sont envoyés et ceux venus des autres
 //    appareils sont récupérés automatiquement (fusion à deux sens, la version
 //    la plus récente gagne, les conflits sont conservés à côté).
+//  - Si l'utilisateur connecte un serveur Note's (installé avec le guide en
+//    une commande), les mêmes échanges se font par HTTP/HTTPS avec ce serveur.
+//    Quand le serveur n'est pas connecté, la synchronisation serveur est
+//    grisée dans les réglages.
 //
 
 import Combine
@@ -21,7 +25,7 @@ import Foundation
 import SwiftUI
 import UIKit
 
-private struct NotesSyncStamp: Codable, Equatable {
+struct NotesSyncStamp: Codable, Equatable {
     var size: Int64
     var mtimeMs: Int64
 }
@@ -31,6 +35,46 @@ private struct NotesSyncManifest: Codable {
     var updated: Double = 0
     var local: [String: NotesSyncStamp] = [:]
     var remote: [String: NotesSyncStamp] = [:]
+}
+
+enum NotesServerState: Equatable {
+    case notConfigured
+    case checking
+    case connected
+    case notAuthorized
+    case unreachable
+
+    var isConnected: Bool { self == .connected }
+}
+
+private struct NotesServerManifestResponse: Decodable {
+    struct Stamp: Decodable {
+        var size: Int64
+        var mtimeMs: Int64
+    }
+    var files: [String: Stamp]
+}
+
+private struct NotesServerSyncOutcome {
+    var pushed: Int = 0
+    var pulled: Int = 0
+    var deleted: Int = 0
+    var conflicts: Int = 0
+    var errors: Int = 0
+    var lastError: String? = nil
+    var pulledAny: Bool = false
+    var connected: Bool = false
+    var notAuthorized: Bool = false
+    var authDetail: String = "Code d'accès refusé."
+    var remoteFileCount: Int = 0
+    var summary: String = "À jour"
+}
+
+private struct NotesHTTPResult {
+    var status: Int
+    var data: Data?
+    var headers: [String: String]
+    var error: String?
 }
 
 final class NotesAutoBackupManager: ObservableObject {
@@ -45,6 +89,11 @@ final class NotesAutoBackupManager: ObservableObject {
     private static let keyFolderName = "notes.sync.externalFolderName"
     private static let keyLastSync = "notes.sync.lastSyncDate"
     private static let keyLastSummary = "notes.sync.lastSummary"
+    private static let keyServerURL = "notes.server.url"
+    private static let keyServerToken = "notes.server.token"
+    private static let keyServerAutoSync = "notes.server.autoSync"
+    private static let keyServerLastSync = "notes.server.lastSync"
+    private static let keyServerLastSummary = "notes.server.lastSummary"
 
     // MARK: État publié (toujours mis à jour sur le fil principal)
 
@@ -61,9 +110,27 @@ final class NotesAutoBackupManager: ObservableObject {
     @Published private(set) var lastScanFileCount: Int = 0
     @Published private(set) var lastSyncDuration: TimeInterval = 0
 
+    // MARK: État publié du serveur
+
+    @Published var serverURL: String
+    @Published var serverToken: String
+    @Published var serverAutoSync: Bool
+    @Published private(set) var serverState: NotesServerState = .notConfigured
+    @Published private(set) var serverStateDetail: String = ""
+    @Published private(set) var serverLastSyncDate: Date?
+    @Published private(set) var serverLastSummary: String = ""
+    @Published private(set) var serverLastError: String?
+    @Published private(set) var serverIsSyncing: Bool = false
+    @Published private(set) var serverLastPushed: Int = 0
+    @Published private(set) var serverLastPulled: Int = 0
+    @Published private(set) var serverFileCount: Int = 0
+
     // MARK: Interne
 
     private let syncQueue = DispatchQueue(label: "notes.autobackup.sync", qos: .utility)
+    private let serverStateLock = NSLock()
+    private var serverConnectedCache = false
+    private var forceServerRequested = false
     private let watchQueue = DispatchQueue(label: "notes.autobackup.watch", qos: .utility)
     private var watchSources: [DispatchSourceFileSystemObject] = []
     private var debounceWork: DispatchWorkItem?
@@ -91,6 +158,19 @@ final class NotesAutoBackupManager: ObservableObject {
             lastSyncDate = Date(timeIntervalSince1970: t)
         }
         lastSummary = d.string(forKey: Self.keyLastSummary) ?? ""
+        serverURL = d.string(forKey: Self.keyServerURL) ?? ""
+        serverToken = d.string(forKey: Self.keyServerToken) ?? ""
+        if d.object(forKey: Self.keyServerAutoSync) == nil {
+            d.set(true, forKey: Self.keyServerAutoSync)
+        }
+        serverAutoSync = d.object(forKey: Self.keyServerAutoSync) as? Bool ?? true
+        if let t = d.object(forKey: Self.keyServerLastSync) as? Double, t > 0 {
+            serverLastSyncDate = Date(timeIntervalSince1970: t)
+        }
+        serverLastSummary = d.string(forKey: Self.keyServerLastSummary) ?? ""
+        if !serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            serverState = .checking
+        }
     }
 
     // MARK: Chemins
@@ -124,6 +204,9 @@ final class NotesAutoBackupManager: ObservableObject {
     func start() {
         startWatchers()
         startTimer()
+        if isServerConfigured {
+            checkServerConnection()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
             self?.noteDataChanged("démarrage")
         }
@@ -184,6 +267,153 @@ final class NotesAutoBackupManager: ObservableObject {
         syncQueue.async { [weak self] in
             self?.enqueueSync(reason: "manuel")
         }
+    }
+
+    // MARK: Serveur de synchronisation (HTTP/HTTPS)
+
+    /// Vrai si une adresse de serveur et un code d'accès sont enregistrés.
+    var isServerConfigured: Bool {
+        Self.normalizedServerBase(serverURL) != nil
+            && !serverToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Vrai seulement quand le serveur a répondu et accepté le code d'accès.
+    var isServerConnected: Bool {
+        serverState == .connected
+    }
+
+    /// Enregistre l'adresse et le code d'accès, puis teste la connexion.
+    func saveServerConfig(url: String, token: String) {
+        let trimmedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        serverURL = trimmedURL
+        serverToken = trimmedToken
+        UserDefaults.standard.set(trimmedURL, forKey: Self.keyServerURL)
+        UserDefaults.standard.set(trimmedToken, forKey: Self.keyServerToken)
+        if trimmedURL.isEmpty {
+            serverState = .notConfigured
+            serverStateDetail = ""
+            setServerConnectedCache(false)
+            return
+        }
+        checkServerConnection()
+        noteDataChanged("configuration du serveur")
+    }
+
+    func setServerAutoSync(_ enabled: Bool) {
+        serverAutoSync = enabled
+        UserDefaults.standard.set(enabled, forKey: Self.keyServerAutoSync)
+        if enabled {
+            noteDataChanged("synchronisation serveur activée")
+        }
+    }
+
+    /// Teste le serveur : /health puis /api/manifest avec le code d'accès.
+    func checkServerConnection() {
+        let rawURL = serverURL
+        let token = serverToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let base = Self.normalizedServerBase(rawURL) else {
+            DispatchQueue.main.async { [weak self] in
+                self?.serverState = .notConfigured
+                self?.serverStateDetail = ""
+                self?.setServerConnectedCache(false)
+            }
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.serverState = .checking
+            self.serverStateDetail = "Vérification de la connexion…"
+            self.setServerConnectedCache(false)
+        }
+        let normalized = base.absoluteString
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let health = self.serverHTTP(method: "GET", base: base, path: "/health", query: [], token: token, timeout: 10)
+            if let error = health.error {
+                self.finishServerCheck(.unreachable, detail: "Serveur injoignable : \(error)", normalized: nil)
+                return
+            }
+            guard health.status == 200 else {
+                self.finishServerCheck(.unreachable, detail: "Réponse inattendue du serveur (HTTP \(health.status)). Vérifie l'adresse.", normalized: nil)
+                return
+            }
+            if let data = health.data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               (obj["ok"] as? Bool) == true {
+                // Serveur Note's joignable.
+            } else {
+                self.finishServerCheck(.unreachable, detail: "Cette adresse ne répond pas comme un serveur Note's.", normalized: nil)
+                return
+            }
+            let manifest = self.serverHTTP(method: "GET", base: base, path: "/api/manifest", query: [], token: token, timeout: 15)
+            if let error = manifest.error {
+                self.finishServerCheck(.unreachable, detail: "Serveur injoignable : \(error)", normalized: nil)
+                return
+            }
+            switch manifest.status {
+            case 200:
+                self.finishServerCheck(.connected, detail: "Connecté", normalized: normalized)
+                self.noteDataChanged("serveur connecté")
+            case 401, 403:
+                let detail = token.isEmpty ? "Entre le code d'accès du serveur." : "Code d'accès refusé."
+                self.finishServerCheck(.notAuthorized, detail: detail, normalized: nil)
+            default:
+                self.finishServerCheck(.unreachable, detail: "Le serveur a répondu HTTP \(manifest.status).", normalized: nil)
+            }
+        }
+    }
+
+    private func finishServerCheck(_ state: NotesServerState, detail: String, normalized: String?) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.serverState = state
+            self.serverStateDetail = detail
+            self.setServerConnectedCache(state == .connected)
+            if let normalized, self.serverURL != normalized {
+                self.serverURL = normalized
+                UserDefaults.standard.set(normalized, forKey: Self.keyServerURL)
+            }
+        }
+    }
+
+    /// Synchronisation immédiate avec le serveur (bouton « Synchroniser avec le serveur »).
+    func syncServerNow() {
+        guard Self.normalizedServerBase(serverURL) != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.debounceWork?.cancel() }
+        syncQueue.async { [weak self] in
+            guard let self else { return }
+            self.forceServerRequested = true
+            self.enqueueSync(reason: "serveur manuel")
+        }
+    }
+
+    private func setServerConnectedCache(_ connected: Bool) {
+        serverStateLock.lock()
+        serverConnectedCache = connected
+        serverStateLock.unlock()
+    }
+
+    private func isServerConnectedCached() -> Bool {
+        serverStateLock.lock()
+        defer { serverStateLock.unlock() }
+        return serverConnectedCache
+    }
+
+    /// Normalise l'adresse du serveur : « sync.exemple.com » devient
+    /// « https://sync.exemple.com » ; enlève les « / » de fin.
+    static func normalizedServerBase(_ raw: String) -> URL? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return nil }
+        if !s.contains("://") {
+            s = "https://" + s
+        }
+        while s.hasSuffix("/") { s.removeLast() }
+        guard let url = URL(string: s),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
     }
 
     private func scheduleSync(reason: String, delay: TimeInterval) {
@@ -314,7 +544,10 @@ final class NotesAutoBackupManager: ObservableObject {
     }
 
     private func runSync(reason: String) {
-        guard enabledNow else {
+        let forceServer = forceServerRequested
+        forceServerRequested = false
+        let autoEnabled = enabledNow
+        guard autoEnabled || forceServer else {
             DispatchQueue.main.async { [weak self] in
                 self?.isSyncing = false
                 self?.progressText = ""
@@ -327,7 +560,7 @@ final class NotesAutoBackupManager: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.isSyncing = true
-            self.progressText = "Copie des modifications…"
+            self.progressText = (forceServer && !autoEnabled) ? "Synchronisation avec le serveur…" : "Copie des modifications…"
             self.lastError = nil
         }
 
@@ -361,7 +594,9 @@ final class NotesAutoBackupManager: ObservableObject {
         var deleted = 0
         var conflicts = 0
         var errors = 0
+        var pulledAny = false
 
+        if autoEnabled {
         // 1. Copie locale toujours à jour (Documents/Sauvegardes/Synchronisation).
         do {
             let result = try syncMirror(
@@ -393,7 +628,6 @@ final class NotesAutoBackupManager: ObservableObject {
         }
 
         // 3. Dossier partagé externe (iCloud Drive / Fichiers) à deux sens.
-        var pulledAny = false
         if let ext = resolveExternalFolder() {
             defer { if ext.scoped { ext.url.stopAccessingSecurityScopedResource() } }
             let destRoot = ext.url.appendingPathComponent(Self.externalSubfolderName, isDirectory: true)
@@ -411,9 +645,35 @@ final class NotesAutoBackupManager: ObservableObject {
                 lastErrorText = "Dossier partagé : \(error.localizedDescription)"
             }
         }
+        } // if autoEnabled
+
+        // 4. Serveur de synchronisation (si connecté et activé, ou demande manuelle).
+        let serverURLString = UserDefaults.standard.string(forKey: Self.keyServerURL) ?? ""
+        let serverToken = UserDefaults.standard.string(forKey: Self.keyServerToken) ?? ""
+        let serverAuto = UserDefaults.standard.object(forKey: Self.keyServerAutoSync) as? Bool ?? true
+        let serverBase = Self.normalizedServerBase(serverURLString)
+        var serverOutcome: NotesServerSyncOutcome? = nil
+        let tryServer = serverBase != nil && !serverToken.isEmpty && (forceServer || (serverAuto && isServerConnectedCached()))
+        if let serverBase, tryServer {
+            DispatchQueue.main.async { [weak self] in
+                self?.serverIsSyncing = true
+            }
+            let currentLocal = autoEnabled ? Self.scanLocalRoots() : local
+            let outcome = performServerSync(base: serverBase, token: serverToken, local: currentLocal)
+            serverOutcome = outcome
+            pushed += outcome.pushed
+            pulled += outcome.pulled
+            deleted += outcome.deleted
+            conflicts += outcome.conflicts
+            errors += outcome.errors
+            if outcome.pulledAny { pulledAny = true }
+            if let err = outcome.lastError { lastErrorText = err }
+        } else if forceServer && serverBase == nil {
+            lastErrorText = "Serveur : adresse du serveur invalide."
+        }
 
         // Les fichiers récupérés d'un autre appareil sont recopiés dans les copies locales.
-        if pulledAny {
+        if pulledAny && autoEnabled {
             let refreshed = Self.scanLocalRoots()
             lastKnownLocal = refreshed
             if let result = try? syncMirror(
@@ -448,7 +708,8 @@ final class NotesAutoBackupManager: ObservableObject {
         let errorText = lastErrorText
         let totalPushed = pushed
         let totalPulled = pulled
-        let fileCount = local.count
+        let fileCount = lastKnownLocal?.count ?? local.count
+        let serverOutcomeFinal = serverOutcome
 
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -464,11 +725,418 @@ final class NotesAutoBackupManager: ObservableObject {
             self.lastSyncDuration = duration
             UserDefaults.standard.set(end.timeIntervalSince1970, forKey: Self.keyLastSync)
             UserDefaults.standard.set(summary, forKey: Self.keyLastSummary)
+            if let outcome = serverOutcomeFinal {
+                self.serverIsSyncing = false
+                if outcome.notAuthorized {
+                    self.serverState = .notAuthorized
+                    self.serverStateDetail = outcome.authDetail
+                    self.setServerConnectedCache(false)
+                } else if outcome.connected {
+                    self.serverState = .connected
+                    self.serverStateDetail = "Connecté"
+                    self.setServerConnectedCache(true)
+                } else {
+                    self.serverState = .unreachable
+                    self.serverStateDetail = outcome.lastError ?? "Serveur injoignable."
+                    self.setServerConnectedCache(false)
+                }
+                self.serverLastSyncDate = end
+                self.serverLastSummary = outcome.summary
+                self.serverLastError = outcome.lastError
+                self.serverLastPushed = outcome.pushed
+                self.serverLastPulled = outcome.pulled
+                self.serverFileCount = outcome.remoteFileCount
+                UserDefaults.standard.set(end.timeIntervalSince1970, forKey: Self.keyServerLastSync)
+                UserDefaults.standard.set(outcome.summary, forKey: Self.keyServerLastSummary)
+            } else if self.serverIsSyncing {
+                self.serverIsSyncing = false
+            }
             if totalPulled > 0 {
                 NotificationCenter.default.post(name: Notification.Name("NotesSyncDidPullFiles"), object: nil)
             }
         }
         _ = reason
+    }
+
+    // MARK: Serveur de synchronisation — échanges HTTP
+
+    private func performServerSync(base: URL, token: String, local: [String: NotesSyncStamp]) -> NotesServerSyncOutcome {
+        var out = NotesServerSyncOutcome()
+        let fm = FileManager.default
+        let manifestURL = stateDir.appendingPathComponent("server-manifest.json")
+        let manifest = loadManifest(manifestURL) ?? NotesSyncManifest()
+
+        let res = serverHTTP(method: "GET", base: base, path: "/api/manifest", query: [], token: token, timeout: 30)
+        if let error = res.error {
+            out.lastError = "Serveur : \(error)"
+            out.errors += 1
+            return out
+        }
+        if res.status == 401 || res.status == 403 {
+            out.notAuthorized = true
+            out.lastError = token.isEmpty ? "Serveur : code d'accès manquant." : "Serveur : code d'accès refusé."
+            out.authDetail = token.isEmpty ? "Entre le code d'accès du serveur." : "Code d'accès refusé."
+            out.errors += 1
+            return out
+        }
+        guard res.status == 200, let data = res.data,
+              let decoded = try? JSONDecoder().decode(NotesServerManifestResponse.self, from: data) else {
+            out.lastError = "Serveur : réponse invalide (HTTP \(res.status))."
+            out.errors += 1
+            return out
+        }
+        out.connected = true
+        var remote: [String: NotesSyncStamp] = [:]
+        for (key, stamp) in decoded.files {
+            if Self.isExcludedKey(key) { continue }
+            guard Self.localURL(forKey: key) != nil else { continue }
+            remote[key] = NotesSyncStamp(size: stamp.size, mtimeMs: stamp.mtimeMs)
+        }
+        out.remoteFileCount = remote.count
+
+        var newLocal: [String: NotesSyncStamp] = [:]
+        var newRemote: [String: NotesSyncStamp] = [:]
+        var firstError: String? = nil
+        func noteError(_ message: String) {
+            out.errors += 1
+            if firstError == nil { firstError = message }
+        }
+
+        let keys = Set(local.keys).union(remote.keys).union(manifest.local.keys).union(manifest.remote.keys)
+        for key in keys.sorted() {
+            if Self.isExcludedKey(key) { continue }
+            let l = local[key]
+            let r = remote[key]
+            let ml = manifest.local[key]
+            let mr = manifest.remote[key]
+            let localChanged = l != ml
+            let remoteChanged = r != mr
+            if l == nil && r == nil { continue }
+
+            // Présent localement, absent du serveur.
+            if let l, r == nil {
+                if ml != nil, !localChanged, ml == l {
+                    // Supprimé sur le serveur : on supprime localement.
+                    if let url = Self.localURL(forKey: key), fm.fileExists(atPath: url.path) {
+                        do {
+                            try fm.removeItem(at: url)
+                            out.deleted += 1
+                        } catch {
+                            noteError("Serveur : suppression impossible (\(key)).")
+                        }
+                    }
+                } else {
+                    guard let source = Self.localURL(forKey: key), fm.fileExists(atPath: source.path) else { continue }
+                    if serverUploadFile(base: base, token: token, key: key, from: source, stamp: l) {
+                        out.pushed += 1
+                        newLocal[key] = l
+                        newRemote[key] = l
+                    } else {
+                        noteError("Serveur : envoi impossible (\(key)).")
+                        if let ml { newLocal[key] = ml }
+                        if let mr { newRemote[key] = mr }
+                    }
+                }
+                continue
+            }
+
+            // Absent localement, présent sur le serveur.
+            if l == nil, let r {
+                if mr != nil, !remoteChanged, mr == r {
+                    // Supprimé localement : on supprime sur le serveur.
+                    if serverDeleteFile(base: base, token: token, key: key) {
+                        out.deleted += 1
+                    } else {
+                        noteError("Serveur : suppression impossible (\(key)).")
+                    }
+                } else {
+                    guard let dest = Self.localURL(forKey: key) else { continue }
+                    let (ok, stamp) = serverDownloadFile(base: base, token: token, key: key, to: dest)
+                    if ok {
+                        out.pulled += 1
+                        out.pulledAny = true
+                        newLocal[key] = stamp ?? r
+                        newRemote[key] = r
+                    } else {
+                        noteError("Serveur : réception impossible (\(key)).")
+                        if let ml { newLocal[key] = ml }
+                        if let mr { newRemote[key] = mr }
+                    }
+                }
+                continue
+            }
+
+            guard let l, let r else { continue }
+            if l == r {
+                newLocal[key] = l
+                newRemote[key] = r
+                continue
+            }
+
+            if !localChanged && remoteChanged {
+                // Modifié sur un autre appareil : on récupère.
+                guard let dest = Self.localURL(forKey: key) else { continue }
+                let (ok, stamp) = serverDownloadFile(base: base, token: token, key: key, to: dest)
+                if ok {
+                    out.pulled += 1
+                    out.pulledAny = true
+                    newLocal[key] = stamp ?? r
+                    newRemote[key] = r
+                } else {
+                    noteError("Serveur : réception impossible (\(key)).")
+                    if let ml { newLocal[key] = ml }
+                    if let mr { newRemote[key] = mr }
+                }
+            } else if localChanged && !remoteChanged {
+                // Modifié ici : on envoie.
+                guard let source = Self.localURL(forKey: key), fm.fileExists(atPath: source.path) else { continue }
+                if serverUploadFile(base: base, token: token, key: key, from: source, stamp: l) {
+                    out.pushed += 1
+                    newLocal[key] = l
+                    newRemote[key] = l
+                } else {
+                    noteError("Serveur : envoi impossible (\(key)).")
+                    if let ml { newLocal[key] = ml }
+                    if let mr { newRemote[key] = mr }
+                }
+            } else if !localChanged && !remoteChanged {
+                // Même fichier des deux côtés avec un horodatage légèrement différent :
+                // on aligne la copie locale sur le serveur.
+                if let dest = Self.localURL(forKey: key) {
+                    let (ok, stamp) = serverDownloadFile(base: base, token: token, key: key, to: dest)
+                    if ok {
+                        newLocal[key] = stamp ?? r
+                        newRemote[key] = r
+                        continue
+                    }
+                }
+                newLocal[key] = l
+                newRemote[key] = r
+            } else {
+                // Modifié des deux côtés : la version la plus récente gagne,
+                // l'autre est conservée dans un fichier « conflit » local.
+                let conflictKey = Self.conflictKey(for: key)
+                guard let conflictURL = Self.localURL(forKey: conflictKey) else { continue }
+                if l.mtimeMs >= r.mtimeMs {
+                    guard let source = Self.localURL(forKey: key), fm.fileExists(atPath: source.path) else { continue }
+                    let (saved, _) = serverDownloadFile(base: base, token: token, key: key, to: conflictURL)
+                    if saved, serverUploadFile(base: base, token: token, key: key, from: source, stamp: l) {
+                        out.conflicts += 1
+                        out.pushed += 1
+                        newLocal[key] = l
+                        newRemote[key] = l
+                    } else {
+                        noteError("Serveur : conflit non résolu (\(key)).")
+                        if let ml { newLocal[key] = ml }
+                        if let mr { newRemote[key] = mr }
+                    }
+                } else {
+                    guard let localSource = Self.localURL(forKey: key) else { continue }
+                    let copied = (try? Self.copyFile(from: localSource, to: conflictURL)) != nil
+                    guard let dest = Self.localURL(forKey: key) else { continue }
+                    let (ok, stamp) = serverDownloadFile(base: base, token: token, key: key, to: dest)
+                    if copied && ok {
+                        out.conflicts += 1
+                        out.pulled += 1
+                        out.pulledAny = true
+                        newLocal[key] = stamp ?? r
+                        newRemote[key] = r
+                    } else {
+                        noteError("Serveur : conflit non résolu (\(key)).")
+                        if let ml { newLocal[key] = ml }
+                        if let mr { newRemote[key] = mr }
+                    }
+                }
+            }
+        }
+
+        let outManifest = NotesSyncManifest(
+            version: 1,
+            updated: Date().timeIntervalSince1970,
+            local: newLocal,
+            remote: newRemote
+        )
+        saveManifest(outManifest, to: manifestURL)
+        out.lastError = firstError
+
+        var parts: [String] = []
+        if out.pushed > 0 { parts.append("\(out.pushed) envoyé(s)") }
+        if out.pulled > 0 { parts.append("\(out.pulled) reçu(s)") }
+        if out.deleted > 0 { parts.append("\(out.deleted) supprimé(s)") }
+        if out.conflicts > 0 { parts.append("\(out.conflicts) conflit(s) conservé(s)") }
+        if out.errors > 0 { parts.append("\(out.errors) erreur(s)") }
+        out.summary = parts.isEmpty ? "À jour" : parts.joined(separator: " · ")
+        return out
+    }
+
+    private func serverHTTP(
+        method: String,
+        base: URL,
+        path: String,
+        query: [URLQueryItem],
+        token: String,
+        uploadFile: URL? = nil,
+        downloadTo: URL? = nil,
+        headers extraHeaders: [String: String] = [:],
+        timeout: TimeInterval = 60
+    ) -> NotesHTTPResult {
+        guard var comps = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
+            return NotesHTTPResult(status: 0, data: nil, headers: [:], error: "adresse invalide")
+        }
+        let basePath = comps.path
+        comps.path = (basePath == "/" ? "" : basePath) + path
+        if !query.isEmpty { comps.queryItems = query }
+        guard let url = comps.url else {
+            return NotesHTTPResult(status: 0, data: nil, headers: [:], error: "adresse invalide")
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
+        request.httpMethod = method
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Notes/\(NotesVersion.short)", forHTTPHeaderField: "User-Agent")
+        for (name, value) in extraHeaders {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = max(timeout, 600)
+        config.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let session = URLSession(configuration: config)
+        let semaphore = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var status = 0
+        var responseHeaders: [String: String] = [:]
+        var data: Data? = nil
+        var errorText: String? = nil
+
+        func handle(_ response: URLResponse?, _ error: Error?) {
+            lock.lock()
+            defer { lock.unlock() }
+            if let error {
+                errorText = Self.friendlyURLSessionError(error)
+            }
+            if let http = response as? HTTPURLResponse {
+                status = http.statusCode
+                var headers: [String: String] = [:]
+                for (k, v) in http.allHeaderFields {
+                    if let ks = k as? String, let vs = v as? String {
+                        headers[ks.lowercased()] = vs
+                    }
+                }
+                responseHeaders = headers
+            }
+            semaphore.signal()
+        }
+
+        let task: URLSessionTask
+        if let uploadFile {
+            task = session.uploadTask(with: request, fromFile: uploadFile) { _, response, error in
+                handle(response, error)
+            }
+        } else if let downloadTo {
+            task = session.downloadTask(with: request) { tempURL, response, error in
+                var errorToReport = error
+                if errorToReport == nil, let tempURL {
+                    let fm = FileManager.default
+                    do {
+                        try fm.createDirectory(at: downloadTo.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        if fm.fileExists(atPath: downloadTo.path) {
+                            try fm.removeItem(at: downloadTo)
+                        }
+                        try fm.moveItem(at: tempURL, to: downloadTo)
+                    } catch {
+                        errorToReport = error
+                    }
+                }
+                handle(response, errorToReport)
+            }
+        } else {
+            task = session.dataTask(with: request) { d, response, error in
+                lock.lock()
+                data = d
+                lock.unlock()
+                handle(response, error)
+            }
+        }
+        task.resume()
+        if semaphore.wait(timeout: .now() + timeout + 20) == .timedOut {
+            task.cancel()
+            session.invalidateAndCancel()
+            return NotesHTTPResult(status: 0, data: nil, headers: [:], error: "délai dépassé")
+        }
+        session.finishTasksAndInvalidate()
+        lock.lock()
+        defer { lock.unlock() }
+        return NotesHTTPResult(status: status, data: data, headers: responseHeaders, error: errorText)
+    }
+
+    private func serverUploadFile(base: URL, token: String, key: String, from source: URL, stamp: NotesSyncStamp) -> Bool {
+        let res = serverHTTP(
+            method: "PUT", base: base, path: "/api/file",
+            query: [URLQueryItem(name: "path", value: key)],
+            token: token, uploadFile: source,
+            headers: ["X-Notes-Mtime": String(stamp.mtimeMs)],
+            timeout: 300
+        )
+        return res.error == nil && res.status == 200
+    }
+
+    private func serverDownloadFile(base: URL, token: String, key: String, to dest: URL) -> (ok: Bool, stamp: NotesSyncStamp?) {
+        let tmp = URL(fileURLWithPath: dest.path + ".notes-server-part")
+        try? FileManager.default.removeItem(at: tmp)
+        let res = serverHTTP(
+            method: "GET", base: base, path: "/api/file",
+            query: [URLQueryItem(name: "path", value: key)],
+            token: token, downloadTo: tmp, timeout: 300
+        )
+        guard res.error == nil, res.status == 200, FileManager.default.fileExists(atPath: tmp.path) else {
+            try? FileManager.default.removeItem(at: tmp)
+            return (false, nil)
+        }
+        let fm = FileManager.default
+        if let raw = res.headers["x-notes-mtime"], let ms = Int64(raw) {
+            let date = Date(timeIntervalSince1970: Double(ms) / 1000.0)
+            try? fm.setAttributes([.modificationDate: date], ofItemAtPath: tmp.path)
+        }
+        do {
+            try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: dest.path) {
+                try fm.removeItem(at: dest)
+            }
+            try fm.moveItem(at: tmp, to: dest)
+            return (true, Self.stamp(of: dest))
+        } catch {
+            try? fm.removeItem(at: tmp)
+            return (false, nil)
+        }
+    }
+
+    private func serverDeleteFile(base: URL, token: String, key: String) -> Bool {
+        let res = serverHTTP(
+            method: "DELETE", base: base, path: "/api/file",
+            query: [URLQueryItem(name: "path", value: key)],
+            token: token, timeout: 30
+        )
+        return res.error == nil && (res.status == 200 || res.status == 204 || res.status == 404)
+    }
+
+    private static func friendlyURLSessionError(_ error: Error) -> String {
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain {
+            switch ns.code {
+            case NSURLErrorTimedOut: return "délai dépassé"
+            case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return "serveur introuvable"
+            case NSURLErrorCannotConnectToHost: return "connexion refusée"
+            case NSURLErrorNotConnectedToInternet: return "pas de connexion Internet"
+            case NSURLErrorNetworkConnectionLost: return "connexion interrompue"
+            case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted,
+                 NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateNotYetValid,
+                 NSURLErrorServerCertificateHasUnknownRoot:
+                return "connexion HTTPS impossible (certificat)"
+            default: break
+            }
+        }
+        return error.localizedDescription
     }
 
     // MARK: Copie locale (miroir à sens unique)
@@ -651,9 +1319,6 @@ final class NotesAutoBackupManager: ObservableObject {
                         pushed += 1
                         newLocal[key] = l
                         newRemote[key] = Self.stamp(of: dest) ?? l
-                        if let conf = Self.stamp(of: conflictLocal) {
-                            newLocal[Self.conflictKey(for: key)] = conf
-                        }
                     } catch {
                         errors += 1
                         errorText = Self.friendly(error)
@@ -672,9 +1337,6 @@ final class NotesAutoBackupManager: ObservableObject {
                         pulled += 1
                         newLocal[key] = Self.stamp(of: dest) ?? r
                         newRemote[key] = r
-                        if let conf = Self.stamp(of: conflictRemote) {
-                            newRemote[Self.conflictKey(for: key)] = conf
-                        }
                     } catch {
                         errors += 1
                         errorText = Self.friendly(error)

@@ -94,6 +94,7 @@ struct NotesLanguageListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
         .navigationTitle("Langue")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Redémarrer pour appliquer", isPresented: $showRestart) {

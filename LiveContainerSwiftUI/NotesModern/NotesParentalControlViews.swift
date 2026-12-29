@@ -572,7 +572,7 @@ struct NotesParentalControlView: View {
             dangerSection
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .navigationTitle("Contrôle parental")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSetupPIN) {
@@ -1135,7 +1135,7 @@ struct NotesParentalDayEditorView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .navigationTitle(NotesParentalControlManager.weekdayName(weekday))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1215,7 +1215,7 @@ struct NotesParentalAppsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher une app")
         .navigationTitle("Apps")
         .navigationBarTitleDisplayMode(.inline)
@@ -1359,7 +1359,7 @@ struct NotesParentalAppRuleView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -1422,7 +1422,7 @@ struct NotesParentalStatsView: View {
             summarySection
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .navigationTitle("Statistiques")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1624,7 +1624,7 @@ struct NotesParentalHistoryView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .notesHideScrollBackground()
+        .notesGlassSettingsPage()
         .navigationTitle("Historique")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Effacer l'historique ?", isPresented: $confirmClear) {

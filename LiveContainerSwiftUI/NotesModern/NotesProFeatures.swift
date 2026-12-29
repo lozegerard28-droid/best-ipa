@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.0"
+    static let currentFeatureVersion = "3.10.1"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,12 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification",
-                detail: "À chaque changement d'un dossier ou des données (app installée ou supprimée, données d'app, tweak, note locale, réglage), Note's copie uniquement les fichiers modifiés dans Sauvegardes › Synchronisation. Dans Réglages › Sauvegarde & synchronisation, choisis un Dossier partagé (par exemple sur iCloud Drive) pour retrouver les mêmes apps et les mêmes données sur plusieurs appareils : chaque appareil envoie ses modifications et récupère celles des autres."),
-        Feature(icon: "person.2.fill", color: .green, title: "Contrôle parental complet (100 % local)",
-                detail: "Contrôle parental complet : code parent, apps bloquées, limite de temps par app et par jour, plages horaires par jour de la semaine, heure du coucher, quota quotidien et bonus, pauses, demandes de temps supplémentaire (Demander plus de temps), écran Temps d'écran atteint, Déverrouillage parent de 15 minutes, statistiques sur 7 jours, historique et code parent demandé pour installer, supprimer, importer ou modifier les réglages."),
-        Feature(icon: "slider.horizontal.3", color: .orange, title: "Réglages repensés en sous-menus",
-                detail: "L'onglet Réglages devient un vrai menu façon app Réglages d'iOS : Apparence, Sécurité & code secret, Contrôle parental, Signature JIT-Less, Écran d'accueil, Langue, Exécution & multitâche, Débogage & Android, Comportement, Sauvegarde & synchronisation et Stockage, avec pour chaque ligne une icône, une valeur et un chevron.")
+        Feature(icon: "paintpalette.fill", color: .indigo, title: "Réglages regroupés et Liquid Glass partout",
+                detail: "Les réglages sont organisés en quatre sous-menus cohérents : Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue), Sécurité & contrôle parental, Apps & exécution et Sauvegarde, serveur & stockage. Tous les sous-menus ont le fond Liquid Glass (papier peint ambiant et listes transparentes), comme la page d'accueil des Réglages."),
+        Feature(icon: "server.rack", color: .blue, title: "Serveur de synchronisation et guide en une commande",
+                detail: "Dans Réglages › Sauvegarde, serveur & stockage, entre l'adresse et le code d'accès de ton serveur Note's. Serveur non connecté : les contrôles serveur sont grisés et le bouton « Guide d'installation serveur » donne une commande unique, interactive ou 100 % automatique, qui demande le nom de domaine, active HTTPS avec Let's Encrypt, installe le service et affiche l'adresse et le code d'accès. Une fois connecté, chaque modification est envoyée et les fichiers des autres appareils sont récupérés ; les conflits sont conservés à côté.")
     ]
 
     var body: some View {
@@ -610,6 +608,7 @@ struct NotesWhatsNewView: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
+            .background(NotesAmbientWallpaper().ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -717,6 +716,7 @@ struct NotesAdvancedSecurityView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
         .navigationTitle("Sécurité avancée")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Effacer le journal ?", isPresented: $confirmClear) {
@@ -882,6 +882,7 @@ struct NotesHomeCustomizationView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
         .navigationTitle("Écran d'accueil")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $pickingSlot) { slot in
@@ -1054,6 +1055,7 @@ struct NotesStorageCleanerView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
         .navigationTitle("Nettoyage")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { refresh() }
