@@ -164,6 +164,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.10.1",
+          "buildVersion": "310",
+          "date": "2026-12-29T13:08:00Z",
+          "localizedDescription": "**Note's 3.10.1** (310) — Réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande\n\n• Réglages regroupés : Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue), Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage. Tout ce qui va ensemble est dans le même sous-menu.\n• Liquid Glass partout : chaque sous-menu reprend le fond papier peint ambiant et les listes transparentes de la page Réglages.\n• Serveur de synchronisation : dans Réglages › Sauvegarde, serveur & stockage, entre l'adresse et le code d'accès de ton serveur Note's. Quand le serveur n'est pas connecté, les contrôles serveur sont grisés et le bouton « Guide d'installation serveur » apparaît.\n• Guide d'installation en une commande : mode interactif (le script demande nom de domaine, e-mail, activation HTTPS, port et code d'accès) ou mode 100 % automatique. Le script installe Python et le serveur, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) si un domaine est donné, crée un service qui redémarre tout seul et affiche l'adresse et le code d'accès.\n• Synchronisation serveur : une fois connecté, chaque modification est envoyée au serveur et les fichiers des autres appareils sont récupérés automatiquement ; en cas de conflit, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit » à côté.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.1.ipa",
+          "size": 108533929,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.10.0",
           "buildVersion": "309",
           "date": "2026-12-28T22:20:00Z",
@@ -704,11 +713,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.10.0",
-      "versionDate": "2026-12-28T22:20:00Z",
-      "versionDescription": "**Note's 3.10.0** (309) — Sauvegarde automatique et synchronisation partagée, contrôle parental complet (100 % local) et réglages repensés en sous-menus\n\n• Sauvegarde automatique à chaque modification : dès qu'un dossier ou une donnée change (app installée ou supprimée, données d'une app, tweak, note locale, fond d'écran, réglage), Note's copie uniquement les fichiers modifiés dans Sauvegardes › Synchronisation (visible dans Fichiers). Rien n'est envoyé sur Internet.\n• Synchronisation entre appareils : dans Réglages › Sauvegarde & synchronisation, choisis un Dossier partagé (par exemple un dossier iCloud Drive avec le même compte Apple, ou un espace Fichiers synchronisé). Chaque appareil envoie ses modifications et récupère celles des autres automatiquement ; en cas de conflit, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit ». Redémarre Note's après avoir reçu des apps d'un autre appareil.\n• Contrôle parental complet (100 % local) : code parent, activation, quota quotidien et quota du week-end, heure du coucher, plages horaires par jour de la semaine (plusieurs plages, traversée de minuit), apps bloquées, limite quotidienne et horaires propres à chaque app, demandes de temps supplémentaire (Demander plus de temps), bonus et Déverrouillage parent de 15 minutes, pause vacances, statistiques sur 7 jours, historique, Temps d'écran atteint et écran de verrouillage, code parent demandé pour installer, supprimer, importer des données ou ouvrir les réglages.\n• Réglages repensés en sous-menus : l'onglet Réglages devient un vrai menu façon app Réglages d'iOS — Apparence, Sécurité & code secret, Contrôle parental, Signature JIT-Less, Écran d'accueil, Langue, Exécution & multitâche, Débogage & Android, Comportement, Sauvegarde & synchronisation et Stockage — avec pour chaque ligne une icône, une valeur et un chevron.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.0.ipa",
-      "size": 108366293
+      "version": "3.10.1",
+      "versionDate": "2026-12-29T13:08:00Z",
+      "versionDescription": "**Note's 3.10.1** (310) — Réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande\n\n• Réglages regroupés : Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue), Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage. Tout ce qui va ensemble est dans le même sous-menu.\n• Liquid Glass partout : chaque sous-menu reprend le fond papier peint ambiant et les listes transparentes de la page Réglages.\n• Serveur de synchronisation : dans Réglages › Sauvegarde, serveur & stockage, entre l'adresse et le code d'accès de ton serveur Note's. Quand le serveur n'est pas connecté, les contrôles serveur sont grisés et le bouton « Guide d'installation serveur » apparaît.\n• Guide d'installation en une commande : mode interactif (le script demande nom de domaine, e-mail, activation HTTPS, port et code d'accès) ou mode 100 % automatique. Le script installe Python et le serveur, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) si un domaine est donné, crée un service qui redémarre tout seul et affiche l'adresse et le code d'accès.\n• Synchronisation serveur : une fois connecté, chaque modification est envoyée au serveur et les fichiers des autres appareils sont récupérés automatiquement ; en cas de conflit, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit » à côté.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.1.ipa",
+      "size": 108533929
     },
     {
       "name": "Note's 2",
@@ -720,12 +729,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.0",
-      "versionDate": "2026-12-28T22:20:00Z",
-      "versionDescription": "**Note's 2 3.10.0** (309) — sauvegarde automatique à chaque modification avec synchronisation partagée entre appareils, contrôle parental complet 100 % local et réglages en sous-menus façon iOS. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.0.ipa",
-      "size": 108349644,
+      "version": "3.10.1",
+      "versionDate": "2026-12-29T13:08:00Z",
+      "versionDescription": "**Note's 2 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.1.ipa",
+      "size": 108517281,
       "versions": [
+        {
+          "version": "3.10.1",
+          "buildVersion": "310",
+          "date": "2026-12-29T13:08:00Z",
+          "localizedDescription": "**Note's 2 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.1.ipa",
+          "size": 108517281,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.0",
           "buildVersion": "309",
@@ -1026,12 +1044,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.0",
-      "versionDate": "2026-12-28T22:20:00Z",
-      "versionDescription": "**Note's 3 3.10.0** (309) — sauvegarde automatique à chaque modification avec synchronisation partagée entre appareils, contrôle parental complet 100 % local et réglages en sous-menus façon iOS. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.0.ipa",
-      "size": 108349542,
+      "version": "3.10.1",
+      "versionDate": "2026-12-29T13:08:00Z",
+      "versionDescription": "**Note's 3 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.1.ipa",
+      "size": 108517230,
       "versions": [
+        {
+          "version": "3.10.1",
+          "buildVersion": "310",
+          "date": "2026-12-29T13:08:00Z",
+          "localizedDescription": "**Note's 3 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.1.ipa",
+          "size": 108517230,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.0",
           "buildVersion": "309",
