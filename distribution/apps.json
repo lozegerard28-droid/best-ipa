@@ -164,6 +164,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.10.2",
+          "buildVersion": "311",
+          "date": "2026-12-29T21:54:00Z",
+          "localizedDescription": "**Note's 3.10.2** (311) — Réglages plus sobres (sans les 4 aperçus) et moteur JIT intégré (Note's), sans app externe\n\n• Page Réglages allégée : les quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) n'affichent plus d'aperçu à droite (Automatique, Sans code, StikDebug, Synchronisation…) : il reste le nom et le chevron.\n• Moteur JIT intégré (Note's) : dans Réglages › Apps & exécution › Exécution & multitâche, choisis « Moteur intégré (Note's) » pour que Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app externe. L'appairage et le VPN Note's (boucle locale) sont requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android).\n• Le moteur intégré est le choix par défaut quand aucun moteur n'a encore été choisi ; les moteurs externes restent disponibles (StikDebug, SideStore, StosDebug, SideJITServer…).\n• Le JIT est activé par l'aide intégrée JITHelper avant le lancement de l'app ; quand il est prêt, l'app se lance tout de suite, sans appuyer sur « Lancer maintenant ».",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.2.ipa",
+          "size": 108533245,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.10.1",
           "buildVersion": "310",
           "date": "2026-12-29T13:08:00Z",
@@ -713,11 +722,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.10.1",
-      "versionDate": "2026-12-29T13:08:00Z",
-      "versionDescription": "**Note's 3.10.1** (310) — Réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande\n\n• Réglages regroupés : Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue), Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage. Tout ce qui va ensemble est dans le même sous-menu.\n• Liquid Glass partout : chaque sous-menu reprend le fond papier peint ambiant et les listes transparentes de la page Réglages.\n• Serveur de synchronisation : dans Réglages › Sauvegarde, serveur & stockage, entre l'adresse et le code d'accès de ton serveur Note's. Quand le serveur n'est pas connecté, les contrôles serveur sont grisés et le bouton « Guide d'installation serveur » apparaît.\n• Guide d'installation en une commande : mode interactif (le script demande nom de domaine, e-mail, activation HTTPS, port et code d'accès) ou mode 100 % automatique. Le script installe Python et le serveur, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) si un domaine est donné, crée un service qui redémarre tout seul et affiche l'adresse et le code d'accès.\n• Synchronisation serveur : une fois connecté, chaque modification est envoyée au serveur et les fichiers des autres appareils sont récupérés automatiquement ; en cas de conflit, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit » à côté.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.1.ipa",
-      "size": 108533929
+      "version": "3.10.2",
+      "versionDate": "2026-12-29T21:54:00Z",
+      "versionDescription": "**Note's 3.10.2** (311) — Réglages plus sobres (sans les 4 aperçus) et moteur JIT intégré (Note's), sans app externe\n\n• Page Réglages allégée : les quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) n'affichent plus d'aperçu à droite (Automatique, Sans code, StikDebug, Synchronisation…) : il reste le nom et le chevron.\n• Moteur JIT intégré (Note's) : dans Réglages › Apps & exécution › Exécution & multitâche, choisis « Moteur intégré (Note's) » pour que Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app externe. L'appairage et le VPN Note's (boucle locale) sont requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android).\n• Le moteur intégré est le choix par défaut quand aucun moteur n'a encore été choisi ; les moteurs externes restent disponibles (StikDebug, SideStore, StosDebug, SideJITServer…).\n• Le JIT est activé par l'aide intégrée JITHelper avant le lancement de l'app ; quand il est prêt, l'app se lance tout de suite, sans appuyer sur « Lancer maintenant ».",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.2.ipa",
+      "size": 108533245
     },
     {
       "name": "Note's 2",
@@ -729,12 +738,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.1",
-      "versionDate": "2026-12-29T13:08:00Z",
-      "versionDescription": "**Note's 2 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.1.ipa",
-      "size": 108517281,
+      "version": "3.10.2",
+      "versionDate": "2026-12-29T21:54:00Z",
+      "versionDescription": "**Note's 2 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.2.ipa",
+      "size": 108516644,
       "versions": [
+        {
+          "version": "3.10.2",
+          "buildVersion": "311",
+          "date": "2026-12-29T21:54:00Z",
+          "localizedDescription": "**Note's 2 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.2.ipa",
+          "size": 108516644,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.1",
           "buildVersion": "310",
@@ -1044,12 +1062,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.1",
-      "versionDate": "2026-12-29T13:08:00Z",
-      "versionDescription": "**Note's 3 3.10.1** (310) — réglages regroupés en 4 sous-menus avec Liquid Glass partout, serveur de synchronisation et guide d'installation en une commande. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.1.ipa",
-      "size": 108517230,
+      "version": "3.10.2",
+      "versionDate": "2026-12-29T21:54:00Z",
+      "versionDescription": "**Note's 3 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.2.ipa",
+      "size": 108516487,
       "versions": [
+        {
+          "version": "3.10.2",
+          "buildVersion": "311",
+          "date": "2026-12-29T21:54:00Z",
+          "localizedDescription": "**Note's 3 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.2.ipa",
+          "size": 108516487,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.1",
           "buildVersion": "310",
