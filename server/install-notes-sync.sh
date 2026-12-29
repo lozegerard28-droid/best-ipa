@@ -7,11 +7,13 @@
 #
 #   100 % automatique :
 #     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
-#       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token SECRET
+#       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 #
-# Le script installe le serveur (Python 3, sans dépendance externe), le service
-# systemd « notes-sync », et — si un nom de domaine est fourni avec HTTPS —
-# Caddy pour le certificat Let's Encrypt automatique. Il est idempotent.
+# Le script installe le serveur (Python 3, sans dépendance externe), un
+# utilisateur système dédié, le service systemd isolé « notes-sync » (activé
+# au démarrage, redémarrage automatique) et — si un nom de domaine est fourni
+# avec HTTPS — Caddy pour le certificat Let's Encrypt automatique. Il est
+# idempotent.
 #
 set -euo pipefail
 
@@ -49,7 +51,8 @@ Options :
   --https                Active HTTPS avec certificat Let's Encrypt automatique (Caddy).
   --no-https             Désactive HTTPS (HTTP simple sur le port choisi).
   --port <port>          Port interne du serveur (défaut : 8787).
-  --token <code>         Code d'accès (défaut : 32 caractères hexadécimaux aléatoires).
+  --token <code>         Code d'accès : 16 caractères minimum (lettres, chiffres, . _ -).
+                         Défaut : 32 caractères hexadécimaux aléatoires.
   --data-dir <dossier>   Dossier des fichiers (défaut : /var/lib/notes-sync).
   --install-dir <dossier> Programme installé (défaut : /opt/notes-sync).
   --config <fichier>     Fichier de configuration (défaut : /etc/notes-sync/config.json).
@@ -65,11 +68,11 @@ Exemples :
 
   Automatique avec domaine et HTTPS :
     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
-      | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token MONCODE
+      | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 
   Automatique sans domaine (HTTP sur le port 8787) :
     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
-      | sudo bash -s -- --auto --no-https --port 8787 --token MONCODE
+      | sudo bash -s -- --auto --no-https --port 8787 --token 0123456789abcdef0123456789abcdef
 EOF
 }
 
@@ -143,6 +146,14 @@ valid_port() {
     local p="$1"
     [[ "$p" =~ ^[0-9]+$ ]] || return 1
     [ "$p" -ge 1 ] && [ "$p" -le 65535 ]
+}
+
+valid_token() {
+    local t="$1"
+    [ -n "$t" ] || return 1
+    [ "${#t}" -ge 16 ] || return 1
+    [ "${#t}" -le 128 ] || return 1
+    [[ "$t" =~ ^[A-Za-z0-9._-]+$ ]]
 }
 
 check_no_newline() {
@@ -228,6 +239,7 @@ valid_email "$EMAIL" || die "adresse e-mail invalide : $EMAIL"
 valid_port "$PORT" || die "port invalide : $PORT (attendu 1-65535)"
 [ -n "$TOKEN" ] || die "code d'accès vide"
 check_no_newline "$TOKEN" || die "le code d'accès ne doit pas contenir de retour à la ligne"
+valid_token "$TOKEN" || die "code d'accès invalide : au moins 16 caractères, lettres, chiffres, points, tirets et tirets bas uniquement"
 [ -n "$DATA_DIR" ] && [ -n "$INSTALL_DIR" ] && [ -n "$CONFIG_PATH" ] || die "chemins vides interdits"
 for p in "$DATA_DIR" "$INSTALL_DIR" "$CONFIG_PATH"; do
     check_no_newline "$p" || die "chemin invalide"
@@ -295,6 +307,8 @@ case "$SERVER_SOURCE" in
         ;;
 esac
 head -n 1 "$TMP_SERVER" | grep -q "python3" || die "le fichier serveur téléchargé est invalide"
+"$PYTHON_BIN" -m py_compile "$TMP_SERVER" || die "le fichier serveur téléchargé ne compile pas"
+rm -rf "${INSTALL_DIR}/__pycache__" 2>/dev/null || true
 mv "$TMP_SERVER" "$SERVER_DEST"
 chmod 755 "$SERVER_DEST"
 
@@ -316,6 +330,36 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.chmod(tmp, 0o600)
 os.replace(tmp, config_path)
 PYEOF
+
+# --- Utilisateur système dédié et permissions -----------------------------
+
+SERVICE_USER=""
+if command -v useradd >/dev/null 2>&1; then
+    if ! id -u notes-sync >/dev/null 2>&1; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin notes-sync >/dev/null 2>&1 \
+            || useradd -r -M -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
+    fi
+elif command -v adduser >/dev/null 2>&1; then
+    if ! id -u notes-sync >/dev/null 2>&1; then
+        adduser --system --no-create-home --shell /dev/null notes-sync >/dev/null 2>&1 \
+            || adduser -S -D -H -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
+    fi
+fi
+SERVICE_GROUP=""
+if id -u notes-sync >/dev/null 2>&1; then
+    SERVICE_USER="notes-sync"
+    SERVICE_GROUP="$(id -gn "$SERVICE_USER" 2>/dev/null || echo "$SERVICE_USER")"
+    chown -R "$SERVICE_USER":"$SERVICE_GROUP" "$DATA_DIR" || warn "chown des données impossible"
+    chmod 700 "$DATA_DIR"
+    chown root:"$SERVICE_GROUP" "$CONFIG_PATH" 2>/dev/null || true
+    chmod 640 "$CONFIG_PATH"
+else
+    chmod 600 "$CONFIG_PATH"
+    chmod 700 "$DATA_DIR"
+    warn "utilisateur système notes-sync indisponible : le service tournera en root (configuration protégée en 600)."
+fi
+chmod 755 "$INSTALL_DIR"
+chmod 755 "$SERVER_DEST"
 
 # --- Détection systemd -----------------------------------------------------
 
@@ -408,25 +452,58 @@ fi
 # --- Service notes-sync ----------------------------------------------------
 
 SYSTEMD_DIR="/etc/systemd/system"
+AUTO_START_DESC="non activé"
 if [ "$USE_SYSTEMD" -eq 1 ]; then
     mkdir -p "$SYSTEMD_DIR"
+    SERVICE_USER_LINES=""
+    if [ -n "$SERVICE_USER" ]; then
+        SERVICE_USER_LINES="User=${SERVICE_USER}
+Group=${SERVICE_GROUP}
+"
+    fi
     cat > "${SYSTEMD_DIR}/notes-sync.service" <<EOF
 [Unit]
 Description=Note's sync server
-After=network-online.target
 Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=${PYTHON_BIN} ${SERVER_DEST} --config ${CONFIG_PATH}
+${SERVICE_USER_LINES}ExecStart=${PYTHON_BIN} ${SERVER_DEST} --config ${CONFIG_PATH}
+Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+ReadWritePaths=${DATA_DIR}
 
 [Install]
 WantedBy=multi-user.target
 EOF
     systemctl daemon-reload
-    systemctl enable notes-sync.service >/dev/null 2>&1 || true
+    if systemctl enable notes-sync.service >/dev/null 2>&1; then
+        AUTO_START_DESC="activé (systemd : notes-sync.service)"
+    else
+        warn "activation au démarrage de notes-sync.service impossible (systemctl enable)."
+    fi
     systemctl restart notes-sync.service || die "démarrage du service notes-sync impossible (systemctl status notes-sync)"
 else
     PID_FILE="${INSTALL_DIR}/notes_sync.pid"
@@ -442,6 +519,13 @@ else
     nohup "$PYTHON_BIN" "$SERVER_DEST" --config "$CONFIG_PATH" \
         > "${INSTALL_DIR}/notes-sync.log" 2>&1 &
     echo $! > "$PID_FILE"
+    CRON_FILE="/etc/cron.d/notes-sync"
+    if [ -d /etc/cron.d ]; then
+        printf '@reboot root %s %s --config %s >> %s/notes-sync.log 2>&1 &\n' \
+            "$PYTHON_BIN" "$SERVER_DEST" "$CONFIG_PATH" "$INSTALL_DIR" > "$CRON_FILE" 2>/dev/null || true
+        chmod 644 "$CRON_FILE" 2>/dev/null || true
+        AUTO_START_DESC="activé (cron @reboot, systemd absent)"
+    fi
 fi
 
 # Attend que le serveur réponde.
@@ -478,12 +562,16 @@ Type=simple
 ExecStart=${CADDY_BIN} run --config ${CADDYFILE} --adapter caddyfile
 Restart=always
 RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
 
 [Install]
 WantedBy=multi-user.target
 EOF
         systemctl daemon-reload
-        systemctl enable notes-sync-caddy.service >/dev/null 2>&1 || true
+        systemctl enable notes-sync-caddy.service >/dev/null 2>&1 || warn "activation au démarrage de notes-sync-caddy.service impossible."
         systemctl restart notes-sync-caddy.service || die "démarrage de Caddy impossible (systemctl status notes-sync-caddy)"
     else
         CADDY_PID_FILE="${INSTALL_DIR}/caddy.pid"
@@ -540,6 +628,13 @@ else
     say " Sécurité           : HTTP (aucun chiffrement). Pour HTTPS : relance avec --domain <domaine> --https."
     say " Vérification       : curl -fsS http://127.0.0.1:${PORT}/health"
 fi
+if [ -n "$SERVICE_USER" ]; then
+    say " Service isolé      : utilisateur système ${SERVICE_USER}, données privées (700)"
+else
+    say " Service isolé      : utilisateur dédié indisponible (service en root)"
+fi
+say " Durcissement       : en-têtes de sécurité, essais de code limités (10/min puis blocage 5 min), envoi max 8 Gio, réserve disque 256 Mio"
+say " Démarrage auto     : ${AUTO_START_DESC}"
 if [ "$USE_SYSTEMD" -eq 1 ]; then
     say " Service            : systemctl status notes-sync"
     if [ "$HTTPS" = "1" ]; then
@@ -552,8 +647,9 @@ fi
 say " Fichiers           : ${DATA_DIR}"
 say " Configuration      : ${CONFIG_PATH}"
 say "--------------------------------------------------------------"
-say " Dans Note's : Réglages › Sauvegarde, serveur & stockage › Serveur de synchronisation"
+say " Dans Note's : Réglages › Sauvegarde, serveur & stockage › Connexion & synchronisation"
 say " Entre l'adresse du serveur et le code d'accès ci-dessus, puis appuie sur « Tester la connexion »."
+say " La sauvegarde reste grisée tant que le serveur n'est pas connecté."
 if [ "$HTTPS" = "1" ]; then
     say " Si le certificat n'est pas encore prêt, attends quelques secondes puis relance le test."
 fi

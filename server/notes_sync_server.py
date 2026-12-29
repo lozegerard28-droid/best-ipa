@@ -15,6 +15,10 @@ Points d'entrée :
 
 Toutes les routes /api/* exigent « Authorization: Bearer <code> » ou
 « X-Notes-Token: <code> ».
+
+Durcissement : en-têtes de sécurité, limitation des essais de code par IP,
+taille maximale par fichier, réserve d'espace disque, permissions privées
+(umask 077) et service systemd isolé (voir install-notes-sync.sh).
 """
 
 import argparse
@@ -22,6 +26,7 @@ import hmac
 import json
 import os
 import re
+import shutil
 import signal
 import sys
 import tempfile
@@ -34,6 +39,21 @@ SERVICE_NAME = "notes-sync"
 PROTOCOL_VERSION = 1
 CHUNK_SIZE = 1024 * 1024
 MAX_KEY_LENGTH = 1024
+MAX_FILE_BYTES = 8 * 1024 * 1024 * 1024   # 8 Gio par fichier
+MIN_FREE_BYTES = 256 * 1024 * 1024        # réserve d'espace disque
+AUTH_FAILURE_LIMIT = 10                   # essais ratés autorisés…
+AUTH_FAILURE_WINDOW = 60.0                # …par fenêtre de 60 secondes
+AUTH_LOCKOUT_SECONDS = 300.0              # puis blocage temporaire de 5 minutes
+SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"),
+)
+
+
+class InsufficientStorage(Exception):
+    """Espace disque insuffisant pour accepter un envoi."""
 
 DEFAULT_CONFIG = "/etc/notes-sync/config.json"
 DEFAULTS = {
@@ -82,6 +102,12 @@ def load_config(path, overrides):
     cfg["host"] = str(cfg.get("host") or DEFAULTS["host"])
     if not cfg["token"]:
         sys.stderr.write("notes-sync: aucun code d'accès (token) configuré\n")
+        sys.exit(2)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in cfg["token"]):
+        sys.stderr.write("notes-sync: code d'accès invalide (caractère de contrôle)\n")
+        sys.exit(2)
+    if len(cfg["token"]) > 512:
+        sys.stderr.write("notes-sync: code d'accès trop long (512 caractères maximum)\n")
         sys.exit(2)
     return cfg
 
@@ -270,11 +296,19 @@ class FileStore:
         path = self.local_path(key)
         if path is None:
             return None
+        if length < 0 or length > MAX_FILE_BYTES:
+            raise InsufficientStorage()
         parent = os.path.dirname(path)
         os.makedirs(parent, exist_ok=True)
         # Vérifie à nouveau après création des dossiers (symlinks éventuels).
         if self.local_path(key) is None:
             return None
+        try:
+            free = shutil.disk_usage(parent).free
+        except OSError:
+            free = None
+        if free is not None and free - length < MIN_FREE_BYTES:
+            raise InsufficientStorage()
         fd, tmp = tempfile.mkstemp(prefix=".notes-tmp-", dir=parent)
         remaining = length
         try:
@@ -325,19 +359,75 @@ class FileStore:
             return removed
 
 
+class AuthLimiter:
+    """Limite les essais de code d'accès par adresse IP."""
+
+    def __init__(self, limit=AUTH_FAILURE_LIMIT, window=AUTH_FAILURE_WINDOW, lockout=AUTH_LOCKOUT_SECONDS):
+        self.limit = limit
+        self.window = window
+        self.lockout = lockout
+        self.lock = threading.Lock()
+        self.failures = {}
+        self.locked_until = {}
+
+    def _prune_locked(self, ip, now):
+        times = self.failures.get(ip)
+        if not times:
+            return
+        cutoff = now - self.window
+        kept = [t for t in times if t >= cutoff]
+        if kept:
+            self.failures[ip] = kept
+        else:
+            self.failures.pop(ip, None)
+
+    def retry_after(self, ip):
+        now = time.monotonic()
+        with self.lock:
+            until = self.locked_until.get(ip, 0.0)
+            if until > now:
+                return max(1, int(until - now + 0.999))
+            if until:
+                self.locked_until.pop(ip, None)
+            self._prune_locked(ip, now)
+            return 0
+
+    def record_failure(self, ip):
+        """Enregistre un échec ; renvoie True si l'adresse vient d'être bloquée."""
+        now = time.monotonic()
+        with self.lock:
+            self._prune_locked(ip, now)
+            times = self.failures.setdefault(ip, [])
+            times.append(now)
+            if len(times) >= self.limit:
+                self.locked_until[ip] = now + self.lockout
+                self.failures[ip] = []
+                return True
+        return False
+
+    def record_success(self, ip):
+        with self.lock:
+            self.failures.pop(ip, None)
+            self.locked_until.pop(ip, None)
+
+
 class SyncHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128
 
     def __init__(self, address, handler, store, token):
         self.store = store
         self.token = token
+        self.limiter = AuthLimiter()
         super().__init__(address, handler)
 
 
 class SyncHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "NotesSync/1"
+    server_version = "NotesSync/2"
+    sys_version = ""
+    timeout = 60  # protège contre les connexions bloquées (slowloris)
 
     # Journal minimal.
     def log_message(self, fmt, *args):
@@ -345,13 +435,20 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     # --- Utilitaires ---
 
+    def _send_security_headers(self):
+        for name, value in SECURITY_HEADERS:
+            self.send_header(name, value)
+        self.send_header("Cache-Control", "no-store")
+        if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
     def _send_json(self, status, payload, extra_headers=None, close=False):
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         try:
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self._send_security_headers()
             if extra_headers:
                 for name, value in extra_headers.items():
                     self.send_header(name, value)
@@ -385,11 +482,36 @@ class SyncHandler(BaseHTTPRequestHandler):
         except Exception:
             return False
 
+    def _client_ip(self):
+        ip = self.client_address[0] if self.client_address else ""
+        # Derrière Caddy (écoute sur 127.0.0.1), l'adresse réelle est dans X-Forwarded-For.
+        if ip in ("127.0.0.1", "::1"):
+            forwarded = self.headers.get("X-Forwarded-For", "")
+            if forwarded:
+                first = forwarded.split(",")[0].strip()
+                if first:
+                    ip = first
+        return ip or "inconnue"
+
     def _require_auth(self):
-        if self._authorized():
-            return True
-        # Ferme la connexion si un corps n'a pas été lu (évite de corrompre keep-alive).
+        ip = self._client_ip()
+        limiter = self.server.limiter
+        retry = limiter.retry_after(ip)
         close = self.command in ("PUT", "POST", "PATCH")
+        if retry > 0:
+            sys.stderr.write("[notes-sync] trop d'essais depuis %s — nouveau essai dans %ds\n" % (ip, retry))
+            sys.stderr.flush()
+            self._send_json(429, {"ok": False, "error": "too many attempts"},
+                            extra_headers={"Retry-After": str(retry)}, close=close)
+            return False
+        if self._authorized():
+            limiter.record_success(ip)
+            return True
+        locked = limiter.record_failure(ip)
+        sys.stderr.write("[notes-sync] code d'accès refusé depuis %s%s\n" % (
+            ip, " — essais bloqués temporairement" if locked else ""))
+        sys.stderr.flush()
+        # Ferme la connexion si un corps n'a pas été lu (évite de corrompre keep-alive).
         self._send_error_json(401, "unauthorized", close=close)
         return False
 
@@ -448,7 +570,7 @@ class SyncHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("Content-Length", str(meta["size"]))
                 self.send_header("X-Notes-Mtime", str(meta["mtimeMs"]))
-                self.send_header("Cache-Control", "no-store")
+                self._send_security_headers()
                 self.end_headers()
                 try:
                     while True:
@@ -468,6 +590,7 @@ class SyncHandler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self._send_security_headers()
             self.end_headers()
             return
         self._send_error_json(404, "not found")
@@ -492,8 +615,8 @@ class SyncHandler(BaseHTTPRequestHandler):
         except Exception:
             self._send_error_json(400, "invalid length", close=True)
             return
-        if length < 0 or length > (8 * 1024 * 1024 * 1024):
-            self._send_error_json(400, "invalid length", close=True)
+        if length < 0 or length > MAX_FILE_BYTES:
+            self._send_json(413, {"ok": False, "error": "file too large"}, close=True)
             return
         mtime_header = self.headers.get("X-Notes-Mtime")
         if mtime_header is None or mtime_header == "":
@@ -509,6 +632,9 @@ class SyncHandler(BaseHTTPRequestHandler):
                 return
         try:
             result = self.server.store.store(key, length, mtime_ms, self.rfile)
+        except InsufficientStorage:
+            self._send_error_json(507, "insufficient storage", close=True)
+            return
         except IOError:
             self._send_error_json(400, "incomplete body", close=True)
             return
@@ -536,10 +662,20 @@ class SyncHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_POST(self):
-        self._send_error_json(404, "not found", close=True)
+        self._send_json(405, {"ok": False, "error": "method not allowed"},
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
+
+    def do_PATCH(self):
+        self._send_json(405, {"ok": False, "error": "method not allowed"},
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
+
+    def do_OPTIONS(self):
+        self._send_json(405, {"ok": False, "error": "method not allowed"},
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
 
 
 def main():
+    os.umask(0o077)
     parser = argparse.ArgumentParser(description="Note's sync server")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="chemin du fichier config.json")
     parser.add_argument("--host", default=None, help="adresse d'écoute")
@@ -555,6 +691,14 @@ def main():
         "dataDir": args.data_dir,
     }
     cfg = load_config(args.config, overrides)
+    if len(cfg["token"]) < 16:
+        sys.stderr.write("notes-sync: attention — code d'accès court (%d caractères) : utilise au moins 16 caractères\n" % len(cfg["token"]))
+    try:
+        mode = os.stat(args.config).st_mode
+        if mode & 0o077:
+            sys.stderr.write("notes-sync: attention — %s est lisible par d'autres utilisateurs (chmod 600 recommandé)\n" % args.config)
+    except OSError:
+        pass
     store = FileStore(cfg["dataDir"])
     try:
         httpd = SyncHTTPServer((cfg["host"], cfg["port"]), SyncHandler, store, cfg["token"])

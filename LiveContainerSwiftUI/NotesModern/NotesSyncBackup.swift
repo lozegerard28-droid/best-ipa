@@ -3,25 +3,23 @@
 //  Note's
 //
 //  Sauvegarde automatique à chaque modification du dossier ou des données,
-//  avec synchronisation partagée entre plusieurs appareils.
+//  synchronisée uniquement par le serveur Note's (HTTP/HTTPS).
 //
 //  - À chaque changement (fichier ajouté, modifié ou supprimé dans Documents,
-//    le dossier partagé ou Application Support), une copie incrémentale est
-//    mise à jour dans « Documents/Sauvegardes/Synchronisation » (visible dans
-//    Fichiers) et dans le dossier partagé entre les variantes Note's.
-//  - Si l'utilisateur choisit un dossier partagé (par exemple un dossier
-//    iCloud Drive visible sur plusieurs appareils, ou un dossier Fichiers
-//    synchronisé), les changements y sont envoyés et ceux venus des autres
-//    appareils sont récupérés automatiquement (fusion à deux sens, la version
-//    la plus récente gagne, les conflits sont conservés à côté).
-//  - Si l'utilisateur connecte un serveur Note's (installé avec le guide en
-//    une commande), les mêmes échanges se font par HTTP/HTTPS avec ce serveur.
-//    Quand le serveur n'est pas connecté, la synchronisation serveur est
-//    grisée dans les réglages.
+//    le dossier partagé entre les variantes Note's ou Application Support),
+//    une copie locale incrémentale est mise à jour dans
+//    « Documents/Sauvegardes/Synchronisation » (visible dans Fichiers).
+//  - La sauvegarde passe par le serveur Note's (installé avec le guide en une
+//    commande). Tant que le serveur n'est pas connecté, la sauvegarde est
+//    grisée dans les réglages et aucun échange n'a lieu.
+//  - La synchronisation iCloud par dossier partagé est retirée : tout passe
+//    par le serveur Note's. Le code d'accès du serveur est gardé dans le
+//    trousseau de l'iPhone (migré depuis les anciens réglages en clair).
 //
 
 import Combine
 import Foundation
+import Security
 import SwiftUI
 import UIKit
 
@@ -94,6 +92,8 @@ final class NotesAutoBackupManager: ObservableObject {
     private static let keyServerAutoSync = "notes.server.autoSync"
     private static let keyServerLastSync = "notes.server.lastSync"
     private static let keyServerLastSummary = "notes.server.lastSummary"
+    private static let keychainService = "com.anonymousdev-1.notes.sync"
+    private static let keychainAccount = "serverToken"
 
     // MARK: État publié (toujours mis à jour sur le fil principal)
 
@@ -153,13 +153,17 @@ final class NotesAutoBackupManager: ObservableObject {
             d.set(true, forKey: Self.keyEnabled)
         }
         isEnabled = d.object(forKey: Self.keyEnabled) as? Bool ?? true
-        externalFolderName = d.string(forKey: Self.keyFolderName)
+        // La synchronisation iCloud par dossier partagé est retirée : on efface
+        // l'ancien marqueur pour ne plus jamais accéder à ce dossier.
+        d.removeObject(forKey: Self.keyBookmark)
+        d.removeObject(forKey: Self.keyFolderName)
+        externalFolderName = nil
         if let t = d.object(forKey: Self.keyLastSync) as? Double, t > 0 {
             lastSyncDate = Date(timeIntervalSince1970: t)
         }
         lastSummary = d.string(forKey: Self.keyLastSummary) ?? ""
         serverURL = d.string(forKey: Self.keyServerURL) ?? ""
-        serverToken = d.string(forKey: Self.keyServerToken) ?? ""
+        serverToken = Self.loadStoredServerToken(defaults: d)
         if d.object(forKey: Self.keyServerAutoSync) == nil {
             d.set(true, forKey: Self.keyServerAutoSync)
         }
@@ -256,16 +260,18 @@ final class NotesAutoBackupManager: ObservableObject {
             return
         }
         pendingChanges = true
-        guard enabledNow else { return }
+        guard enabledNow, isServerConnectedCached() else { return }
         scheduleSync(reason: reason, delay: 4.0)
     }
 
     /// Synchronisation immédiate (bouton « Synchroniser maintenant »).
     func syncNow() {
-        guard enabledNow else { return }
+        guard enabledNow, isServerConnectedCached() else { return }
         DispatchQueue.main.async { [weak self] in self?.debounceWork?.cancel() }
         syncQueue.async { [weak self] in
-            self?.enqueueSync(reason: "manuel")
+            guard let self else { return }
+            self.forceServerRequested = true
+            self.enqueueSync(reason: "manuel")
         }
     }
 
@@ -289,7 +295,8 @@ final class NotesAutoBackupManager: ObservableObject {
         serverURL = trimmedURL
         serverToken = trimmedToken
         UserDefaults.standard.set(trimmedURL, forKey: Self.keyServerURL)
-        UserDefaults.standard.set(trimmedToken, forKey: Self.keyServerToken)
+        Self.saveServerToken(trimmedToken)
+        UserDefaults.standard.removeObject(forKey: Self.keyServerToken)
         if trimmedURL.isEmpty {
             serverState = .notConfigured
             serverStateDetail = ""
@@ -416,10 +423,71 @@ final class NotesAutoBackupManager: ObservableObject {
         return url
     }
 
+    // MARK: - Trousseau (code d'accès du serveur)
+
+    private static func keychainQuery() -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: keychainAccount
+        ]
+    }
+
+    /// Lit le code d'accès dans le trousseau ; migre une seule fois l'ancienne
+    /// valeur stockée en clair dans les réglages.
+    private static func loadStoredServerToken(defaults: UserDefaults) -> String {
+        var query = keychainQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+           let data = item as? Data,
+           let token = String(data: data, encoding: .utf8) {
+            if defaults.object(forKey: keyServerToken) != nil {
+                defaults.removeObject(forKey: keyServerToken)
+            }
+            return token
+        }
+        if let legacy = defaults.string(forKey: keyServerToken), !legacy.isEmpty {
+            saveServerToken(legacy)
+            defaults.removeObject(forKey: keyServerToken)
+            return legacy
+        }
+        return ""
+    }
+
+    private static func saveServerToken(_ token: String) {
+        let query = keychainQuery()
+        if token.isEmpty {
+            SecItemDelete(query as CFDictionary)
+            return
+        }
+        let data = Data(token.utf8)
+        let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+
+    /// Lecture du code d'accès depuis le trousseau (fil de synchronisation).
+    private static func storedServerToken() -> String {
+        var query = keychainQuery()
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data,
+              let token = String(data: data, encoding: .utf8) else { return "" }
+        return token
+    }
+
     private func scheduleSync(reason: String, delay: TimeInterval) {
-        guard enabledNow else { return }
+        guard enabledNow, isServerConnectedCached() else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.enabledNow else { return }
+            guard let self, self.enabledNow, self.isServerConnectedCached() else { return }
             self.debounceWork?.cancel()
             let work = DispatchWorkItem { [weak self] in
                 self?.enqueueSync(reason: reason)
@@ -434,7 +502,7 @@ final class NotesAutoBackupManager: ObservableObject {
     func checkForChanges() {
         guard enabledNow, !isRunningSync else { return }
         syncQueue.async { [weak self] in
-            guard let self, !self.isRunningSync, self.enabledNow else { return }
+            guard let self, !self.isRunningSync, self.enabledNow, self.isServerConnectedCached() else { return }
             let local = Self.scanLocalRoots()
             if let last = self.lastKnownLocal, last == local { return }
             self.scheduleSync(reason: "surveillance", delay: 0.5)
@@ -547,7 +615,8 @@ final class NotesAutoBackupManager: ObservableObject {
         let forceServer = forceServerRequested
         forceServerRequested = false
         let autoEnabled = enabledNow
-        guard autoEnabled || forceServer else {
+        let serverReady = isServerConnectedCached()
+        guard (autoEnabled && serverReady) || forceServer else {
             DispatchQueue.main.async { [weak self] in
                 self?.isSyncing = false
                 self?.progressText = ""
@@ -596,7 +665,7 @@ final class NotesAutoBackupManager: ObservableObject {
         var errors = 0
         var pulledAny = false
 
-        if autoEnabled {
+        if autoEnabled && serverReady {
         // 1. Copie locale toujours à jour (Documents/Sauvegardes/Synchronisation).
         do {
             let result = try syncMirror(
@@ -627,33 +696,17 @@ final class NotesAutoBackupManager: ObservableObject {
             }
         }
 
-        // 3. Dossier partagé externe (iCloud Drive / Fichiers) à deux sens.
-        if let ext = resolveExternalFolder() {
-            defer { if ext.scoped { ext.url.stopAccessingSecurityScopedResource() } }
-            let destRoot = ext.url.appendingPathComponent(Self.externalSubfolderName, isDirectory: true)
-            do {
-                let result = try syncExternal(destRoot: destRoot, local: local)
-                pushed += result.pushed
-                pulled += result.pulled
-                deleted += result.deleted
-                conflicts += result.conflicts
-                errors += result.errors
-                pulledAny = result.pulled > 0 || result.deleted > 0
-                if let err = result.lastError { lastErrorText = err }
-            } catch {
-                errors += 1
-                lastErrorText = "Dossier partagé : \(error.localizedDescription)"
-            }
-        }
-        } // if autoEnabled
+        // La synchronisation iCloud par dossier partagé est retirée :
+        // tout passe uniquement par le serveur Note's ci-dessous.
+        } // if autoEnabled && serverReady
 
         // 4. Serveur de synchronisation (si connecté et activé, ou demande manuelle).
         let serverURLString = UserDefaults.standard.string(forKey: Self.keyServerURL) ?? ""
-        let serverToken = UserDefaults.standard.string(forKey: Self.keyServerToken) ?? ""
+        let serverToken = Self.storedServerToken()
         let serverAuto = UserDefaults.standard.object(forKey: Self.keyServerAutoSync) as? Bool ?? true
         let serverBase = Self.normalizedServerBase(serverURLString)
         var serverOutcome: NotesServerSyncOutcome? = nil
-        let tryServer = serverBase != nil && !serverToken.isEmpty && (forceServer || (serverAuto && isServerConnectedCached()))
+        let tryServer = serverBase != nil && !serverToken.isEmpty && (forceServer || (serverAuto && serverReady))
         if let serverBase, tryServer {
             DispatchQueue.main.async { [weak self] in
                 self?.serverIsSyncing = true

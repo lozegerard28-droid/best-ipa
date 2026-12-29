@@ -93,7 +93,8 @@ Note's is also the **host** for [calculette_vault (Calculatrice)](https://github
 #### 🌍 Everything else
 - **34 languages**, translated in the app (works offline).
 - **Light / dark / automatic** theme.
-- **"All LiveContainer settings"** screen for advanced users.
+- **Server backup & sync:** self-hosted Note's server (one-command setup with HTTPS, security hardening and auto-start); backup stays greyed out until the server is connected.
+- **Licences & credits** screen listing every project used.
 - **Support** (Ko-fi) and **GitHub** buttons at the bottom of the Settings.
 
 ### Requirements
@@ -196,7 +197,10 @@ The GitHub Actions workflow `.github/workflows/build.yml` produces an unsigned `
 
 ### Credits
 - [**LiveContainer**](https://github.com/LiveContainer/LiveContainer) by Duy Tran (khanhduytran0) and contributors, the engine Note's is built on (AGPL-3.0).
-- [SideStore](https://sidestore.io), [ZSign](https://github.com/zhlynn/zsign), [litehook](https://github.com/opa334/litehook), OpenSSL.
+- Debug, JIT and multitasking: [StikDebug](https://github.com/StikDebug/StikDebug) (AGPL-3.0), [StikJIT](https://github.com/StikDebug/StikJIT) (MPL-2.0), [Henge](https://github.com/Leviidev/Henge) and [Husk](https://github.com/Leviidev/Husk) (GPL-2.0-or-later), [idevice](https://github.com/jkcoxson/idevice) (MIT), libplist (LGPL-2.1-or-later).
+- VPN, sideloading and signing: [StosVPN](https://github.com/SideStore/StosVPN) by SideStore Team (permissive licence), [SideStore](https://sidestore.io) and [AltStore](https://github.com/altstoreio/AltStore) (AGPL-3.0), [ZSign](https://github.com/zhlynn/zsign) (MIT), [litehook](https://github.com/opa334/litehook) (MIT), OpenSSL (Apache-2.0), libarchive (BSD-2-Clause).
+- Downloads, automation and maps: [Prism](https://github.com/FortoGraphy/prism-download-manager) (MIT), [iCTRL](https://github.com/OpenMinis/iCTRL) (Apache-2.0), OpenStreetMap contributors (ODbL 1.0), Overpass API.
+- Server: Python (PSF License), [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0).
 - Design, Note's features and translations: **anonymousdev-1**.
 
 ---
@@ -255,7 +259,8 @@ Note's est aussi l'**hôte** de [calculette_vault (Calculatrice)](https://github
 #### 🌍 Et aussi
 - **34 langues**, traduites dans l'app (fonctionne hors ligne).
 - Thème **clair / sombre / automatique**.
-- Écran **« Tous les réglages LiveContainer »** pour les utilisateurs avancés.
+- **Sauvegarde & synchro serveur :** serveur Note's auto-hébergé (installation en une commande, HTTPS, durcissement, démarrage automatique) ; la sauvegarde reste grisée tant que le serveur n'est pas connecté.
+- Écran **Licences & crédits** qui cite chaque projet utilisé.
 - Boutons **Ko-fi** (soutien) et **GitHub** en bas des Réglages.
 
 ### Configuration requise
@@ -358,7 +363,10 @@ Le workflow GitHub Actions `.github/workflows/build.yml` produit une `Notes.ipa`
 
 ### Crédits
 - [**LiveContainer**](https://github.com/LiveContainer/LiveContainer) de Duy Tran (khanhduytran0) et ses contributeurs, le moteur sur lequel Note's est construit (AGPL-3.0).
-- [SideStore](https://sidestore.io), [ZSign](https://github.com/zhlynn/zsign), [litehook](https://github.com/opa334/litehook), OpenSSL.
+- Débogage, JIT et multitâche : [StikDebug](https://github.com/StikDebug/StikDebug) (AGPL-3.0), [StikJIT](https://github.com/StikDebug/StikJIT) (MPL-2.0), [Henge](https://github.com/Leviidev/Henge) et [Husk](https://github.com/Leviidev/Husk) (GPL-2.0-or-later), [idevice](https://github.com/jkcoxson/idevice) (MIT), libplist (LGPL-2.1-or-later).
+- VPN, sideload et signature : [StosVPN](https://github.com/SideStore/StosVPN) (SideStore Team, licence permissive), [SideStore](https://sidestore.io) et [AltStore](https://github.com/altstoreio/AltStore) (AGPL-3.0), [ZSign](https://github.com/zhlynn/zsign) (MIT), [litehook](https://github.com/opa334/litehook) (MIT), OpenSSL (Apache-2.0), libarchive (BSD-2-Clause).
+- Téléchargements, automatisation et cartes : [Prism](https://github.com/FortoGraphy/prism-download-manager) (MIT), [iCTRL](https://github.com/OpenMinis/iCTRL) (Apache-2.0), contributeurs OpenStreetMap (ODbL 1.0), Overpass API.
+- Serveur : Python (PSF License), [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0).
 - Design, fonctionnalités de Note's et traductions : **anonymousdev-1**.
 
 ---

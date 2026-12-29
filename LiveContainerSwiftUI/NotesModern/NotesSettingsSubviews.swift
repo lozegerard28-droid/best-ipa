@@ -845,7 +845,7 @@ struct NotesAppsSettingsView: View {
             } header: {
                 Text("Outils & comportement")
             } footer: {
-                Text("Outils de débogage, JIT, VPN de boucle locale, Android, lancement des apps sans confirmation, notifications et réglages LiveContainer d'origine.")
+                Text("Outils de débogage, JIT, VPN de boucle locale, Android, lancement des apps sans confirmation et notifications.")
             }
         }
         .listStyle(.insetGrouped)
@@ -1033,14 +1033,10 @@ struct NotesToolsSettingsView: View {
 // MARK: - Comportement
 
 struct NotesBehaviorSettingsView: View {
-    @EnvironmentObject private var sharedModel: SharedModel
-    @ObservedObject private var parental = NotesParentalControlManager.shared
-
     @AppStorage("LCSwitchAppWithoutAsking") private var silentSwitchApp = false
     @AppStorage("LCOpenWebPageWithoutAsking") private var silentOpenWebPage = false
     @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) private var dontSignApp = false
 
-    @State private var showOriginalLCSettings = false
     @State private var successShow = false
     @State private var successInfo = ""
 
@@ -1077,32 +1073,11 @@ struct NotesBehaviorSettingsView: View {
             } header: {
                 Text("Notifications")
             }
-
-            Section {
-                Button {
-                    Task { @MainActor in
-                        if await notesRequireParentalAuthorization(for: .changeSettings) {
-                            showOriginalLCSettings = true
-                        }
-                    }
-                } label: {
-                    NotesSettingsIconLabel(icon: "gearshape.2.fill", color: .gray, title: "Tous les réglages LiveContainer")
-                }
-                .foregroundColor(.primary)
-            } header: {
-                Text("Avancé")
-            } footer: {
-                Text("Réglages d'origine de LiveContainer, pour les utilisateurs avancés.")
-            }
         }
         .listStyle(.insetGrouped)
         .notesGlassSettingsPage()
         .navigationTitle("Comportement")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showOriginalLCSettings) {
-            LCSettingsView()
-                .environmentObject(sharedModel)
-        }
         .alert("Succès", isPresented: $successShow) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -1124,68 +1099,33 @@ struct NotesBehaviorSettingsView: View {
     }
 }
 
-// MARK: - Stockage
+// MARK: - Sauvegarde, serveur & stockage
 
-struct NotesStorageSettingsView: View {
+struct NotesBackupSettingsView: View {
     @EnvironmentObject private var sharedModel: SharedModel
-    @ObservedObject private var parental = NotesParentalControlManager.shared
+    @ObservedObject private var sync = NotesAutoBackupManager.shared
+    @State private var showServerGuide = false
+    @State private var destination: StorageDestination? = nil
+    @State private var pendingDestination: StorageDestination? = nil
 
-    private enum Destination: String, Identifiable {
+    private enum StorageDestination: String, Identifiable {
         case storageManagement
         case cleaner
         case dataManagement
-        case originalSettings
         var id: String { rawValue }
     }
 
-    @State private var destination: Destination? = nil
-    @State private var pendingDestination: Destination? = nil
-
     var body: some View {
         List {
-            Section {
-                if sharedModel.multiLCStatus != 2 {
-                    Button {
-                        requestOpen(.storageManagement)
-                    } label: {
-                        NotesSettingsIconLabel(icon: "internaldrive.fill", color: .gray, title: "Gestion du stockage")
-                    }
-                    .foregroundColor(.primary)
-                }
-
-                Button {
-                    requestOpen(.cleaner)
-                } label: {
-                    NotesSettingsIconLabel(icon: "sparkles", color: .pink, title: "Espace & nettoyage rapide")
-                }
-                .foregroundColor(.primary)
-
-                Button {
-                    requestOpen(.dataManagement)
-                } label: {
-                    NotesSettingsIconLabel(icon: "folder.fill", color: .blue, title: "Répertoires et nettoyage avancé")
-                }
-                .foregroundColor(.primary)
-            } header: {
-                Text("Stockage")
-            } footer: {
-                Text("Gestion du stockage : espace utilisé par les apps, les données, les groupes d'apps et les tweaks, avec détail et purge des données « Autres ». Nettoyage rapide : caches temporaires. Répertoires : dossiers de Note's, corbeille de clés et déplacement des données.")
-            }
-
-            Section {
-                Button {
-                    requestOpen(.originalSettings)
-                } label: {
-                    NotesSettingsIconLabel(icon: "gearshape.2.fill", color: .gray, title: "Tous les réglages LiveContainer")
-                }
-                .foregroundColor(.primary)
-            } header: {
-                Text("Avancé")
-            }
+            connectionSection
+            serverSetupSection
+            autoBackupSection
+            storageSection
+            LCDataTransferSection()
         }
         .listStyle(.insetGrouped)
         .notesGlassSettingsPage()
-        .navigationTitle("Stockage")
+        .navigationTitle("Sauvegarde, serveur & stockage")
         .navigationBarTitleDisplayMode(.inline)
         .background(
             Group {
@@ -1202,75 +1142,7 @@ struct NotesStorageSettingsView: View {
                 .hidden()
             }
         )
-        .sheet(isPresented: Binding(
-            get: { destination == .originalSettings },
-            set: { if !$0 { destination = nil } }
-        )) {
-            LCSettingsView()
-                .environmentObject(sharedModel)
-        }
-    }
-
-    @ViewBuilder
-    private var storageDestinationView: some View {
-        switch destination {
-        case .storageManagement:
-            LCStorageManagementView()
-        case .cleaner:
-            NotesStorageCleanerView()
-        case .dataManagement:
-            LCDataManagementView()
-        default:
-            EmptyView()
-        }
-    }
-
-    @MainActor
-    private func requestOpen(_ target: Destination) {
-        pendingDestination = target
-        Task { @MainActor in
-            if await notesRequireParentalAuthorization(for: .changeSettings) {
-                destination = pendingDestination
-            }
-            pendingDestination = nil
-        }
-    }
-}
-
-// MARK: - Sauvegarde, serveur & stockage
-
-struct NotesBackupSettingsView: View {
-    @ObservedObject private var sync = NotesAutoBackupManager.shared
-    @State private var showFolderPicker = false
-    @State private var folderError: String? = nil
-    @State private var showServerGuide = false
-    @State private var serverURLInput = ""
-    @State private var serverTokenInput = ""
-
-    private static let lastSyncFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateStyle = .short
-        f.timeStyle = .medium
-        return f
-    }()
-
-    var body: some View {
-        List {
-            autoBackupSection
-            serverSection
-            externalFolderSection
-            statusSection
-            storageLinkSection
-            LCDataTransferSection()
-        }
-        .listStyle(.insetGrouped)
-        .notesGlassSettingsPage()
-        .navigationTitle("Sauvegarde, serveur & stockage")
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            serverURLInput = sync.serverURL
-            serverTokenInput = sync.serverToken
             if sync.isServerConfigured {
                 sync.checkServerConnection()
             }
@@ -1278,25 +1150,9 @@ struct NotesBackupSettingsView: View {
         .sheet(isPresented: $showServerGuide) {
             NotesServerGuideView()
         }
-        .fileImporter(isPresented: $showFolderPicker, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                if !sync.setExternalFolder(url) {
-                    folderError = "Impossible d'enregistrer ce dossier. Choisis un dossier dans Fichiers ou iCloud Drive et réessaie."
-                }
-            case .failure(let error):
-                folderError = error.localizedDescription
-            }
-        }
-        .alert("Dossier partagé", isPresented: Binding(get: { folderError != nil }, set: { if !$0 { folderError = nil } })) {
-            Button("OK", role: .cancel) { folderError = nil }
-        } message: {
-            Text(folderError ?? "")
-        }
     }
 
-    // MARK: - Serveur de synchronisation
+    // MARK: - Connexion au serveur
 
     private var serverStatusText: String {
         switch sync.serverState {
@@ -1317,7 +1173,256 @@ struct NotesBackupSettingsView: View {
         }
     }
 
-    private var serverIconColor: Color {
+    private var connectionSection: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(systemName: "server.rack")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: 38, height: 38)
+                    .background(
+                        LinearGradient(
+                            colors: sync.isServerConnected
+                                ? [Color(red: 0.12, green: 0.66, blue: 0.38), Color(red: 0.08, green: 0.52, blue: 0.34)]
+                                : [Color(red: 0.16, green: 0.52, blue: 1.0), Color(red: 0.36, green: 0.28, blue: 0.94)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Serveur de synchronisation")
+                        .font(.system(size: 16, weight: .semibold))
+                    if sync.isServerConfigured {
+                        Text(sync.serverURL)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text("Adresse et code d'accès à renseigner")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(serverStatusColor)
+                        .frame(width: 8, height: 8)
+                    Text(serverStatusText)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(serverStatusColor)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.vertical, 2)
+
+            if sync.serverState != .connected && !sync.serverStateDetail.isEmpty {
+                Text(sync.serverStateDetail)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(sync.serverState == .unreachable || sync.serverState == .notAuthorized ? .orange : .secondary)
+            }
+
+            NavigationLink {
+                NotesSyncSettingsView()
+            } label: {
+                NotesSettingsMenuLabel(
+                    icon: "slider.horizontal.3",
+                    color: .blue,
+                    title: "Connexion & synchronisation",
+                    value: serverStatusText
+                )
+            }
+        } header: {
+            Text("Connexion au serveur")
+        } footer: {
+            Text(sync.isServerConnected
+                 ? "Serveur connecté : la sauvegarde et la synchronisation passent par ton serveur Note's."
+                 : "Serveur non connecté : la sauvegarde est grisée. Ouvre « Connexion & synchronisation », entre l'adresse et le code d'accès, puis appuie sur « Tester la connexion ». Tout passe par le serveur Note's, jamais par iCloud.")
+        }
+    }
+
+    // MARK: - Mise en place du serveur
+
+    private var serverSetupSection: some View {
+        Section {
+            Button {
+                showServerGuide = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "book.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(width: 34, height: 34)
+                        .background(Color(red: 0.98, green: 0.56, blue: 0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Guide d'installation serveur")
+                            .font(.system(size: 16, weight: sync.isServerConnected ? .regular : .bold))
+                            .foregroundColor(.primary)
+                        Text("Commande unique à copier ou partager : HTTPS, service durci, démarrage automatique")
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        } header: {
+            Text("Mise en place du serveur")
+        } footer: {
+            Text("Ouvre le guide pour obtenir la commande d'installation en une ligne : elle installe le serveur, active HTTPS avec Let's Encrypt quand un domaine est donné, durcit le service et l'active au démarrage du serveur. La commande se copie ou se partage (AirDrop, Messages…).")
+        }
+    }
+
+    private var autoBackupSection: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { sync.isEnabled },
+                set: { sync.setEnabled($0) }
+            )) {
+                NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification")
+            }
+            .tint(NotesPalette.accent)
+
+            if sync.isSyncing {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(sync.progressText.isEmpty ? "Synchronisation…" : sync.progressText)
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                Button {
+                    sync.syncNow()
+                } label: {
+                    NotesSettingsIconLabel(icon: "arrow.clockwise.circle.fill", color: .green, title: "Synchroniser maintenant")
+                }
+                .foregroundColor(.primary)
+                .disabled(!sync.isEnabled || !sync.isServerConnected)
+            }
+
+            if sync.pendingChanges && sync.isEnabled && sync.isServerConnected {
+                Text("Modifications en attente de copie…")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(.orange)
+            }
+        } header: {
+            Text("Sauvegarde automatique")
+        } footer: {
+            Text(sync.isServerConnected
+                 ? "Chaque modification (app installée ou supprimée, données d'une app, note locale, tweak, fond d'écran, réglage) est envoyée à ton serveur Note's ; la copie locale « Sauvegardes › Synchronisation » suit en miroir pour Fichiers."
+                 : "Sauvegarde grisée : elle passe uniquement par le serveur Note's. Connecte le serveur dans « Connexion & synchronisation » pour l'activer ; la synchronisation iCloud par dossier partagé n'est plus utilisée.")
+        }
+        .disabled(!sync.isServerConnected)
+        .opacity(sync.isServerConnected ? 1 : 0.45)
+    }
+
+    // MARK: - Stockage (contenu de l'ancien sous-menu, intégré ici)
+
+    private var storageSection: some View {
+        Section {
+            if sharedModel.multiLCStatus != 2 {
+                Button {
+                    requestOpen(.storageManagement)
+                } label: {
+                    NotesSettingsIconLabel(icon: "internaldrive.fill", color: .gray, title: "Gestion du stockage")
+                }
+                .foregroundColor(.primary)
+            }
+
+            Button {
+                requestOpen(.cleaner)
+            } label: {
+                NotesSettingsIconLabel(icon: "sparkles", color: .pink, title: "Espace & nettoyage rapide")
+            }
+            .foregroundColor(.primary)
+
+            Button {
+                requestOpen(.dataManagement)
+            } label: {
+                NotesSettingsIconLabel(icon: "folder.fill", color: .blue, title: "Répertoires et nettoyage avancé")
+            }
+            .foregroundColor(.primary)
+        } header: {
+            Text("Stockage")
+        } footer: {
+            Text("Gestion du stockage : espace utilisé par les apps, les données, les groupes d'apps et les tweaks, avec détail et purge des données « Autres ». Nettoyage rapide : caches temporaires. Répertoires : dossiers de Note's, corbeille de clés et déplacement des données.")
+        }
+    }
+
+    @ViewBuilder
+    private var storageDestinationView: some View {
+        switch destination {
+        case .storageManagement:
+            LCStorageManagementView()
+        case .cleaner:
+            NotesStorageCleanerView()
+        case .dataManagement:
+            LCDataManagementView()
+        default:
+            EmptyView()
+        }
+    }
+
+    @MainActor
+    private func requestOpen(_ target: StorageDestination) {
+        pendingDestination = target
+        Task { @MainActor in
+            if await notesRequireParentalAuthorization(for: .changeSettings) {
+                destination = pendingDestination
+            }
+            pendingDestination = nil
+        }
+    }
+}
+
+// MARK: - Connexion & synchronisation (sous-menu)
+
+struct NotesSyncSettingsView: View {
+    @ObservedObject private var sync = NotesAutoBackupManager.shared
+    @State private var serverURLInput = ""
+    @State private var serverTokenInput = ""
+
+    private static let lastSyncFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateStyle = .short
+        f.timeStyle = .medium
+        return f
+    }()
+
+    var body: some View {
+        List {
+            connectionSection
+            serverSyncSection
+            statusSection
+        }
+        .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
+        .navigationTitle("Connexion & synchronisation")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            serverURLInput = sync.serverURL
+            serverTokenInput = sync.serverToken
+        }
+    }
+
+    private var serverStatusText: String {
+        switch sync.serverState {
+        case .notConfigured: return "Non configuré"
+        case .checking: return "Vérification…"
+        case .connected: return "Connecté"
+        case .notAuthorized: return "Code refusé"
+        case .unreachable: return "Non connecté"
+        }
+    }
+
+    private var serverStatusColor: Color {
         switch sync.serverState {
         case .connected: return .green
         case .checking: return .blue
@@ -1326,10 +1431,16 @@ struct NotesBackupSettingsView: View {
         }
     }
 
-    private var serverSection: some View {
+    private var showsInsecureHTTPWarning: Bool {
+        let s = sync.serverURL.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard s.hasPrefix("http://"), let host = URL(string: s)?.host else { return false }
+        return host != "localhost" && host != "127.0.0.1" && host != "::1"
+    }
+
+    private var connectionSection: some View {
         Section {
             HStack(spacing: 10) {
-                NotesSettingsIconLabel(icon: "server.rack", color: serverIconColor, title: "Serveur de synchronisation")
+                NotesSettingsIconLabel(icon: "server.rack", color: serverStatusColor, title: "Serveur de synchronisation")
                 Spacer()
                 HStack(spacing: 6) {
                     Circle()
@@ -1362,9 +1473,18 @@ struct NotesBackupSettingsView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Code d'accès")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.secondary)
+                HStack(spacing: 6) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundColor(.secondary)
+                    Text("Code d'accès")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Text("Trousseau de l'iPhone")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
                 SecureField("Code affiché par l'installateur", text: $serverTokenInput)
                     .font(.system(size: 15, design: .monospaced))
                     .textInputAutocapitalization(.never)
@@ -1390,187 +1510,87 @@ struct NotesBackupSettingsView: View {
             .foregroundColor(.primary)
             .disabled(sync.serverState == .checking || serverURLInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-            // Contrôles qui dépendent du serveur : grisés tant qu'il n'est pas connecté.
-            Group {
-                Toggle(isOn: Binding(
-                    get: { sync.serverAutoSync },
-                    set: { sync.setServerAutoSync($0) }
-                )) {
-                    NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath", color: .teal, title: "Synchronisation automatique avec le serveur")
-                }
-                .tint(NotesPalette.accent)
-
-                if sync.serverIsSyncing {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Synchronisation avec le serveur…")
-                            .font(.system(size: 14))
-                            .foregroundColor(.secondary)
-                    }
-                } else {
-                    Button {
-                        sync.syncServerNow()
-                    } label: {
-                        NotesSettingsIconLabel(icon: "arrow.up.arrow.down.circle.fill", color: .green, title: "Synchroniser avec le serveur maintenant")
-                    }
-                    .foregroundColor(.primary)
-                }
-
-                HStack {
-                    NotesSettingsIconLabel(icon: "clock.arrow.circlepath", color: .gray, title: "Dernier échange")
-                    Spacer()
-                    Text(sync.serverLastSyncDate.map { Self.lastSyncFormatter.string(from: $0) } ?? "Jamais")
-                        .font(.system(size: 12.5))
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.trailing)
-                }
-
-                HStack {
-                    NotesSettingsIconLabel(icon: "list.bullet", color: .teal, title: "Résultat du serveur")
-                    Spacer()
-                    Text(sync.serverLastSummary.isEmpty ? "—" : sync.serverLastSummary)
-                        .font(.system(size: 12.5))
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.trailing)
-                }
-
-                HStack {
-                    NotesSettingsIconLabel(icon: "doc.on.doc.fill", color: .purple, title: "Fichiers sur le serveur")
-                    Spacer()
-                    Text("\(sync.serverFileCount)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.secondary)
-                }
-
-                if let error = sync.serverLastError, !error.isEmpty {
-                    Text(error)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundColor(.orange)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            if showsInsecureHTTPWarning {
+                Label("Adresse en HTTP simple : le code d'accès circule sans chiffrement sur le réseau. Utilise HTTPS (domaine + Let's Encrypt) pour un serveur exposé sur Internet.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .disabled(!sync.isServerConnected)
-            .opacity(sync.isServerConnected ? 1 : 0.45)
-
-            Button {
-                showServerGuide = true
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "book.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
-                        .frame(width: 29, height: 29)
-                        .background(Color(red: 0.98, green: 0.56, blue: 0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Guide d'installation serveur")
-                            .font(.system(size: 16, weight: sync.isServerConnected ? .regular : .bold))
-                            .foregroundColor(.primary)
-                        Text("Une commande : domaine, HTTPS, code d'accès")
-                            .font(.system(size: 12))
-                            .foregroundColor(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.secondary)
-                }
-            }
-            .buttonStyle(.plain)
         } header: {
-            Text("Serveur de synchronisation")
+            Text("Connexion au serveur")
         } footer: {
-            Text(sync.isServerConnected
-                 ? "Serveur connecté : chaque modification est envoyée automatiquement et les fichiers des autres appareils sont récupérés. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit »."
-                 : "Serveur non connecté : la synchronisation serveur est grisée. Installe ton serveur avec le guide en une commande, puis entre son adresse et son code d'accès ci-dessus et appuie sur « Tester la connexion ».")
+            Text("Entre l'adresse affichée par l'installateur et le code d'accès, puis appuie sur « Tester la connexion ». Le code d'accès est gardé dans le trousseau de l'iPhone, pas dans les réglages en clair.")
         }
     }
 
-    private var autoBackupSection: some View {
+    private var serverSyncSection: some View {
         Section {
             Toggle(isOn: Binding(
-                get: { sync.isEnabled },
-                set: { sync.setEnabled($0) }
+                get: { sync.serverAutoSync },
+                set: { sync.setServerAutoSync($0) }
             )) {
-                NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification")
+                NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath", color: .teal, title: "Synchronisation automatique avec le serveur")
             }
             .tint(NotesPalette.accent)
+            .disabled(!sync.isServerConnected)
+            .opacity(sync.isServerConnected ? 1 : 0.55)
 
-            if sync.isSyncing {
+            if sync.serverIsSyncing {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text(sync.progressText.isEmpty ? "Synchronisation…" : sync.progressText)
+                    Text("Synchronisation avec le serveur…")
                         .font(.system(size: 14))
                         .foregroundColor(.secondary)
                 }
             } else {
                 Button {
-                    sync.syncNow()
+                    sync.syncServerNow()
                 } label: {
-                    NotesSettingsIconLabel(icon: "arrow.clockwise.circle.fill", color: .green, title: "Synchroniser maintenant")
+                    NotesSettingsIconLabel(icon: "arrow.up.arrow.down.circle.fill", color: .green, title: "Synchroniser avec le serveur maintenant")
                 }
                 .foregroundColor(.primary)
-                .disabled(!sync.isEnabled)
+                .disabled(!sync.isServerConnected)
+                .opacity(sync.isServerConnected ? 1 : 0.55)
             }
 
-            if sync.pendingChanges && sync.isEnabled {
-                Text("Modifications en attente de copie…")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.orange)
-            }
-        } header: {
-            Text("Sauvegarde automatique")
-        } footer: {
-            Text("Dès qu'un dossier ou une donnée change (app installée ou supprimée, données d'une app, note locale, tweak, fond d'écran, réglage enregistré), Note's copie uniquement les fichiers modifiés dans « Sauvegardes › Synchronisation ». Cette copie locale reste sur l'iPhone ; le serveur et le dossier partagé sont optionnels ci-dessous.")
-        }
-    }
-
-    private var storageLinkSection: some View {
-        Section {
-            NavigationLink {
-                NotesStorageSettingsView()
-            } label: {
-                NotesSettingsMenuLabel(icon: "internaldrive.fill", color: .gray, title: "Stockage & nettoyage")
-            }
-        } header: {
-            Text("Stockage")
-        } footer: {
-            Text("Gestion du stockage, espace utilisé par les apps et les données, nettoyage rapide et répertoires.")
-        }
-    }
-
-    private var externalFolderSection: some View {
-        Section {
             HStack {
-                NotesSettingsIconLabel(icon: "folder.badge.gearshape", color: .indigo, title: "Dossier partagé")
+                NotesSettingsIconLabel(icon: "clock.arrow.circlepath", color: .gray, title: "Dernier échange")
                 Spacer()
-                Text(sync.externalFolderName ?? "Aucun")
-                    .font(.system(size: 14))
+                Text(sync.serverLastSyncDate.map { Self.lastSyncFormatter.string(from: $0) } ?? "Jamais")
+                    .font(.system(size: 12.5))
                     .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.trailing)
             }
 
-            Button {
-                showFolderPicker = true
-            } label: {
-                NotesSettingsIconLabel(
-                    icon: "folder.fill.badge.plus",
-                    color: .blue,
-                    title: sync.externalFolderName == nil ? "Choisir un dossier partagé…" : "Changer de dossier partagé…"
-                )
+            HStack {
+                NotesSettingsIconLabel(icon: "list.bullet", color: .teal, title: "Résultat du serveur")
+                Spacer()
+                Text(sync.serverLastSummary.isEmpty ? "—" : sync.serverLastSummary)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.trailing)
             }
-            .foregroundColor(.primary)
 
-            if sync.externalFolderName != nil {
-                Button(role: .destructive) {
-                    sync.clearExternalFolder()
-                } label: {
-                    NotesSettingsIconLabel(icon: "folder.fill.badge.minus", color: .red, title: "Retirer le dossier partagé")
-                }
+            HStack {
+                NotesSettingsIconLabel(icon: "doc.on.doc.fill", color: .purple, title: "Fichiers sur le serveur")
+                Spacer()
+                Text("\(sync.serverFileCount)")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.secondary)
+            }
+
+            if let error = sync.serverLastError, !error.isEmpty {
+                Text(error)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } header: {
-            Text("Synchronisation entre appareils")
+            Text("Synchronisation serveur")
         } footer: {
-            Text("Choisis le même dossier sur chaque appareil (par exemple un dossier dans iCloud Drive avec le même compte Apple, ou un espace Fichiers synchronisé). Les modifications de chaque appareil y sont envoyées automatiquement et celles des autres appareils sont récupérées. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit ». Redémarre Note's après avoir reçu des apps d'un autre appareil.")
+            Text(sync.isServerConnected
+                 ? "Serveur connecté : chaque modification est envoyée automatiquement et les fichiers des autres appareils sont récupérés. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit »."
+                 : "Serveur non connecté : la synchronisation est grisée. Entre l'adresse et le code d'accès ci-dessus, puis appuie sur « Tester la connexion ».")
         }
     }
 
@@ -1626,10 +1646,9 @@ struct NotesBackupSettingsView: View {
                     .foregroundColor(.secondary)
             }
         } header: {
-            Text("État")
+            Text("État de la sauvegarde")
         } footer: {
             Text("Sont suivis : Documents (apps, données des apps, tweaks, scripts, exports), le dossier partagé entre les Note's et Application Support (notes locales, fonds d'écran, contrôle parental, coffre…). Sont ignorés : caches, fichiers temporaires, corbeille et le dossier Sauvegardes lui-même. La copie locale est toujours visible dans Fichiers › Note's › Sauvegardes › Synchronisation.")
         }
     }
-
 }

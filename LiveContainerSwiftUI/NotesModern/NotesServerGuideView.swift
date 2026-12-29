@@ -47,6 +47,7 @@ struct NotesServerGuideView: View {
     @State private var port: String = "8787"
     @State private var token: String = NotesServerGuideView.makeToken()
     @State private var copied = false
+    @State private var showShareSheet = false
 
     private var trimmedDomain: String {
         domain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -85,7 +86,7 @@ struct NotesServerGuideView: View {
                 return "Le code d'accès ne peut pas être vide."
             }
             if !Self.isValidToken(trimmedToken) {
-                return "Le code d'accès accepte seulement les lettres, chiffres, points, tirets et tirets bas."
+                return "Le code d'accès doit faire au moins 16 caractères (lettres, chiffres, points, tirets et tirets bas)."
             }
         }
         return nil
@@ -143,6 +144,9 @@ struct NotesServerGuideView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .sheet(isPresented: $showShareSheet) {
+            ActivityViewController(activityItems: [command])
+        }
     }
 
     // MARK: - Cartes
@@ -185,12 +189,14 @@ struct NotesServerGuideView: View {
         VStack(alignment: .leading, spacing: 12) {
             cardTitle(icon: "checklist", color: .green, title: "Ce qu'il faut")
             bullet("Un serveur Linux avec un accès administrateur (sudo).")
-            bullet("Facultatif : un nom de domaine (ex. sync.exemple.com) qui pointe vers l'adresse IP du serveur, pour activer HTTPS automatiquement.")
-            bullet("Ports 80 et 443 ouverts sur le serveur et le routeur pour HTTPS. Sans domaine, le serveur utilise HTTP sur le port \(trimmedPort.isEmpty ? "8787" : trimmedPort).")
-            Text("Le script installe Python et le serveur, crée un service qui redémarre tout seul, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) quand un domaine est donné, puis affiche l'adresse et le code d'accès.")
+            bullet("Fortement conseillé : un nom de domaine (ex. sync.exemple.com) qui pointe vers l'adresse IP du serveur, pour activer HTTPS automatiquement.")
+            bullet("Ports 80 et 443 ouverts sur le serveur et le routeur pour HTTPS. Sans domaine, le serveur utilise HTTP sur le port \(trimmedPort.isEmpty ? "8787" : trimmedPort) : à réserver à ton réseau local.")
+            Text("Le script installe Python et le serveur, crée un utilisateur système dédié et un service isolé qui redémarre tout seul, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) quand un domaine est donné, puis affiche l'adresse et le code d'accès.")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            bullet("Démarrage automatique : le service démarre automatiquement avec le serveur (systemd, ou cron @reboot si systemd est absent).")
+            bullet("Sécurité : service durci (utilisateur dédié, disque en lecture seule sauf les données), en-têtes de sécurité, essais de code limités et code d'accès d'au moins 16 caractères généré aléatoirement.")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -266,7 +272,7 @@ struct NotesServerGuideView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Text("Note's le demandera pour se connecter au serveur. Garde-le secret.")
+                Text("Note's le demandera pour se connecter au serveur. 16 caractères minimum, garde-le secret.")
                     .font(.system(size: 12))
                     .foregroundColor(.secondary)
 
@@ -285,7 +291,7 @@ struct NotesServerGuideView: View {
     private var commandCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             cardTitle(icon: "terminal.fill", color: .purple, title: "Commande unique")
-            Text("Copie cette commande et colle-la dans le terminal du serveur (en administrateur) :")
+            Text("Copie cette commande ou partage-la (AirDrop, Messages…) vers ton serveur, puis colle-la dans son terminal (en administrateur) :")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -299,33 +305,68 @@ struct NotesServerGuideView: View {
             }
             .background(Color.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            Button {
-                UIPasteboard.general.string = command
-                UISelectionFeedbackGenerator().selectionChanged()
-                withAnimation(.easeInOut(duration: 0.2)) { copied = true }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc.fill")
-                    Text(copied ? "Commande copiée" : "Copier la commande")
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+            HStack(spacing: 10) {
+                Button {
+                    UIPasteboard.general.string = command
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    withAnimation(.easeInOut(duration: 0.2)) { copied = true }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc.fill")
+                        Text(copied ? "Commande copiée" : "Copier la commande")
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(
+                        LinearGradient(
+                            colors: copied
+                                ? [Color.green.opacity(0.85), Color.green.opacity(0.65)]
+                                : [Color(red: 1.0, green: 0.62, blue: 0.10), Color(red: 0.94, green: 0.44, blue: 0.02)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
                 }
-                .foregroundColor(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(
-                    LinearGradient(
-                        colors: copied
-                            ? [Color.green.opacity(0.85), Color.green.opacity(0.65)]
-                            : [Color(red: 1.0, green: 0.62, blue: 0.10), Color(red: 0.94, green: 0.44, blue: 0.02)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                )
+                .buttonStyle(.plain)
+
+                Button {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                    showShareSheet = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "square.and.arrow.up.fill")
+                        Text("Partager la commande")
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(
+                        LinearGradient(
+                            colors: [Color(red: 0.16, green: 0.52, blue: 1.0), Color(red: 0.36, green: 0.28, blue: 0.94)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Partager la commande d'installation")
             }
-            .buttonStyle(.plain)
             .disabled(validationMessage != nil)
             .opacity(validationMessage == nil ? 1 : 0.5)
+
+            Text("Le partage envoie la commande via AirDrop, Messages, Mail ou Notes, pour l'envoyer directement sur ton serveur.")
+                .font(.system(size: 12))
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -336,8 +377,9 @@ struct NotesServerGuideView: View {
         VStack(alignment: .leading, spacing: 12) {
             cardTitle(icon: "checkmark.seal.fill", color: .blue, title: "Après l'installation")
             bullet("Le script affiche l'adresse du serveur (https://\(trimmedDomain.isEmpty ? "ton-domaine" : trimmedDomain) ou http://IP:port) et le code d'accès.")
-            bullet("Reviens dans Réglages › Sauvegarde, serveur & stockage, entre cette adresse et ce code, puis appuie sur « Tester la connexion ».")
-            bullet("Une fois connecté, la synchronisation serveur s'active : chaque modification est envoyée, et les fichiers des autres appareils sont récupérés.")
+            bullet("Reviens dans Réglages › Sauvegarde, serveur & stockage, ouvre « Connexion & synchronisation », entre cette adresse et ce code, puis appuie sur « Tester la connexion ».")
+            bullet("Une fois connecté, la sauvegarde sort du gris et la synchronisation s'active : chaque modification est envoyée, et les fichiers des autres appareils sont récupérés.")
+            bullet("Le serveur redémarre tout seul et se relance automatiquement avec la machine : aucun entretien n'est nécessaire.")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -411,6 +453,6 @@ struct NotesServerGuideView: View {
 
     private static func isValidToken(_ value: String) -> Bool {
         let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
-        return !value.isEmpty && value.count <= 128 && value.unicodeScalars.allSatisfy({ allowed.contains($0) })
+        return value.count >= 16 && value.count <= 128 && value.unicodeScalars.allSatisfy({ allowed.contains($0) })
     }
 }

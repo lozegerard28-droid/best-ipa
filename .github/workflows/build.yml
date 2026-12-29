@@ -1021,20 +1021,45 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Moteur intégré (Note's)".encode(), "Moteur intégré (Note's) : activation du JIT".encode(), "Moteur intégré : JIT activé.".encode(), "Moteur intégré : aucun fichier d'appairage".encode(), "Réglages plus sobres".encode(), "Moteur JIT intégré, sans app externe".encode(), "Note's active lui-même le JIT au lancement des apps".encode(), "n'affiche plus d'aperçu à droite des quatre raccourcis".encode()):
+          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Moteur intégré (Note's)".encode(), "Moteur intégré (Note's) : activation du JIT".encode(), "Moteur intégré : JIT activé.".encode(), "Moteur intégré : aucun fichier d'appairage".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.2 absent du framework : " + marker.decode("utf-8", "replace"))
-          for forbidden in ("Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode(), "Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
+          for forbidden in ("Réglages plus sobres".encode(), "Moteur JIT intégré, sans app externe".encode(), "Note's active lui-même le JIT au lancement des apps".encode(), "n'affiche plus d'aperçu à droite des quatre raccourcis".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode(), "Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.10.2" or str(info.get("CFBundleVersion")) != "311":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 10, 2) or int(str(info.get("CFBundleVersion", "0"))) < 311:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.10.2" or str(helper_info.get("CFBundleVersion")) != "311":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 10, 2) or int(str(helper_info.get("CFBundleVersion", "0"))) < 311:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.10.2 OK — apercus retires, moteur JIT integre, version 3.10.2/311")
+          print("guard 3.10.2 OK — apercus retires, moteur JIT integre, version >= 3.10.2/311")
+          PYEOF
+
+      - name: Guard — 3.10.3 (sauvegarde par serveur uniquement, connexion puis mise en place, reglages en sous-menu, licences)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Mise en place du serveur".encode(), "Connexion & synchronisation".encode(), "la sauvegarde est grisée".encode(), "Partager la commande".encode(), "Licences & crédits".encode(), "trousseau de l'iPhone".encode(), "démarre automatiquement avec le serveur".encode(), "Sauvegarde & serveur repensés".encode(), "Stockage intégré et réglages allégés".encode(), "Serveur plus sûr, démarrage automatique".encode(), "Licences & crédits complets".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.3 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Tous les réglages LiveContainer".encode(), "Stockage & nettoyage".encode(), "Synchronisation entre appareils".encode(), "Choisir un dossier partagé".encode(), "Réglages plus sobres".encode(), "Moteur JIT intégré, sans app externe".encode(), "Note's active lui-même le JIT au lancement des apps".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée ou ancien écran encore présent dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.10.3" or str(info.get("CFBundleVersion")) != "312":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.3" or str(helper_info.get("CFBundleVersion")) != "312":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.10.3 OK — sauvegarde par serveur uniquement, connexion puis mise en place, reglages en sous-menu, licences, version 3.10.3/312")
           PYEOF
 
       - name: Upload Artifact

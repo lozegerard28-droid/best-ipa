@@ -223,11 +223,34 @@ struct NotesVersionFooterSection: View {
                 Text(LCUtils.getVersionInfo())
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(.secondary)
-                Text("Crédits : LiveContainer • outils de débogage d'après StikDebug et Husk • StikJIT • VPN local d'après StosVPN (SideStore) • bibliothèque idevice • téléchargements d'après Prism • données de carte © OpenStreetMap contributors")
+                Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • iCTRL (OpenMinis) • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
                     .font(.system(size: 10, design: .rounded))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
+                NavigationLink {
+                    NotesLicensesView()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "doc.text.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 27, height: 27)
+                            .background(Color.gray, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        Text("Licences & crédits")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.primary)
+                        Spacer(minLength: 8)
+                        Text("Tous les projets")
+                            .font(.system(size: 12.5))
+                            .foregroundColor(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 10)
@@ -243,6 +266,131 @@ struct NotesVersionFooterSection: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.bottom, 12)
         }
+    }
+}
+
+// MARK: - Licences & crédits (tous les projets utilisés)
+
+struct NotesLicensesView: View {
+    private struct Credit: Identifiable {
+        let id = UUID()
+        let name: String
+        let role: String
+        let license: String
+        let url: URL?
+    }
+
+    private struct CreditGroup: Identifiable {
+        let id = UUID()
+        let title: String
+        let icon: String
+        let color: Color
+        let items: [Credit]
+    }
+
+    private let groups: [CreditGroup] = [
+        CreditGroup(title: "Note's", icon: "app.badge.fill", color: NotesPalette.accent, items: [
+            Credit(name: "Note's", role: "Application, design, fonctionnalités et traductions — anonymousdev-1, d'après LiveContainer.", license: "AGPL-3.0", url: URL(string: "https://github.com/anonymousdev-1/Note-s"))
+        ]),
+        CreditGroup(title: "Moteur et base", icon: "cube.fill", color: .blue, items: [
+            Credit(name: "LiveContainer", role: "Moteur d'exécution d'apps iOS sans installation — Duy Tran (khanhduytran0) et contributeurs.", license: "AGPL-3.0", url: URL(string: "https://github.com/LiveContainer/LiveContainer"))
+        ]),
+        CreditGroup(title: "Débogage, JIT et multitâche", icon: "bolt.fill", color: .yellow, items: [
+            Credit(name: "StikDebug", role: "Outils de débogage sur l'appareil, appairage, JIT, disque développeur et simulation GPS (adaptés dans StikKit).", license: "AGPL-3.0", url: URL(string: "https://github.com/StikDebug/StikDebug")),
+            Credit(name: "StikJIT", role: "Activation du JIT par tunnel RSD sur l'appareil.", license: "MPL-2.0", url: URL(string: "https://github.com/StikDebug/StikJIT")),
+            Credit(name: "Henge", role: "Aide JIT intégrée et API privées d'extension (inspiration de JITHelper).", license: "GPL-2.0-or-later", url: URL(string: "https://github.com/Leviidev/Henge")),
+            Credit(name: "Husk", role: "Traduction Android (couche native et Java), aide JIT et méthode de boucle locale.", license: "GPL-2.0-or-later", url: URL(string: "https://github.com/Leviidev/Husk")),
+            Credit(name: "idevice", role: "Bibliothèque d'accès aux services iOS (lockdown, disque développeur, localisation) — Jackson Coxson.", license: "MIT", url: URL(string: "https://github.com/jkcoxson/idevice")),
+            Credit(name: "libplist", role: "Listes de propriétés Apple, utilisée par idevice (libimobiledevice).", license: "LGPL-2.1-or-later", url: URL(string: "https://github.com/libimobiledevice/libplist"))
+        ]),
+        CreditGroup(title: "VPN, boucle locale et installation", icon: "shield.lefthalf.filled", color: .indigo, items: [
+            Credit(name: "StosVPN", role: "Principe de la boucle locale 10.7.0.1 — SideStore Team (profil loopback adapté).", license: "Licence StosVPN (permissive, type MIT)", url: URL(string: "https://github.com/SideStore/StosVPN")),
+            Credit(name: "SideStore", role: "Import du certificat de signature, rafraîchissement et intégration des instances (SideStoreSupport).", license: "AGPL-3.0", url: URL(string: "https://github.com/SideStore/SideStore")),
+            Credit(name: "AltStore", role: "Origine de l'intégration certificat / catalogue et du format des sources.", license: "AGPL-3.0", url: URL(string: "https://github.com/altstoreio/AltStore")),
+            Credit(name: "LocalDevVPN, Clash Mi", role: "Applications compagnes facultatives pour la boucle locale (non incluses dans Note's).", license: "Applications tierces", url: nil)
+        ]),
+        CreditGroup(title: "Signature et outils", icon: "checkmark.seal.fill", color: .green, items: [
+            Credit(name: "ZSign", role: "Signature des IPA sur l'appareil — zhlynn.", license: "MIT", url: URL(string: "https://github.com/zhlynn/zsign")),
+            Credit(name: "litehook", role: "Crochetage léger utilisé par LiveContainer — opa334.", license: "MIT", url: URL(string: "https://github.com/opa334/litehook")),
+            Credit(name: "OpenSSL", role: "Chiffrement et certificats (OpenSSL.xcframework de krzyzanowskim).", license: "Apache-2.0", url: URL(string: "https://github.com/krzyzanowskim/OpenSSL")),
+            Credit(name: "libarchive", role: "Extraction des archives (IPA, ZIP, sauvegardes) — Tim Kientzle.", license: "BSD-2-Clause", url: URL(string: "https://github.com/libarchive/libarchive"))
+        ]),
+        CreditGroup(title: "Téléchargements, sources et automatisation", icon: "arrow.down.circle.fill", color: .teal, items: [
+            Credit(name: "Prism", role: "Téléchargement segmenté avec reprise et vérification de taille (portage Swift/Foundation de prism-download-manager).", license: "MIT", url: URL(string: "https://github.com/FortoGraphy/prism-download-manager")),
+            Credit(name: "iCTRL", role: "Moteur d'automatisation XCUITest — OpenMinis (runner iCTRLUITests-Runner redistribué avec sa licence).", license: "Apache-2.0", url: URL(string: "https://github.com/OpenMinis/iCTRL"))
+        ]),
+        CreditGroup(title: "Cartes, GPS et données", icon: "map.fill", color: .orange, items: [
+            Credit(name: "OpenStreetMap contributors", role: "Données de carte, réseau routier, limitations de vitesse et fonds de carte hors ligne.", license: "ODbL 1.0", url: URL(string: "https://www.openstreetmap.org/copyright")),
+            Credit(name: "Overpass API", role: "Interrogation du réseau routier OpenStreetMap (openstreetmap.fr, openstreetmap.de, maps.mail.ru).", license: "Service public OSM", url: URL(string: "https://overpass-api.de"))
+        ]),
+        CreditGroup(title: "Serveur de synchronisation Note's", icon: "server.rack", color: .purple, items: [
+            Credit(name: "Python", role: "Serveur de synchronisation autonome, sans dépendance externe.", license: "PSF License", url: URL(string: "https://docs.python.org/3/license.html")),
+            Credit(name: "Caddy", role: "HTTPS automatique avec certificat Let's Encrypt pour le serveur.", license: "Apache-2.0", url: URL(string: "https://github.com/caddyserver/caddy"))
+        ])
+    ]
+
+    var body: some View {
+        List {
+            ForEach(groups) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        if let url = item.url {
+                            Button {
+                                SupportLinks.open(url)
+                            } label: {
+                                creditRow(item, showsLink: true)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            creditRow(item, showsLink: false)
+                        }
+                    }
+                } header: {
+                    HStack(spacing: 8) {
+                        Image(systemName: group.icon)
+                            .foregroundColor(group.color)
+                        Text(group.title)
+                    }
+                }
+            }
+
+            Section {
+                Text("Chaque projet reste la propriété de ses auteurs et est utilisé selon sa licence. Note's est distribué sous AGPL-3.0 ; ces mentions sont fournies même lorsqu'elles ne sont pas obligatoires.")
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.secondary)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .notesGlassSettingsPage()
+        .navigationTitle("Licences & crédits")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func creditRow(_ item: Credit, showsLink: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.primary)
+                Text(item.role)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                Text(item.license)
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundColor(NotesPalette.accent)
+            }
+            Spacer(minLength: 8)
+            if showsLink {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.secondary)
+                    .padding(.top, 3)
+            }
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
     }
 }
 

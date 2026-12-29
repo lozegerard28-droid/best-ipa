@@ -8,8 +8,8 @@
 //  - Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue)
 //  - Sécurité & contrôle parental (code secret, confidentialité, contrôle parental)
 //  - Apps & exécution (JIT, multitâche, signature, débogage/Android, comportement)
-//  - Sauvegarde, serveur & stockage (sauvegarde auto, synchro serveur/partagée,
-//    stockage et nettoyage)
+//  - Sauvegarde, serveur & stockage (connexion au serveur, mise en place,
+//    sauvegarde par serveur, stockage)
 //
 
 import Foundation
@@ -111,7 +111,7 @@ struct ModernSettingsView: View {
                     } header: {
                         Text("Données & mises à jour")
                     } footer: {
-                        Text("Sauvegarde automatique, synchronisation serveur et partagée, stockage et nettoyage, nouveautés de la version.")
+                        Text("Connexion et mise en place du serveur, sauvegarde automatique par serveur, stockage et nettoyage, nouveautés de la version.")
                     }
 
                     // Tout en bas : soutien Ko-fi + GitHub

@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.2"
+    static let currentFeatureVersion = "3.10.3"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,14 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "paintbrush.fill", color: .indigo, title: "Réglages plus sobres",
-                detail: "La page Réglages n'affiche plus d'aperçu à droite des quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) : le nom et le chevron suffisent."),
-        Feature(icon: "bolt.fill", color: .yellow, title: "Moteur JIT intégré, sans app externe",
-                detail: "Nouveau choix « Moteur intégré (Note's) » dans Réglages › Apps & exécution › Exécution & multitâche : Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app. L'appairage et le VPN Note's (boucle locale) sont requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android). Le moteur intégré est proposé par défaut.")
+        Feature(icon: "server.rack", color: .blue, title: "Sauvegarde & serveur repensés",
+                detail: "L'écran Sauvegarde, serveur & stockage affiche d'abord la connexion au serveur, puis sa mise en place. Tous les réglages et l'état sont dans le sous-menu « Connexion & synchronisation ». La sauvegarde reste grisée tant que le serveur Note's n'est pas connecté ; la synchronisation iCloud par dossier partagé est retirée : tout passe par ton serveur."),
+        Feature(icon: "internaldrive.fill", color: .gray, title: "Stockage intégré et réglages allégés",
+                detail: "Le sous-menu de stockage et de nettoyage est intégré directement à la page Sauvegarde, serveur & stockage, et les entrées de réglages LiveContainer d'origine sont retirées : tout est déjà dans Note's."),
+        Feature(icon: "lock.shield.fill", color: .green, title: "Serveur plus sûr, démarrage automatique",
+                detail: "Le serveur Note's utilise un utilisateur système dédié et un service isolé (systemd), limite les essais de code, ajoute des en-têtes de sécurité et bloque les envois qui rempliraient le disque. Le script l'active au démarrage du serveur et la commande se partage (AirDrop, Messages…) à côté du bouton Copier. Le code d'accès est gardé dans le trousseau de l'iPhone."),
+        Feature(icon: "checkmark.seal.fill", color: .purple, title: "Licences & crédits complets",
+                detail: "Un nouvel écran « Licences & crédits » cite chaque projet utilisé (LiveContainer, StikDebug, StikJIT, Henge, Husk, StosVPN, SideStore, AltStore, idevice, Prism, iCTRL, ZSign, litehook, OpenSSL, libarchive, OpenStreetMap, Caddy…) avec son rôle et sa licence.")
     ]
 
     var body: some View {
