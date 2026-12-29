@@ -1059,7 +1059,7 @@ final class NotesAutoBackupManager: ObservableObject {
             }
         }
         task.resume()
-        if semaphore.wait(timeout: .now() + timeout + 20) == .timedOut {
+        if semaphore.wait(timeout: .now() + (timeout + 20.0)) == .timedOut {
             task.cancel()
             session.invalidateAndCancel()
             return NotesHTTPResult(status: 0, data: nil, headers: [:], error: "délai dépassé")
