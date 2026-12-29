@@ -20,6 +20,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "4.6.18",
+          "buildVersion": "80",
+          "date": "2026-12-29T22:55:00Z",
+          "localizedDescription": "**calcul'ette 4.6.18**\n\n• **Interface incognito améliorée** : accent noir, onglet Compte et bandeau historique masqués pendant la session incognito, boutons grisés, réglages par fonction (9 bascules indépendantes : historique, vues, recherche, favoris, playlists, abonnements, téléchargements, traduction, compte). Icône Accueil toujours visible. Picker d'icônes incognito.\n\n**calcul'ette 4.6.18**\n\n**Enhanced incognito interface**: dark accent, Account tab and history banner hidden during the incognito session, greyed buttons, per-feature toggles (9 independent switches: history, views, search, favorites, playlists, subscriptions, downloads, translation, account). Home icon always visible. Incognito icon picker.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.18.ipa",
+          "size": 3012563,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.6.17",
           "buildVersion": "79",
           "date": "2026-12-28T16:23:55Z",
