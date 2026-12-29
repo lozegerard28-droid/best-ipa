@@ -915,7 +915,7 @@ struct NotesExecutionSettingsView: View {
                     NotesSettingsIconLabel(icon: "bolt.fill", color: .yellow, title: "Moteur JIT")
                 }
 
-                Text("Choisis le moteur qui active le JIT au lancement d'une app. « Moteur intégré (Note's) » active le JIT directement depuis Note's, sans app externe : appairage et VPN Note's (boucle locale) requis (Outils › Débogage & Android). Les autres moteurs ouvrent une app externe (StikDebug, SideStore…).")
+                Text("Choisis le moteur qui active le JIT au lancement d'une app. « Moteur intégré (Note's) » active le JIT directement depuis Note's, sans app externe : appairage et VPN Note's (boucle locale) requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android). Les autres moteurs ouvrent une app externe (StikDebug, SideStore…).")
                     .font(.caption)
                     .foregroundColor(.secondary)
 

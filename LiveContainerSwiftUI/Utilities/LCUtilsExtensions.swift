@@ -222,7 +222,7 @@ extension LCUtils {
             : "Moteur intégré (Note's) : activation du JIT pour le pid \(pid)…")
         let pairingURL = PairingFileStore.prepareURL()
         guard FileManager.default.fileExists(atPath: pairingURL.path) else {
-            let message = "Moteur intégré : aucun fichier d'appairage. Ouvre Outils › Débogage & Android › Appairage sur l'appareil (ou « Importer un fichier d'appairage »), connecte le VPN Note's (boucle locale), puis réessaie."
+            let message = "Moteur intégré : aucun fichier d'appairage. Ouvre l'onglet Outils (ou Réglages › Apps & exécution › Débogage & Android) : « Appairage sur l'appareil » ou « Importer un fichier d'appairage », connecte le VPN Note's (boucle locale), puis réessaie."
             onMessage?(message)
             return (false, message)
         }

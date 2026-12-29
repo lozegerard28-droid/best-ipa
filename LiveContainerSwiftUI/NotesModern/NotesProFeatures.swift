@@ -556,7 +556,7 @@ struct NotesWhatsNewView: View {
         Feature(icon: "paintbrush.fill", color: .indigo, title: "Réglages plus sobres",
                 detail: "La page Réglages n'affiche plus d'aperçu à droite des quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) : le nom et le chevron suffisent."),
         Feature(icon: "bolt.fill", color: .yellow, title: "Moteur JIT intégré, sans app externe",
-                detail: "Nouveau choix « Moteur intégré (Note's) » dans Réglages › Apps & exécution › Exécution & multitâche : Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app. L'appairage et le VPN Note's (boucle locale) sont requis (Outils › Débogage & Android). Le moteur intégré est proposé par défaut.")
+                detail: "Nouveau choix « Moteur intégré (Note's) » dans Réglages › Apps & exécution › Exécution & multitâche : Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app. L'appairage et le VPN Note's (boucle locale) sont requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android). Le moteur intégré est proposé par défaut.")
     ]
 
     var body: some View {
