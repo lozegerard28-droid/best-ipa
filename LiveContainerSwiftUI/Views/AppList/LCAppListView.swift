@@ -1060,14 +1060,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             jitLog = ""
         }
         let enableJITTask = Task {
-            
-            let _ = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { newMsg in
+            let ok = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { newMsg in
                 Task { await MainActor.run {
                     self.jitLog += "\(newMsg)\n"
                 }}
             }
-            guard let _ = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType")) else {
-                return
+            // Moteur intégré : le JIT est prêt, on lance l'app tout de suite
+            // (les moteurs externes reviennent dans Note's puis l'utilisateur
+            // touche « Lancer maintenant »).
+            if ok, JITEnablerType.current(in: LCUtils.appGroupUserDefault) == .BuiltIn {
+                await MainActor.run {
+                    jitAlert.close(result: true)
+                }
             }
         }
         guard let result = await jitAlert.open(), result else {
@@ -1085,6 +1089,20 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 
             
             if let jitEnabler = Optional(JITEnablerType.current(in: LCUtils.appGroupUserDefault)) {
+                if jitEnabler == .BuiltIn {
+                    // Moteur intégré (Note's) : attache le débogueur au PID de
+                    // l'app (LiveProcess) depuis Note's, sans app externe.
+                    Task {
+                        let result = await LCUtils.enableBuiltInJIT(forPID: pid, script: script, appName: appName)
+                        if !result.ok {
+                            await MainActor.run {
+                                errorInfo = result.summary
+                                errorShow = true
+                            }
+                        }
+                    }
+                    return
+                }
                 if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
                     let encoded = encodedData.map { "&script=\($0)" } ?? ""
                     if jitEnabler == .StosDebugLC {

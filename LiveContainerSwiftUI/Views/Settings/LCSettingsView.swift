@@ -11,6 +11,9 @@ import UserNotifications
 
 enum JITEnablerType : Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
+    /// Moteur intégré (Note's) : le JIT est activé par Note's lui-même (aide
+    /// JITHelper, appairage et VPN Note's), sans application externe.
+    case BuiltIn = 7
     case SideJITServer = 0
     case StikJIT = 1
     case JITStreamerEBLegacy = 2
@@ -20,14 +23,15 @@ enum JITEnablerType : Int, CaseIterable, Identifiable {
     case StosDebugLC = 6
 
     /// Valeur enregistrée. Si l'utilisateur n'a jamais choisi de moteur,
-    /// StikDebug est le défaut (seul moteur compatible iOS 26+ avec LiveContainer).
+    /// le moteur intégré (Note's) est le défaut : aucune app externe à installer.
     static func current(in defaults: UserDefaults) -> JITEnablerType {
-        guard defaults.object(forKey: "LCJITEnablerType") != nil else { return .StikJIT }
-        return JITEnablerType(rawValue: defaults.integer(forKey: "LCJITEnablerType")) ?? .StikJIT
+        guard defaults.object(forKey: "LCJITEnablerType") != nil else { return .BuiltIn }
+        return JITEnablerType(rawValue: defaults.integer(forKey: "LCJITEnablerType")) ?? .BuiltIn
     }
 
     var displayName: String {
         switch self {
+        case .BuiltIn: "Moteur intégré (Note's)"
         case .StikJIT: "StikDebug"
         case .StikJITLC: "StikDebug (Another LiveContainer/Multitask)"
         case .StosDebug: "StosDebug"
@@ -63,7 +67,7 @@ struct LCSettingsView: View {
     
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .StikJIT
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .BuiltIn
     
     @State var store : Store = .Unknown
     

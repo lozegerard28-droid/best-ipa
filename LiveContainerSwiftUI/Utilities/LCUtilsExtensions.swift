@@ -207,6 +207,55 @@ extension LCUtils {
         }
     }
     
+    /// Moteur intégré (Note's) : active le JIT depuis Note's lui-même, sans
+    /// application externe. Pour Note's (pid = le nôtre), l'aide JITHelper
+    /// attache le débogueur, prépare la région JIT (TXM) puis se détache. Pour
+    /// une app lancée dans LiveProcess (multitâche), le débogueur s'attache au
+    /// PID cible puis se détache. Appairage + VPN Note's (boucle locale) requis.
+    public static func enableBuiltInJIT(forPID pid: Int,
+                                        script: String? = nil,
+                                        appName: String? = nil,
+                                        onMessage: ((String) -> Void)? = nil) async -> (ok: Bool, summary: String) {
+        let isSelf = pid == Int(getpid())
+        onMessage?(isSelf
+            ? "Moteur intégré (Note's) : activation du JIT…"
+            : "Moteur intégré (Note's) : activation du JIT pour le pid \(pid)…")
+        let pairingURL = PairingFileStore.prepareURL()
+        guard FileManager.default.fileExists(atPath: pairingURL.path) else {
+            let message = "Moteur intégré : aucun fichier d'appairage. Ouvre Outils › Débogage & Android › Appairage sur l'appareil (ou « Importer un fichier d'appairage »), connecte le VPN Note's (boucle locale), puis réessaie."
+            onMessage?(message)
+            return (false, message)
+        }
+        // Pour Note's lui-même, l'aide JITHelper joue le rôle du débogueur
+        // (universal.js et substrat self-JIT) : ne pas transmettre un script
+        // d'app, qui remplacerait le protocole brk #0xf00d.
+        let usesScript = !isSelf && !(script ?? "").isEmpty
+        let scriptData = usesScript ? script?.data(using: .utf8) : nil
+        let outcome: (ok: Bool, summary: String) = await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let result = JITExecution.run(
+                    bundleID: isSelf ? Bundle.main.bundleIdentifier : nil,
+                    pid: pid,
+                    scriptData: scriptData,
+                    scriptName: usesScript ? appName : nil,
+                    usesBackgroundRuntime: true,
+                    onScriptReady: { model in
+                        LogManager.shared.addInfoLog("Script JIT prêt (pid \(model.pid)).")
+                    }
+                )
+                continuation.resume(returning: (result.error == nil, JITDiagnostics.summary(result)))
+            }
+        }
+        let message: String
+        if outcome.ok {
+            message = "Moteur intégré : JIT activé.\n\(outcome.summary)"
+        } else {
+            message = "Moteur intégré : échec — \(outcome.summary)"
+        }
+        onMessage?(message)
+        return outcome
+    }
+
     public static func askForJIT(withScript script: String? = nil, appName: String? = nil, classicMode: UInt = 0, onServerMessage: ((String) -> Void)? = nil) async -> Bool {
         // if LiveContainer is installed by TrollStore
         let tsPath = "\(Bundle.main.bundlePath)/../_TrollStore"
@@ -219,6 +268,13 @@ extension LCUtils {
             return false
         }
         let jitEnabler = JITEnablerType.current(in: groupUserDefaults)
+        
+        // Moteur intégré (Note's) : aucune app externe, Note's attache le
+        // débogueur lui-même (aide JITHelper) avant de lancer l'app.
+        if jitEnabler == .BuiltIn {
+            let result = await enableBuiltInJIT(forPID: Int(getpid()), onMessage: onServerMessage)
+            return result.ok
+        }
         
         if(jitEnabler == .SideJITServer){
             guard

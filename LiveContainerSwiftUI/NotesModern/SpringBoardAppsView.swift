@@ -1669,8 +1669,16 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
     func jitLaunch(withScript script: String, appName: String, classicMode: UInt) async {
         await MainActor.run { jitLog = "" }
         let enableJITTask = Task {
-            _ = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { msg in
+            let ok = await LCUtils.askForJIT(withScript: script, appName: appName, classicMode: classicMode) { msg in
                 Task { @MainActor in self.jitLog += "\(msg)\n" }
+            }
+            // Moteur intégré : le JIT est prêt, on lance l'app tout de suite
+            // (les moteurs externes reviennent dans Note's puis l'utilisateur
+            // touche « Lancer maintenant »).
+            if ok, JITEnablerType.current(in: LCUtils.appGroupUserDefault) == .BuiltIn {
+                await MainActor.run {
+                    jitAlert.close(result: true)
+                }
             }
         }
         guard let result = await jitAlert.open(), result else {
@@ -1685,6 +1693,20 @@ struct SpringBoardAppsView: View, LCAppModelDelegate {
         await MainActor.run {
             let encodedData = script?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)
             if let jitEnabler = Optional(JITEnablerType.current(in: LCUtils.appGroupUserDefault)) {
+                if jitEnabler == .BuiltIn {
+                    // Moteur intégré (Note's) : attache le débogueur au PID de
+                    // l'app (LiveProcess) depuis Note's, sans app externe.
+                    Task {
+                        let result = await LCUtils.enableBuiltInJIT(forPID: pid, script: script, appName: appName)
+                        if !result.ok {
+                            await MainActor.run {
+                                errorInfo = result.summary
+                                errorShow = true
+                            }
+                        }
+                    }
+                    return
+                }
                 if jitEnabler == .StosDebug || jitEnabler == .StosDebugLC {
                     let encoded = encodedData.map { "&script=\($0)" } ?? ""
                     if let url = URL(string: "stosdebug://enableJIT?bundleId=\(Bundle.main.bundleIdentifier!)&appName=\(appName)&pid=\(pid)&forcePID=true\(encoded)") {

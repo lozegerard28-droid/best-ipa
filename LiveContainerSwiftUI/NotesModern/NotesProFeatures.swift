@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.1"
+    static let currentFeatureVersion = "3.10.2"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "paintpalette.fill", color: .indigo, title: "Réglages regroupés et Liquid Glass partout",
-                detail: "Les réglages sont organisés en quatre sous-menus cohérents : Apparence & interface (thème, fond d'écran, icônes, écran d'accueil, langue), Sécurité & contrôle parental, Apps & exécution et Sauvegarde, serveur & stockage. Tous les sous-menus ont le fond Liquid Glass (papier peint ambiant et listes transparentes), comme la page d'accueil des Réglages."),
-        Feature(icon: "server.rack", color: .blue, title: "Serveur de synchronisation et guide en une commande",
-                detail: "Dans Réglages › Sauvegarde, serveur & stockage, entre l'adresse et le code d'accès de ton serveur Note's. Serveur non connecté : les contrôles serveur sont grisés et le bouton « Guide d'installation serveur » donne une commande unique, interactive ou 100 % automatique, qui demande le nom de domaine, active HTTPS avec Let's Encrypt, installe le service et affiche l'adresse et le code d'accès. Une fois connecté, chaque modification est envoyée et les fichiers des autres appareils sont récupérés ; les conflits sont conservés à côté.")
+        Feature(icon: "paintbrush.fill", color: .indigo, title: "Réglages plus sobres",
+                detail: "La page Réglages n'affiche plus d'aperçu à droite des quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) : le nom et le chevron suffisent."),
+        Feature(icon: "bolt.fill", color: .yellow, title: "Moteur JIT intégré, sans app externe",
+                detail: "Nouveau choix « Moteur intégré (Note's) » dans Réglages › Apps & exécution › Exécution & multitâche : Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app. L'appairage et le VPN Note's (boucle locale) sont requis (Outils › Débogage & Android). Le moteur intégré est proposé par défaut.")
     ]
 
     var body: some View {

@@ -996,20 +996,45 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Serveur de synchronisation".encode(), "Guide d'installation serveur".encode(), "Serveur non connecté".encode(), "notes.server.url".encode(), "notes.server.token".encode(), "X-Notes-Mtime".encode(), "Tester la connexion".encode(), "Synchroniser avec le serveur maintenant".encode(), "install-notes-sync.sh".encode(), "Langue de l'interface".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode()):
+          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Serveur de synchronisation".encode(), "Guide d'installation serveur".encode(), "Serveur non connecté".encode(), "notes.server.url".encode(), "notes.server.token".encode(), "X-Notes-Mtime".encode(), "Tester la connexion".encode(), "Synchroniser avec le serveur maintenant".encode(), "install-notes-sync.sh".encode(), "Langue de l'interface".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.1 absent du framework : " + marker.decode("utf-8", "replace"))
-          for forbidden in ("Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
+          for forbidden in ("Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode(), "Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.10.1" or str(info.get("CFBundleVersion")) != "310":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 10, 1) or int(str(info.get("CFBundleVersion", "0"))) < 310:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.10.1" or str(helper_info.get("CFBundleVersion")) != "310":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 10, 1) or int(str(helper_info.get("CFBundleVersion", "0"))) < 310:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.10.1 OK — reglages regroupes, Liquid Glass partout, serveur de synchro + guide une commande, version 3.10.1/310")
+          print("guard 3.10.1 OK — reglages regroupes, Liquid Glass partout, serveur de synchro + guide une commande, version >= 3.10.1/310")
+          PYEOF
+
+      - name: Guard — 3.10.2 (apercus retires de la racine Reglages + moteur JIT integre)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Apparence & interface".encode(), "Sécurité & contrôle parental".encode(), "Apps & exécution".encode(), "Sauvegarde, serveur & stockage".encode(), "Moteur intégré (Note's)".encode(), "Moteur intégré (Note's) : activation du JIT".encode(), "Moteur intégré : JIT activé.".encode(), "Moteur intégré : aucun fichier d'appairage".encode(), "Réglages plus sobres".encode(), "Moteur JIT intégré, sans app externe".encode(), "Note's active lui-même le JIT au lancement des apps".encode(), "n'affiche plus d'aperçu à droite des quatre raccourcis".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.2 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Réglages regroupés et Liquid Glass partout".encode(), "Serveur de synchronisation et guide en une commande".encode(), "Contrôle parental complet (100 % local)".encode(), "Réglages repensés en sous-menus".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée de la version précédente encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.10.2" or str(info.get("CFBundleVersion")) != "311":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.2" or str(helper_info.get("CFBundleVersion")) != "311":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.10.2 OK — apercus retires, moteur JIT integre, version 3.10.2/311")
           PYEOF
 
       - name: Upload Artifact

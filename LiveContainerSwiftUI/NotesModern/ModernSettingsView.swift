@@ -22,10 +22,6 @@ struct ModernSettingsView: View {
     @EnvironmentObject private var sharedModel: SharedModel
     @ObservedObject private var security = NotesSecurityManager.shared
     @ObservedObject private var localNotesStore = LocalNotesStore.shared
-    @ObservedObject private var parental = NotesParentalControlManager.shared
-    @ObservedObject private var sync = NotesAutoBackupManager.shared
-
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
 
     @State private var certificateDataFound = false
     @State private var isViewAppeared = false
@@ -50,8 +46,7 @@ struct ModernSettingsView: View {
                             NotesSettingsMenuLabel(
                                 icon: "paintbrush.fill",
                                 color: .indigo,
-                                title: "Apparence & interface",
-                                value: security.appearanceMode.title.loc
+                                title: "Apparence & interface"
                             )
                         }
                     } header: {
@@ -67,8 +62,7 @@ struct ModernSettingsView: View {
                             NotesSettingsMenuLabel(
                                 icon: "lock.shield.fill",
                                 color: .red,
-                                title: "Sécurité & contrôle parental",
-                                value: securityValue
+                                title: "Sécurité & contrôle parental"
                             )
                         }
                     } header: {
@@ -84,8 +78,7 @@ struct ModernSettingsView: View {
                             NotesSettingsMenuLabel(
                                 icon: "square.stack.3d.up.fill",
                                 color: .teal,
-                                title: "Apps & exécution",
-                                value: jitEnabler.displayName
+                                title: "Apps & exécution"
                             )
                         }
                     } header: {
@@ -101,8 +94,7 @@ struct ModernSettingsView: View {
                             NotesSettingsMenuLabel(
                                 icon: "externaldrive.fill.badge.timemachine",
                                 color: .blue,
-                                title: "Sauvegarde, serveur & stockage",
-                                value: backupValue
+                                title: "Sauvegarde, serveur & stockage"
                             )
                         }
 
@@ -228,42 +220,6 @@ struct ModernSettingsView: View {
             }
             .padding(.vertical, 6)
         }
-    }
-
-    // MARK: - Valeurs affichées dans les lignes
-
-    private var parentalValue: String {
-        guard parental.isEnabledAndProtected else { return "Désactivé" }
-        if parental.temporaryUnlockRemaining > 0 { return "Déverrouillé" }
-        if parental.pauseRemaining > 0 { return "En pause" }
-        if parental.state.pendingRequest != nil { return "Demande en attente" }
-        return "Actif"
-    }
-
-    private var securityValue: String {
-        let code = security.isPasscodeEnabled ? "Code \(security.passcodeLength) chiffres" : "Sans code"
-        if parental.isEnabledAndProtected { return "\(code) · Parental \(parentalValue.lowercased())" }
-        return code
-    }
-
-    private var backupValue: String {
-        if sync.isServerConfigured {
-            if sync.serverState == .notAuthorized { return "Serveur : code refusé" }
-            if sync.serverState == .unreachable { return "Serveur non connecté" }
-            if sync.serverState == .checking { return "Serveur : vérification…" }
-            if sync.serverIsSyncing { return "Serveur : envoi…" }
-        }
-        if !sync.isEnabled { return "Désactivée" }
-        if sync.isSyncing { return "Synchronisation…" }
-        if sync.pendingChanges { return "En attente" }
-        if let date = sync.lastSyncDate {
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "fr_FR")
-            f.timeStyle = .short
-            f.dateStyle = Calendar.current.isDateInToday(date) ? .none : .short
-            return f.string(from: date)
-        }
-        return "Automatique"
     }
 
     // MARK: - Lien profond (callback certificat SideStore / AltStore)

@@ -797,7 +797,7 @@ struct NotesSigningSettingsView: View {
 // MARK: - Apps & exécution (regroupement)
 
 struct NotesAppsSettingsView: View {
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .BuiltIn
     @State private var certificateDataFound = false
 
     var body: some View {
@@ -864,7 +864,7 @@ struct NotesExecutionSettingsView: View {
     @EnvironmentObject private var sharedModel: SharedModel
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) private var sideJITServerAddress: String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) private var deviceUDID: String = ""
-    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .StikJIT
+    @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) private var jitEnabler: JITEnablerType = .BuiltIn
     @AppStorage("notes.jitScriptMode") private var jitScriptModeRaw: String = JITScriptMode.auto.rawValue
     @AppStorage("LCSelected32BitEmulator", store: LCUtils.appGroupUserDefault) private var selected32BitEmulator: String = ""
 
@@ -915,7 +915,7 @@ struct NotesExecutionSettingsView: View {
                     NotesSettingsIconLabel(icon: "bolt.fill", color: .yellow, title: "Moteur JIT")
                 }
 
-                Text("Choisis le moteur externe qui active le JIT au lancement d'une app. Pour activer le JIT de Note's sans app externe : Outils › Activer le JIT pour Note's (appairage + boucle locale requis).")
+                Text("Choisis le moteur qui active le JIT au lancement d'une app. « Moteur intégré (Note's) » active le JIT directement depuis Note's, sans app externe : appairage et VPN Note's (boucle locale) requis (Outils › Débogage & Android). Les autres moteurs ouvrent une app externe (StikDebug, SideStore…).")
                     .font(.caption)
                     .foregroundColor(.secondary)
 
