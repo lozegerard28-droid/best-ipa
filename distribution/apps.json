@@ -173,6 +173,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.10.3",
+          "buildVersion": "312",
+          "date": "2026-12-30T00:37:00Z",
+          "localizedDescription": "**Note's 3.10.3** (312) — Serveur Note's au cœur de la sauvegarde, réglages réorganisés et licences complètes\n\n• Réglages › Sauvegarde, serveur & stockage : la connexion au serveur arrive en premier, la mise en place du serveur juste en dessous, et tous les réglages/états (Tester la connexion, Synchronisation automatique avec le serveur, Synchroniser avec le serveur maintenant, Dernière sauvegarde, Dernier échange, Résultat du serveur, Fichiers sur le serveur, Fichiers suivis, Copie locale…) sont réunis dans le sous-menu « Connexion & synchronisation ».\n• La sauvegarde passe uniquement par le serveur Note's : elle reste grisée tant que le serveur n'est pas connecté. La synchronisation iCloud par dossier partagé est retirée.\n• Le sous-menu « Stockage & nettoyage » est intégré directement dans la page, et les entrées « Tous les réglages LiveContainer » sont retirées (tout est déjà dans Note's).\n• Serveur plus sécurisé : utilisateur système dédié, service systemd isolé redémarré automatiquement, démarrage automatique avec la machine (ou cron @reboot), code d'accès de 16 caractères minimum gardé dans le trousseau de l'iPhone, limitation des essais de code (10/min puis blocage 5 min), en-têtes de sécurité, taille max 8 Gio et réserve d'espace disque. Le guide ajoute un bouton « Partager la commande » à côté de « Copier ».\n• Nouvel écran « Licences & crédits » : chaque projet utilisé (LiveContainer, StikDebug, StikJIT, Henge, Husk, StosVPN, SideStore, AltStore, idevice, Prism, iCTRL, ZSign, litehook, OpenSSL, libarchive, OpenStreetMap, Caddy…) est cité avec son rôle et sa licence.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.3.ipa",
+          "size": 108574810,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.10.2",
           "buildVersion": "311",
           "date": "2026-12-29T21:54:00Z",
@@ -731,11 +740,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.10.2",
-      "versionDate": "2026-12-29T21:54:00Z",
-      "versionDescription": "**Note's 3.10.2** (311) — Réglages plus sobres (sans les 4 aperçus) et moteur JIT intégré (Note's), sans app externe\n\n• Page Réglages allégée : les quatre raccourcis (Apparence & interface, Sécurité & contrôle parental, Apps & exécution, Sauvegarde, serveur & stockage) n'affichent plus d'aperçu à droite (Automatique, Sans code, StikDebug, Synchronisation…) : il reste le nom et le chevron.\n• Moteur JIT intégré (Note's) : dans Réglages › Apps & exécution › Exécution & multitâche, choisis « Moteur intégré (Note's) » pour que Note's active lui-même le JIT au lancement des apps, sans StikDebug ni autre app externe. L'appairage et le VPN Note's (boucle locale) sont requis (onglet Outils ou Réglages › Apps & exécution › Débogage & Android).\n• Le moteur intégré est le choix par défaut quand aucun moteur n'a encore été choisi ; les moteurs externes restent disponibles (StikDebug, SideStore, StosDebug, SideJITServer…).\n• Le JIT est activé par l'aide intégrée JITHelper avant le lancement de l'app ; quand il est prêt, l'app se lance tout de suite, sans appuyer sur « Lancer maintenant ».",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.2.ipa",
-      "size": 108533245
+      "version": "3.10.3",
+      "versionDate": "2026-12-30T00:37:00Z",
+      "versionDescription": "**Note's 3.10.3** (312) — Serveur Note's au cœur de la sauvegarde, réglages réorganisés et licences complètes\n\n• Réglages › Sauvegarde, serveur & stockage : la connexion au serveur arrive en premier, la mise en place du serveur juste en dessous, et tous les réglages/états (Tester la connexion, Synchronisation automatique avec le serveur, Synchroniser avec le serveur maintenant, Dernière sauvegarde, Dernier échange, Résultat du serveur, Fichiers sur le serveur, Fichiers suivis, Copie locale…) sont réunis dans le sous-menu « Connexion & synchronisation ».\n• La sauvegarde passe uniquement par le serveur Note's : elle reste grisée tant que le serveur n'est pas connecté. La synchronisation iCloud par dossier partagé est retirée.\n• Le sous-menu « Stockage & nettoyage » est intégré directement dans la page, et les entrées « Tous les réglages LiveContainer » sont retirées (tout est déjà dans Note's).\n• Serveur plus sécurisé : utilisateur système dédié, service systemd isolé redémarré automatiquement, démarrage automatique avec la machine (ou cron @reboot), code d'accès de 16 caractères minimum gardé dans le trousseau de l'iPhone, limitation des essais de code (10/min puis blocage 5 min), en-têtes de sécurité, taille max 8 Gio et réserve d'espace disque. Le guide ajoute un bouton « Partager la commande » à côté de « Copier ».\n• Nouvel écran « Licences & crédits » : chaque projet utilisé (LiveContainer, StikDebug, StikJIT, Henge, Husk, StosVPN, SideStore, AltStore, idevice, Prism, iCTRL, ZSign, litehook, OpenSSL, libarchive, OpenStreetMap, Caddy…) est cité avec son rôle et sa licence.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.3.ipa",
+      "size": 108574810
     },
     {
       "name": "Note's 2",
@@ -747,12 +756,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.2",
-      "versionDate": "2026-12-29T21:54:00Z",
-      "versionDescription": "**Note's 2 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.2.ipa",
-      "size": 108516644,
+      "version": "3.10.3",
+      "versionDate": "2026-12-30T00:37:00Z",
+      "versionDescription": "**Note's 2 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.3.ipa",
+      "size": 108558204,
       "versions": [
+        {
+          "version": "3.10.3",
+          "buildVersion": "312",
+          "date": "2026-12-30T00:37:00Z",
+          "localizedDescription": "**Note's 2 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.3.ipa",
+          "size": 108558204,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.2",
           "buildVersion": "311",
@@ -1071,12 +1089,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.2",
-      "versionDate": "2026-12-29T21:54:00Z",
-      "versionDescription": "**Note's 3 3.10.2** (311) — réglages plus sobres et moteur JIT intégré (Note's) sans app externe. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.2.ipa",
-      "size": 108516487,
+      "version": "3.10.3",
+      "versionDate": "2026-12-30T00:37:00Z",
+      "versionDescription": "**Note's 3 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.3.ipa",
+      "size": 108558853,
       "versions": [
+        {
+          "version": "3.10.3",
+          "buildVersion": "312",
+          "date": "2026-12-30T00:37:00Z",
+          "localizedDescription": "**Note's 3 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.3.ipa",
+          "size": 108558853,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.2",
           "buildVersion": "311",
