@@ -19,6 +19,9 @@ Toutes les routes /api/* exigent « Authorization: Bearer <code> » ou
 Durcissement : en-têtes de sécurité, limitation des essais de code par IP,
 taille maximale par fichier, réserve d'espace disque, permissions privées
 (umask 077) et service systemd isolé (voir install-notes-sync.sh).
+
+Par défaut, l'installation se trouve dans /var/www/Note's : le programme et
+config.json à la racine, les fichiers synchronisés dans data/.
 """
 
 import argparse
@@ -55,22 +58,31 @@ SECURITY_HEADERS = (
 class InsufficientStorage(Exception):
     """Espace disque insuffisant pour accepter un envoi."""
 
-DEFAULT_CONFIG = "/etc/notes-sync/config.json"
+DEFAULT_INSTALL_DIR = "/var/www/Note's"
+DEFAULT_CONFIG = os.path.join(DEFAULT_INSTALL_DIR, "config.json")
 DEFAULTS = {
     "token": "",
-    "dataDir": "/var/lib/notes-sync",
+    "dataDir": os.path.join(DEFAULT_INSTALL_DIR, "data"),
     "host": "127.0.0.1",
     "port": 8787,
 }
+TEMP_FILE_MAX_AGE = 6 * 3600                 # restes d'un envoi interrompu
+AUTH_FAILURE_DELAY = 0.25                    # ralentit les essais de code
+
+
+def log_event(message):
+    """Écrit un événement important sur la sortie d'erreur (journal systemd)."""
+    try:
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        sys.stderr.write("[notes-sync %s] %s\n" % (stamp, message))
+        sys.stderr.flush()
+    except Exception:
+        pass
 
 
 def log(message):
     if os.environ.get("NOTES_SYNC_DEBUG"):
-        try:
-            sys.stderr.write("[notes-sync] " + message + "\n")
-            sys.stderr.flush()
-        except Exception:
-            pass
+        log_event(message)
 
 
 def load_config(path, overrides):
@@ -100,6 +112,12 @@ def load_config(path, overrides):
     cfg["token"] = str(cfg.get("token") or "")
     cfg["dataDir"] = str(cfg.get("dataDir") or DEFAULTS["dataDir"])
     cfg["host"] = str(cfg.get("host") or DEFAULTS["host"])
+    if not cfg["dataDir"].startswith("/") or "\x00" in cfg["dataDir"]:
+        sys.stderr.write("notes-sync: dataDir invalide (chemin absolu attendu)\n")
+        sys.exit(2)
+    if not cfg["host"] or any(ch.isspace() for ch in cfg["host"]):
+        sys.stderr.write("notes-sync: adresse d'écoute invalide\n")
+        sys.exit(2)
     if not cfg["token"]:
         sys.stderr.write("notes-sync: aucun code d'accès (token) configuré\n")
         sys.exit(2)
@@ -128,6 +146,9 @@ def validate_key(raw):
             return None
         if len(part) > 255:
             return None
+        # Noms réservés aux envois temporaires (jamais visibles dans le manifeste).
+        if part.startswith(".notes-tmp-"):
+            return None
     key = "/".join(parts)
     if not re.match(r"^[A-Za-z0-9._\-/ @()+,'\[\]&=~%!#$^;{}]+$", key):
         # Autorise les noms courants (y compris espaces et caractères accentués)
@@ -149,9 +170,36 @@ class FileStore:
         os.makedirs(self.files_dir, exist_ok=True)
         self.files_root_real = os.path.realpath(self.files_dir)
         self.index = {}
+        self._cleanup_stale_temps()
         self._load_index()
 
     # --- Index ---
+
+    def _cleanup_stale_temps(self):
+        """Supprime les fichiers temporaires laissés par un arrêt brutal."""
+        now = time.time()
+        try:
+            for name in os.listdir(self.data_dir):
+                if not name.startswith(".index-"):
+                    continue
+                full = os.path.join(self.data_dir, name)
+                try:
+                    if os.path.isfile(full) and now - os.path.getmtime(full) > TEMP_FILE_MAX_AGE:
+                        os.unlink(full)
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        for dirpath, dirnames, filenames in os.walk(self.files_dir):
+            for name in filenames:
+                if not name.startswith(".notes-tmp-"):
+                    continue
+                full = os.path.join(dirpath, name)
+                try:
+                    if now - os.path.getmtime(full) > TEMP_FILE_MAX_AGE:
+                        os.unlink(full)
+                except OSError:
+                    pass
 
     def _load_index(self):
         loaded = None
@@ -392,10 +440,26 @@ class AuthLimiter:
             self._prune_locked(ip, now)
             return 0
 
+    def _prune_all_locked(self, now):
+        # Évite que la table grossisse sans fin (beaucoup d'adresses différentes).
+        if len(self.failures) + len(self.locked_until) < 1024:
+            return
+        horizon = now - self.lockout
+        for ip in list(self.failures):
+            kept = [t for t in self.failures[ip] if t >= horizon]
+            if kept:
+                self.failures[ip] = kept
+            else:
+                self.failures.pop(ip, None)
+        for ip in list(self.locked_until):
+            if self.locked_until[ip] <= now:
+                self.locked_until.pop(ip, None)
+
     def record_failure(self, ip):
         """Enregistre un échec ; renvoie True si l'adresse vient d'être bloquée."""
         now = time.monotonic()
         with self.lock:
+            self._prune_all_locked(now)
             self._prune_locked(ip, now)
             times = self.failures.setdefault(ip, [])
             times.append(now)
@@ -425,7 +489,7 @@ class SyncHTTPServer(ThreadingHTTPServer):
 
 class SyncHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server_version = "NotesSync/2"
+    server_version = "NotesSync/3"
     sys_version = ""
     timeout = 60  # protège contre les connexions bloquées (slowloris)
 
@@ -484,13 +548,16 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     def _client_ip(self):
         ip = self.client_address[0] if self.client_address else ""
-        # Derrière Caddy (écoute sur 127.0.0.1), l'adresse réelle est dans X-Forwarded-For.
+        # Derrière Caddy (écoute sur 127.0.0.1), l'adresse réelle du client est
+        # ajoutée en dernier dans X-Forwarded-For. On garde donc la dernière
+        # entrée (la seule que le mandataire a vue) : un client ne peut pas
+        # usurper une adresse pour contourner la limitation des essais.
         if ip in ("127.0.0.1", "::1"):
             forwarded = self.headers.get("X-Forwarded-For", "")
             if forwarded:
-                first = forwarded.split(",")[0].strip()
-                if first:
-                    ip = first
+                candidate = forwarded.split(",")[-1].strip()
+                if candidate and len(candidate) <= 64 and re.match(r"^[0-9A-Fa-f:.]+$", candidate):
+                    ip = candidate
         return ip or "inconnue"
 
     def _require_auth(self):
@@ -499,8 +566,7 @@ class SyncHandler(BaseHTTPRequestHandler):
         retry = limiter.retry_after(ip)
         close = self.command in ("PUT", "POST", "PATCH")
         if retry > 0:
-            sys.stderr.write("[notes-sync] trop d'essais depuis %s — nouveau essai dans %ds\n" % (ip, retry))
-            sys.stderr.flush()
+            log_event("trop d'essais depuis %s — nouveau essai dans %ds" % (ip, retry))
             self._send_json(429, {"ok": False, "error": "too many attempts"},
                             extra_headers={"Retry-After": str(retry)}, close=close)
             return False
@@ -508,9 +574,9 @@ class SyncHandler(BaseHTTPRequestHandler):
             limiter.record_success(ip)
             return True
         locked = limiter.record_failure(ip)
-        sys.stderr.write("[notes-sync] code d'accès refusé depuis %s%s\n" % (
+        log_event("code d'accès refusé depuis %s%s" % (
             ip, " — essais bloqués temporairement" if locked else ""))
-        sys.stderr.flush()
+        time.sleep(AUTH_FAILURE_DELAY)
         # Ferme la connexion si un corps n'a pas été lu (évite de corrompre keep-alive).
         self._send_error_json(401, "unauthorized", close=close)
         return False
@@ -695,8 +761,8 @@ def main():
         sys.stderr.write("notes-sync: attention — code d'accès court (%d caractères) : utilise au moins 16 caractères\n" % len(cfg["token"]))
     try:
         mode = os.stat(args.config).st_mode
-        if mode & 0o077:
-            sys.stderr.write("notes-sync: attention — %s est lisible par d'autres utilisateurs (chmod 600 recommandé)\n" % args.config)
+        if mode & 0o007 or mode & 0o020:
+            sys.stderr.write("notes-sync: attention — %s est accessible ou modifiable par d'autres utilisateurs (chmod 640 ou 600 recommandé)\n" % args.config)
     except OSError:
         pass
     store = FileStore(cfg["dataDir"])
@@ -716,7 +782,7 @@ def main():
     except Exception:
         pass
 
-    print("notes-sync listening on %s:%s" % (cfg["host"], cfg["port"]), flush=True)
+    print("notes-sync listening on %s:%s (data: %s)" % (cfg["host"], cfg["port"], store.data_dir), flush=True)
     try:
         httpd.serve_forever(poll_interval=0.25)
     finally:

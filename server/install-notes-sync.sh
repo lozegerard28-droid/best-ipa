@@ -9,28 +9,54 @@
 #     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
 #       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 #
-# Le script installe le serveur (Python 3, sans dépendance externe), un
-# utilisateur système dédié, le service systemd isolé « notes-sync » (activé
-# au démarrage, redémarrage automatique) et — si un nom de domaine est fourni
-# avec HTTPS — Caddy pour le certificat Let's Encrypt automatique. Il est
-# idempotent.
+#   Avec un dossier personnalisé :
+#     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+#       | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
+#
+# Tout est installé dans un seul dossier choisi par l'utilisateur (défaut :
+# /var/www/Note's) : le serveur (Python 3, sans dépendance externe), la
+# configuration, les fichiers synchronisés (sous-dossier data) et l'état HTTPS.
+# Le script crée un utilisateur système dédié, le service systemd isolé
+# « notes-sync » (activé au démarrage, redémarrage automatique) et — si un nom
+# de domaine est fourni avec HTTPS — Caddy pour le certificat Let's Encrypt
+# automatique. Il est idempotent et déplace les données d'une ancienne
+# installation vers le nouveau dossier.
 #
 set -euo pipefail
 
 RAW_BASE="https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server"
 DEFAULT_SERVER_SOURCE="${RAW_BASE}/notes_sync_server.py"
+DEFAULT_ROOT="/var/www/Note's"
+DEFAULT_PORT="8787"
+LEGACY_CONFIG="/etc/notes-sync/config.json"
+LEGACY_INSTALL_DIR="/opt/notes-sync"
+LEGACY_DATA_DIR="/var/lib/notes-sync"
+STATE_POINTER="/etc/notes-sync/root"
+SYSTEMD_DIR="/etc/systemd/system"
 
 AUTO=0
 DOMAIN=""
 EMAIL=""
 HTTPS=""            # "" = automatique, "1" = oui, "0" = non
-PORT="8787"
+PORT="$DEFAULT_PORT"
+PORT_GIVEN=0
 TOKEN=""
-DATA_DIR="/var/lib/notes-sync"
-INSTALL_DIR="/opt/notes-sync"
-CONFIG_PATH="/etc/notes-sync/config.json"
+ROOT_DIR="$DEFAULT_ROOT"
+DIR_GIVEN=0
+CONFIG_PATH=""
 SERVER_SOURCE="${NOTES_SYNC_SERVER_SOURCE:-$DEFAULT_SERVER_SOURCE}"
 CADDY_VERSION="${CADDY_VERSION:-2.8.4}"
+
+EXISTING_ROOT=""
+EXISTING_CONFIG=""
+EXISTING_TOKEN=""
+EXISTING_PORT=""
+LEGACY_TOKEN=""
+LEGACY_PORT=""
+LEGACY_DATA="$LEGACY_DATA_DIR"
+MIGRATE_LEGACY=0
+MIGRATED_FROM=""
+MIGRATION_MODE=""
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'Attention : %s\n' "$*" >&2; }
@@ -51,16 +77,19 @@ Options :
   --https                Active HTTPS avec certificat Let's Encrypt automatique (Caddy).
   --no-https             Désactive HTTPS (HTTP simple sur le port choisi).
   --port <port>          Port interne du serveur (défaut : 8787).
+  --dir <dossier>        Dossier d'installation de la synchronisation (défaut : /var/www/Note's).
+                         Contient le programme, config.json, data/ (fichiers synchronisés)
+                         et l'état HTTPS. Un dossier existant est conservé et ses données
+                         d'une ancienne installation sont déplacées automatiquement.
   --token <code>         Code d'accès : 16 caractères minimum (lettres, chiffres, . _ -).
-                         Défaut : 32 caractères hexadécimaux aléatoires.
-  --data-dir <dossier>   Dossier des fichiers (défaut : /var/lib/notes-sync).
-  --install-dir <dossier> Programme installé (défaut : /opt/notes-sync).
-  --config <fichier>     Fichier de configuration (défaut : /etc/notes-sync/config.json).
+                         Défaut : le code d'une installation existante, sinon 32 caractères
+                         hexadécimaux aléatoires.
+  --config <fichier>     Fichier de configuration (défaut : <dossier>/config.json).
   --server-source <url>  Source du script serveur (https://… ou file:///…).
   -h, --help             Affiche cette aide.
 
 Sans --auto, le script pose les questions (nom de domaine, e-mail, HTTPS,
-port, code d'accès) depuis le terminal.
+port, dossier d'installation, code d'accès) depuis le terminal.
 
 Exemples :
   Interactive :
@@ -73,57 +102,14 @@ Exemples :
   Automatique sans domaine (HTTP sur le port 8787) :
     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --no-https --port 8787 --token 0123456789abcdef0123456789abcdef
+
+  Automatique avec un dossier au choix :
+    curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+      | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
 EOF
 }
 
-# --- Lecture des arguments -------------------------------------------------
-
-while [ $# -gt 0 ]; do
-    case "$1" in
-        --auto) AUTO=1 ;;
-        --domain)
-            [ $# -ge 2 ] || die "--domain attend une valeur"
-            DOMAIN="$2"; shift ;;
-        --domain=*) DOMAIN="${1#*=}" ;;
-        --email)
-            [ $# -ge 2 ] || die "--email attend une valeur"
-            EMAIL="$2"; shift ;;
-        --email=*) EMAIL="${1#*=}" ;;
-        --https) HTTPS="1" ;;
-        --no-https) HTTPS="0" ;;
-        --port)
-            [ $# -ge 2 ] || die "--port attend une valeur"
-            PORT="$2"; shift ;;
-        --port=*) PORT="${1#*=}" ;;
-        --token)
-            [ $# -ge 2 ] || die "--token attend une valeur"
-            TOKEN="$2"; shift ;;
-        --token=*) TOKEN="${1#*=}" ;;
-        --data-dir)
-            [ $# -ge 2 ] || die "--data-dir attend une valeur"
-            DATA_DIR="$2"; shift ;;
-        --data-dir=*) DATA_DIR="${1#*=}" ;;
-        --install-dir)
-            [ $# -ge 2 ] || die "--install-dir attend une valeur"
-            INSTALL_DIR="$2"; shift ;;
-        --install-dir=*) INSTALL_DIR="${1#*=}" ;;
-        --config)
-            [ $# -ge 2 ] || die "--config attend une valeur"
-            CONFIG_PATH="$2"; shift ;;
-        --config=*) CONFIG_PATH="${1#*=}" ;;
-        --server-source)
-            [ $# -ge 2 ] || die "--server-source attend une valeur"
-            SERVER_SOURCE="$2"; shift ;;
-        --server-source=*) SERVER_SOURCE="${1#*=}" ;;
-        -h|--help) usage; exit 0 ;;
-        *) usage >&2; die "option inconnue : $1" ;;
-    esac
-    shift
-done
-
-# --- Validations de base ---------------------------------------------------
-
-[ "$(id -u)" -eq 0 ] || die "ce script doit être lancé en root (sudo)."
+# --- Validations -----------------------------------------------------------
 
 valid_domain() {
     local d="$1"
@@ -156,11 +142,73 @@ valid_token() {
     [[ "$t" =~ ^[A-Za-z0-9._-]+$ ]]
 }
 
-check_no_newline() {
-    case "$1" in
-        *$'\n'*|*$'\r'*) return 1 ;;
+# Chemin absolu, longueur raisonnable, sans caractères qui casseraient les
+# fichiers systemd, cron ou shell (guillemets, \, $, %, accent grave, contrôle).
+# Les espaces, apostrophes et lettres accentuées sont acceptés.
+valid_path() {
+    local p="$1"
+    [ -n "$p" ] || return 1
+    [ "${#p}" -le 512 ] || return 1
+    case "$p" in
+        /*) ;;
+        *) return 1 ;;
     esac
+    case "$p" in
+        *$'\n'*|*$'\r'*|*$'\t'*) return 1 ;;
+    esac
+    if printf '%s' "$p" | LC_ALL=C grep -q '[[:cntrl:]"\\$%`]'; then
+        return 1
+    fi
     return 0
+}
+
+# Refuse d'installer directement dans un dossier système ou dans /etc, /usr…
+is_system_dir() {
+    case "$1" in
+        /|/bin|/boot|/dev|/etc|/home|/lib|/lib32|/lib64|/libx32|/media|/mnt|/opt|/proc|/root|/run|/sbin|/srv|/sys|/tmp|/usr|/var|/var/www|/var/lib|/var/tmp|/usr/local)
+            return 0 ;;
+        /etc/*|/usr/*|/bin/*|/sbin/*|/lib/*|/lib32/*|/lib64/*|/libx32/*|/proc/*|/sys/*|/dev/*|/run/*|/boot/*|/root/*)
+            return 0 ;;
+    esac
+    return 1
+}
+
+normalize_dir() {
+    local d="$1"
+    while [ "${#d}" -gt 1 ] && [ "${d%/}" != "$d" ]; do
+        d="${d%/}"
+    done
+    if command -v realpath >/dev/null 2>&1; then
+        local r=""
+        r="$(realpath -m -- "$d" 2>/dev/null || true)"
+        if [ -n "$r" ]; then
+            d="$r"
+        fi
+    fi
+    printf '%s' "$d"
+}
+
+dir_has_files() {
+    [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null || true)" ]
+}
+
+json_get() {
+    # json_get <fichier> <clé> — affiche la valeur (texte ou nombre) ou rien.
+    local file="$1" key="$2"
+    command -v python3 >/dev/null 2>&1 || return 0
+    [ -r "$file" ] || return 0
+    python3 - "$file" "$key" <<'PYEOF' 2>/dev/null || true
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        data = json.load(f)
+    value = data.get(sys.argv[2]) if isinstance(data, dict) else None
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        value = ""
+    sys.stdout.write(str(value))
+except Exception:
+    pass
+PYEOF
 }
 
 gen_token() {
@@ -187,13 +235,174 @@ ask() {
     printf '%s' "$answer"
 }
 
-# --- Questions (mode interactif) -------------------------------------------
+stop_pid_file() {
+    # Arrête le processus dont le PID est dans le fichier, seulement si sa
+    # ligne de commande correspond bien (serveur ou Caddy).
+    local file="$1" kind="${2:-server}" pid="" matched=0
+    [ -f "$file" ] || return 0
+    IFS= read -r pid < "$file" 2>/dev/null || pid=""
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+        local cmdline=""
+        if [ -r "/proc/$pid/cmdline" ]; then
+            cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+        fi
+        if [ "$kind" = "caddy" ]; then
+            if [ -z "$cmdline" ] || printf '%s' "$cmdline" | grep -q "caddy"; then
+                matched=1
+            fi
+        else
+            if [ -z "$cmdline" ] || printf '%s' "$cmdline" | grep -q "notes_sync_server.py"; then
+                matched=1
+            fi
+        fi
+        if [ "$matched" -eq 1 ]; then
+            kill "$pid" 2>/dev/null || true
+            local i=0
+            while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 20 ]; do
+                sleep 0.1
+                i=$((i + 1))
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+                kill -9 "$pid" 2>/dev/null || true
+            fi
+        fi
+    fi
+    rm -f "$file" 2>/dev/null || true
+}
+
+migrate_legacy_data() {
+    # migrate_legacy_data <ancien dossier> <nouveau dossier> — déplace (même
+    # disque) ou copie (disques différents) les fichiers synchronisés.
+    local src="$1" dst="$2"
+    [ -d "$src" ] || return 0
+    [ -d "${src}/files" ] || return 0
+    dir_has_files "${src}/files" || return 0
+    MIGRATED_FROM="$src"
+    if [ -d "${dst}/files" ] && dir_has_files "${dst}/files"; then
+        return 0
+    fi
+    mkdir -p "$dst"
+    local src_dev="" dst_dev=""
+    src_dev="$(stat -c %d "$src" 2>/dev/null || true)"
+    dst_dev="$(stat -c %d "$dst" 2>/dev/null || true)"
+    if [ -n "$src_dev" ] && [ "$src_dev" = "$dst_dev" ]; then
+        rmdir "${dst}/files" 2>/dev/null || true
+        if mv "${src}/files" "${dst}/files" 2>/dev/null; then
+            if [ -f "${src}/index.json" ]; then
+                mv "${src}/index.json" "${dst}/index.json" 2>/dev/null || true
+            fi
+            MIGRATION_MODE="déplacées"
+            return 0
+        fi
+        mkdir -p "${dst}/files"
+    fi
+    # Copie sur un autre disque : l'ancien dossier est conservé.
+    if ! cp -a "${src}/files/." "${dst}/files/" 2>/dev/null; then
+        die "copie des données impossible depuis ${src} vers ${dst}"
+    fi
+    if [ -f "${src}/index.json" ]; then
+        if ! cp -a "${src}/index.json" "${dst}/index.json" 2>/dev/null; then
+            rm -f "${dst}/index.json" 2>/dev/null || true
+        fi
+    else
+        rm -f "${dst}/index.json" 2>/dev/null || true
+    fi
+    MIGRATION_MODE="copiées (l'ancien dossier ${src} est conservé)"
+}
+
+# --- Lecture des arguments -------------------------------------------------
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --auto) AUTO=1 ;;
+        --domain)
+            [ $# -ge 2 ] || die "--domain attend une valeur"
+            DOMAIN="$2"; shift ;;
+        --domain=*) DOMAIN="${1#*=}" ;;
+        --email)
+            [ $# -ge 2 ] || die "--email attend une valeur"
+            EMAIL="$2"; shift ;;
+        --email=*) EMAIL="${1#*=}" ;;
+        --https) HTTPS="1" ;;
+        --no-https) HTTPS="0" ;;
+        --port)
+            [ $# -ge 2 ] || die "--port attend une valeur"
+            PORT="$2"; PORT_GIVEN=1; shift ;;
+        --port=*) PORT="${1#*=}"; PORT_GIVEN=1 ;;
+        --dir)
+            [ $# -ge 2 ] || die "--dir attend une valeur"
+            ROOT_DIR="$2"; DIR_GIVEN=1; shift ;;
+        --dir=*) ROOT_DIR="${1#*=}"; DIR_GIVEN=1 ;;
+        --data-dir|--install-dir)
+            warn "option $1 dépréciée : utilise --dir <dossier> (dossier unique d'installation)."
+            [ $# -ge 2 ] || die "$1 attend une valeur"
+            ROOT_DIR="$2"; DIR_GIVEN=1; shift ;;
+        --data-dir=*|--install-dir=*)
+            warn "option ${1%%=*} dépréciée : utilise --dir <dossier> (dossier unique d'installation)."
+            ROOT_DIR="${1#*=}"; DIR_GIVEN=1 ;;
+        --token)
+            [ $# -ge 2 ] || die "--token attend une valeur"
+            TOKEN="$2"; shift ;;
+        --token=*) TOKEN="${1#*=}" ;;
+        --config)
+            [ $# -ge 2 ] || die "--config attend une valeur"
+            CONFIG_PATH="$2"; shift ;;
+        --config=*) CONFIG_PATH="${1#*=}" ;;
+        --server-source)
+            [ $# -ge 2 ] || die "--server-source attend une valeur"
+            SERVER_SOURCE="$2"; shift ;;
+        --server-source=*) SERVER_SOURCE="${1#*=}" ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; die "option inconnue : $1" ;;
+    esac
+    shift
+done
+
+# --- Droits et installation existante --------------------------------------
+
+[ "$(id -u)" -eq 0 ] || die "ce script doit être lancé en root (sudo)."
+
+if [ -r "$STATE_POINTER" ]; then
+    first_line=""
+    IFS= read -r first_line < "$STATE_POINTER" 2>/dev/null || first_line=""
+    if valid_path "$first_line" && [ -d "$first_line" ] && ! is_system_dir "$first_line"; then
+        EXISTING_ROOT="$first_line"
+    fi
+fi
+if [ -z "$EXISTING_ROOT" ] && [ -f "${DEFAULT_ROOT}/config.json" ]; then
+    EXISTING_ROOT="$DEFAULT_ROOT"
+fi
+if [ -n "$CONFIG_PATH" ] && [ -f "$CONFIG_PATH" ]; then
+    EXISTING_CONFIG="$CONFIG_PATH"
+elif [ -n "$EXISTING_ROOT" ] && [ -f "${EXISTING_ROOT}/config.json" ]; then
+    EXISTING_CONFIG="${EXISTING_ROOT}/config.json"
+fi
+if [ -n "$EXISTING_CONFIG" ]; then
+    EXISTING_TOKEN="$(json_get "$EXISTING_CONFIG" token)"
+    EXISTING_PORT="$(json_get "$EXISTING_CONFIG" port)"
+fi
+if [ -f "$LEGACY_CONFIG" ]; then
+    LEGACY_TOKEN="$(json_get "$LEGACY_CONFIG" token)"
+    LEGACY_PORT="$(json_get "$LEGACY_CONFIG" port)"
+    legacy_data="$(json_get "$LEGACY_CONFIG" dataDir)"
+    if valid_path "$legacy_data" && ! is_system_dir "$legacy_data"; then
+        LEGACY_DATA="$legacy_data"
+    fi
+fi
+if [ -z "$EXISTING_PORT" ] && valid_port "$LEGACY_PORT"; then
+    EXISTING_PORT="$LEGACY_PORT"
+fi
+
+# --- Questions (mode interactif) ou valeurs par défaut (mode automatique) ---
 
 if [ "$AUTO" -eq 0 ]; then
     if ! exec 3<>/dev/tty 2>/dev/null; then
         die "aucun terminal interactif pour poser les questions. Utilise le mode automatique : --auto --domain <domaine> --https --email <email> --token <code> (ou --auto --no-https)."
     fi
     say "Installation du serveur de synchronisation Note's"
+    if [ -n "$EXISTING_ROOT" ]; then
+        say "Installation existante détectée : ${EXISTING_ROOT}"
+    fi
     say "Appuie sur Entrée pour accepter la valeur entre crochets."
     say ""
 
@@ -213,9 +422,32 @@ if [ "$AUTO" -eq 0 ]; then
             die "--https demande un nom de domaine (--domain)."
         fi
     fi
+    if [ "$PORT_GIVEN" -eq 0 ] && valid_port "$EXISTING_PORT"; then
+        PORT="$EXISTING_PORT"
+    fi
     PORT="$(ask "Port interne du serveur" "$PORT")"
-    default_token="${TOKEN:-$(gen_token)}"
+    ROOT_DIR="$(ask "Dossier d'installation de la synchronisation" "${EXISTING_ROOT:-$ROOT_DIR}")"
+    case "$ROOT_DIR" in
+        /*) ;;
+        *) die "le dossier d'installation doit être un chemin absolu (exemple : /var/www/Note's) : ${ROOT_DIR}" ;;
+    esac
+    ROOT_DIR="$(normalize_dir "$ROOT_DIR")"
+    if ! valid_path "$ROOT_DIR" || is_system_dir "$ROOT_DIR"; then
+        die "dossier d'installation invalide : ${ROOT_DIR} — choisis un sous-dossier dédié, par exemple /var/www/Note's (chemin absolu, sans guillemets, \\, \$, % ni caractères de contrôle)."
+    fi
+    if [ -e "$ROOT_DIR" ] && [ ! -d "$ROOT_DIR" ]; then
+        die "un fichier existe déjà à cet emplacement : ${ROOT_DIR}"
+    fi
+    root_data="${ROOT_DIR}/data"
+    default_token="${TOKEN:-${EXISTING_TOKEN:-${LEGACY_TOKEN:-$(gen_token)}}}"
     TOKEN="$(ask "Code d'accès du serveur (saisis le tien ou garde celui proposé)" "$default_token")"
+    if [ -n "$LEGACY_DATA" ] && [ "$LEGACY_DATA" != "$root_data" ] && dir_has_files "${LEGACY_DATA}/files" && ! dir_has_files "${root_data}/files"; then
+        answer="$(ask "Données existantes trouvées dans ${LEGACY_DATA}. Les déplacer vers ${root_data} ? (o/n)" "o")"
+        case "$answer" in
+            o|O|oui|Oui|y|Y|yes|YES) MIGRATE_LEGACY=1 ;;
+            *) MIGRATE_LEGACY=0 ;;
+        esac
+    fi
     exec 3<&- 3>&-
     say ""
 else
@@ -225,12 +457,33 @@ else
     if [ "$HTTPS" = "1" ] && [ -z "$DOMAIN" ]; then
         die "--https demande un nom de domaine (--domain)."
     fi
-    if [ -z "$TOKEN" ]; then
-        TOKEN="$(gen_token)"
+    if [ "$DIR_GIVEN" -eq 0 ] && [ -n "$EXISTING_ROOT" ]; then
+        ROOT_DIR="$EXISTING_ROOT"
     fi
+    if [ "$PORT_GIVEN" -eq 0 ] && valid_port "$EXISTING_PORT"; then
+        PORT="$EXISTING_PORT"
+    fi
+    if [ -z "$TOKEN" ]; then
+        TOKEN="${EXISTING_TOKEN:-${LEGACY_TOKEN:-$(gen_token)}}"
+    fi
+    case "$ROOT_DIR" in
+        /*) ;;
+        *) die "le dossier d'installation doit être un chemin absolu (exemple : /var/www/Note's) : ${ROOT_DIR}" ;;
+    esac
+    ROOT_DIR="$(normalize_dir "$ROOT_DIR")"
 fi
 
-# --- Validations finales ---------------------------------------------------
+# --- Validations finales et chemins ----------------------------------------
+
+if ! valid_path "$ROOT_DIR"; then
+    die "dossier d'installation invalide : ${ROOT_DIR} — exemple : /var/www/Note's (chemin absolu, sans guillemets, \\, \$, % ni caractères de contrôle)."
+fi
+if is_system_dir "$ROOT_DIR"; then
+    die "dossier interdit (dossier système) : ${ROOT_DIR} — choisis un sous-dossier dédié, par exemple /var/www/Note's."
+fi
+if [ -e "$ROOT_DIR" ] && [ ! -d "$ROOT_DIR" ]; then
+    die "un fichier existe déjà à cet emplacement : ${ROOT_DIR}"
+fi
 
 if [ -n "$DOMAIN" ] && ! valid_domain "$DOMAIN"; then
     die "nom de domaine invalide : $DOMAIN"
@@ -238,12 +491,29 @@ fi
 valid_email "$EMAIL" || die "adresse e-mail invalide : $EMAIL"
 valid_port "$PORT" || die "port invalide : $PORT (attendu 1-65535)"
 [ -n "$TOKEN" ] || die "code d'accès vide"
-check_no_newline "$TOKEN" || die "le code d'accès ne doit pas contenir de retour à la ligne"
+case "$TOKEN" in
+    *$'\n'*|*$'\r'*) die "le code d'accès ne doit pas contenir de retour à la ligne" ;;
+esac
 valid_token "$TOKEN" || die "code d'accès invalide : au moins 16 caractères, lettres, chiffres, points, tirets et tirets bas uniquement"
-[ -n "$DATA_DIR" ] && [ -n "$INSTALL_DIR" ] && [ -n "$CONFIG_PATH" ] || die "chemins vides interdits"
-for p in "$DATA_DIR" "$INSTALL_DIR" "$CONFIG_PATH"; do
-    check_no_newline "$p" || die "chemin invalide"
-done
+
+DATA_DIR="${ROOT_DIR}/data"
+INSTALL_DIR="${ROOT_DIR}"
+SERVER_DEST="${ROOT_DIR}/notes_sync_server.py"
+CADDYFILE="${ROOT_DIR}/Caddyfile"
+CADDY_DATA_DIR="${ROOT_DIR}/.caddy"
+if [ -z "$CONFIG_PATH" ]; then
+    CONFIG_PATH="${ROOT_DIR}/config.json"
+else
+    while [ "${#CONFIG_PATH}" -gt 1 ] && [ "${CONFIG_PATH%/}" != "$CONFIG_PATH" ]; do
+        CONFIG_PATH="${CONFIG_PATH%/}"
+    done
+    if ! valid_path "$CONFIG_PATH"; then
+        die "chemin de configuration invalide : ${CONFIG_PATH}"
+    fi
+    if [ "$CONFIG_PATH" = "/" ] || [ -d "$CONFIG_PATH" ]; then
+        die "chemin de configuration invalide : ${CONFIG_PATH}"
+    fi
+fi
 
 if [ "$HTTPS" = "1" ]; then
     BIND_HOST="127.0.0.1"
@@ -253,7 +523,13 @@ else
     PUBLIC_URL=""
 fi
 
-say "→ Préparation du serveur Note's…"
+# Migration automatique en mode --auto (sans question).
+if [ "$AUTO" -eq 1 ] && [ -n "$LEGACY_DATA" ] && [ "$LEGACY_DATA" != "$DATA_DIR" ] \
+    && dir_has_files "${LEGACY_DATA}/files" && ! dir_has_files "${DATA_DIR}/files"; then
+    MIGRATE_LEGACY=1
+fi
+
+say "→ Préparation du serveur Note's (dossier : ${ROOT_DIR})…"
 
 # --- Dépendances -----------------------------------------------------------
 
@@ -283,12 +559,16 @@ fi
 PYTHON_BIN="$(command -v python3)" || die "python3 introuvable"
 command -v curl >/dev/null 2>&1 || die "curl introuvable"
 
-# --- Installation des fichiers --------------------------------------------
+# --- Détection de systemd --------------------------------------------------
 
-mkdir -p "$INSTALL_DIR" "$(dirname "$CONFIG_PATH")" "$DATA_DIR/files"
-chmod 700 "$DATA_DIR" 2>/dev/null || true
+USE_SYSTEMD=0
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    USE_SYSTEMD=1
+fi
 
-SERVER_DEST="${INSTALL_DIR}/notes_sync_server.py"
+# --- Téléchargement et vérification du serveur -----------------------------
+
+mkdir -p "$ROOT_DIR"
 TMP_SERVER="${SERVER_DEST}.tmp.$$"
 rm -f "$TMP_SERVER"
 case "$SERVER_SOURCE" in
@@ -302,16 +582,87 @@ case "$SERVER_SOURCE" in
             || die "téléchargement du serveur impossible : $SERVER_SOURCE"
         ;;
     *)
-        [ -f "$SERVER_SOURCE" ] || die "source serveur introuvable : $SERVER_SOURCE"
+        if [ ! -f "$SERVER_SOURCE" ]; then
+            rm -f "$TMP_SERVER"
+            die "source serveur introuvable : $SERVER_SOURCE"
+        fi
         cp "$SERVER_SOURCE" "$TMP_SERVER"
         ;;
 esac
-head -n 1 "$TMP_SERVER" | grep -q "python3" || die "le fichier serveur téléchargé est invalide"
-"$PYTHON_BIN" -m py_compile "$TMP_SERVER" || die "le fichier serveur téléchargé ne compile pas"
-rm -rf "${INSTALL_DIR}/__pycache__" 2>/dev/null || true
-mv "$TMP_SERVER" "$SERVER_DEST"
-chmod 755 "$SERVER_DEST"
+if ! head -n 1 "$TMP_SERVER" | grep -q "python3"; then
+    rm -f "$TMP_SERVER"
+    die "le fichier serveur téléchargé est invalide"
+fi
+if ! "$PYTHON_BIN" -m py_compile "$TMP_SERVER" 2>/dev/null; then
+    rm -f "$TMP_SERVER"
+    die "le fichier serveur téléchargé ne compile pas"
+fi
+rm -rf "${ROOT_DIR}/__pycache__" 2>/dev/null || true
 
+# --- Arrêt de l'installation précédente ------------------------------------
+
+if [ "$USE_SYSTEMD" -eq 1 ]; then
+    for svc in notes-sync.service notes-sync-caddy.service; do
+        if [ -f "${SYSTEMD_DIR}/${svc}" ]; then
+            systemctl stop "$svc" >/dev/null 2>&1 || true
+        fi
+    done
+fi
+# Processus lancés sans systemd (installation actuelle ou ancienne).
+stop_pid_file "${ROOT_DIR}/notes_sync.pid" server
+stop_pid_file "${ROOT_DIR}/caddy.pid" caddy
+stop_pid_file "${LEGACY_INSTALL_DIR}/notes_sync.pid" server
+stop_pid_file "${LEGACY_INSTALL_DIR}/caddy.pid" caddy
+
+# --- Dossiers et migration des anciennes données ---------------------------
+
+mkdir -p "$ROOT_DIR" "$DATA_DIR"
+if [ "$MIGRATE_LEGACY" -eq 1 ]; then
+    say "→ Migration des données : ${LEGACY_DATA} → ${DATA_DIR}…"
+    migrate_legacy_data "$LEGACY_DATA" "$DATA_DIR"
+    if [ -z "$MIGRATION_MODE" ]; then
+        warn "aucune donnée à migrer depuis ${LEGACY_DATA}."
+    elif [ -n "$MIGRATION_MODE" ]; then
+        say "→ Données ${MIGRATION_MODE}."
+    fi
+fi
+mkdir -p "${DATA_DIR}/files"
+
+# --- Utilisateur système dédié et permissions ------------------------------
+
+SERVICE_USER=""
+SERVICE_GROUP=""
+if command -v useradd >/dev/null 2>&1; then
+    if ! id -u notes-sync >/dev/null 2>&1; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin notes-sync >/dev/null 2>&1 \
+            || useradd -r -M -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
+    fi
+elif command -v adduser >/dev/null 2>&1; then
+    if ! id -u notes-sync >/dev/null 2>&1; then
+        adduser --system --no-create-home --shell /dev/null notes-sync >/dev/null 2>&1 \
+            || adduser -S -D -H -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
+    fi
+fi
+if id -u notes-sync >/dev/null 2>&1; then
+    SERVICE_USER="notes-sync"
+    SERVICE_GROUP="$(id -gn "$SERVICE_USER" 2>/dev/null || echo "$SERVICE_USER")"
+    chown -R "$SERVICE_USER":"$SERVICE_GROUP" "$DATA_DIR" 2>/dev/null || warn "chown des données impossible"
+    chmod 700 "$DATA_DIR"
+    chmod -R go-rwx "$DATA_DIR" 2>/dev/null || true
+else
+    chmod 700 "$DATA_DIR"
+    chmod -R go-rwx "$DATA_DIR" 2>/dev/null || true
+    warn "utilisateur système notes-sync indisponible : le service tournera en root (configuration protégée en 600)."
+fi
+chmod 755 "$ROOT_DIR" 2>/dev/null || true
+
+# --- Programme, configuration et mémo du dossier ---------------------------
+
+mv -f "$TMP_SERVER" "$SERVER_DEST"
+chmod 755 "$SERVER_DEST"
+chown root:root "$SERVER_DEST" 2>/dev/null || true
+
+mkdir -p "$(dirname "$CONFIG_PATH")"
 # Configuration JSON écrite avec Python (échappement sûr du code d'accès).
 TOKEN="$TOKEN" DATA_DIR="$DATA_DIR" BIND_HOST="$BIND_HOST" PORT="$PORT" \
 "$PYTHON_BIN" - "$CONFIG_PATH" <<'PYEOF'
@@ -330,48 +681,24 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.chmod(tmp, 0o600)
 os.replace(tmp, config_path)
 PYEOF
-
-# --- Utilisateur système dédié et permissions -----------------------------
-
-SERVICE_USER=""
-if command -v useradd >/dev/null 2>&1; then
-    if ! id -u notes-sync >/dev/null 2>&1; then
-        useradd --system --no-create-home --shell /usr/sbin/nologin notes-sync >/dev/null 2>&1 \
-            || useradd -r -M -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
+if [ -n "$SERVICE_USER" ]; then
+    if ! chown root:"$SERVICE_GROUP" "$CONFIG_PATH" 2>/dev/null; then
+        chown root:root "$CONFIG_PATH" 2>/dev/null || true
     fi
-elif command -v adduser >/dev/null 2>&1; then
-    if ! id -u notes-sync >/dev/null 2>&1; then
-        adduser --system --no-create-home --shell /dev/null notes-sync >/dev/null 2>&1 \
-            || adduser -S -D -H -s /sbin/nologin notes-sync >/dev/null 2>&1 || true
-    fi
-fi
-SERVICE_GROUP=""
-if id -u notes-sync >/dev/null 2>&1; then
-    SERVICE_USER="notes-sync"
-    SERVICE_GROUP="$(id -gn "$SERVICE_USER" 2>/dev/null || echo "$SERVICE_USER")"
-    chown -R "$SERVICE_USER":"$SERVICE_GROUP" "$DATA_DIR" || warn "chown des données impossible"
-    chmod 700 "$DATA_DIR"
-    chown root:"$SERVICE_GROUP" "$CONFIG_PATH" 2>/dev/null || true
-    chmod 640 "$CONFIG_PATH"
+    chmod 640 "$CONFIG_PATH" 2>/dev/null || true
 else
-    chmod 600 "$CONFIG_PATH"
-    chmod 700 "$DATA_DIR"
-    warn "utilisateur système notes-sync indisponible : le service tournera en root (configuration protégée en 600)."
-fi
-chmod 755 "$INSTALL_DIR"
-chmod 755 "$SERVER_DEST"
-
-# --- Détection systemd -----------------------------------------------------
-
-USE_SYSTEMD=0
-if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-    USE_SYSTEMD=1
+    chmod 600 "$CONFIG_PATH" 2>/dev/null || true
 fi
 
-# --- Installation de Caddy (HTTPS) ----------------------------------------
+if mkdir -p "$(dirname "$STATE_POINTER")" 2>/dev/null && printf '%s\n' "$ROOT_DIR" > "$STATE_POINTER" 2>/dev/null; then
+    chmod 600 "$STATE_POINTER" 2>/dev/null || true
+else
+    warn "mémo du dossier impossible à écrire (${STATE_POINTER})."
+fi
+
+# --- Caddy (HTTPS) : binaire, configuration, dossier d'état ----------------
 
 CADDY_BIN=""
-CADDYFILE="$(dirname "$CONFIG_PATH")/Caddyfile"
 
 install_caddy_binary() {
     local arch url tmpdir
@@ -408,28 +735,7 @@ install_caddy_apt() {
     [ -n "$CADDY_BIN" ]
 }
 
-if [ "$HTTPS" = "1" ]; then
-    CADDY_BIN="$(command -v caddy || true)"
-    if [ -z "$CADDY_BIN" ]; then
-        say "→ Installation de Caddy (HTTPS automatique)…"
-        install_caddy_binary || install_caddy_apt || die "installation de Caddy impossible (télécharge https://caddyserver.com/docs/install puis relance avec --no-https ou installe Caddy)."
-    fi
-    [ -x "$CADDY_BIN" ] || [ -n "$(command -v "$CADDY_BIN" 2>/dev/null || true)" ] || die "Caddy introuvable"
-
-    {
-        if [ -n "$EMAIL" ]; then
-            printf '{\n\temail %s\n}\n\n' "$EMAIL"
-        fi
-        printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "$PORT"
-    } > "$CADDYFILE"
-    chmod 644 "$CADDYFILE"
-
-    if command -v ss >/dev/null 2>&1; then
-        if ss -ltn 2>/dev/null | awk '{print $4}' | grep -Eq '(^|:)(80|443)$'; then
-            warn "un service écoute déjà sur le port 80 ou 443. Caddy a besoin de ces ports (arrête l'autre serveur web, ou utilise --no-https)."
-        fi
-    fi
-
+open_firewall_https() {
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
         ufw allow 80/tcp >/dev/null 2>&1 || warn "ufw : impossible d'ouvrir le port 80"
         ufw allow 443/tcp >/dev/null 2>&1 || warn "ufw : impossible d'ouvrir le port 443"
@@ -439,7 +745,9 @@ if [ "$HTTPS" = "1" ]; then
         firewall-cmd --permanent --add-service=https >/dev/null 2>&1 || true
         firewall-cmd --reload >/dev/null 2>&1 || true
     fi
-else
+}
+
+open_firewall_port() {
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
         ufw allow "${PORT}/tcp" >/dev/null 2>&1 || warn "ufw : impossible d'ouvrir le port ${PORT}"
     fi
@@ -447,12 +755,47 @@ else
         firewall-cmd --permanent --add-port="${PORT}/tcp" >/dev/null 2>&1 || true
         firewall-cmd --reload >/dev/null 2>&1 || true
     fi
+}
+
+if [ "$HTTPS" = "1" ]; then
+    CADDY_BIN="$(command -v caddy || true)"
+    if [ -z "$CADDY_BIN" ]; then
+        say "→ Installation de Caddy (HTTPS automatique)…"
+        install_caddy_binary || install_caddy_apt || die "installation de Caddy impossible (télécharge https://caddyserver.com/docs/install puis relance avec --no-https ou installe Caddy)."
+    fi
+    if [ ! -x "$CADDY_BIN" ] && [ -z "$(command -v "$CADDY_BIN" 2>/dev/null || true)" ]; then
+        die "Caddy introuvable"
+    fi
+
+    {
+        if [ -n "$EMAIL" ]; then
+            printf '{\n\temail %s\n}\n\n' "$EMAIL"
+        fi
+        printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "$PORT"
+    } > "$CADDYFILE"
+    chmod 644 "$CADDYFILE" 2>/dev/null || true
+
+    mkdir -p "$CADDY_DATA_DIR" "${CADDY_DATA_DIR}/config"
+    if [ -n "$SERVICE_USER" ]; then
+        chown -R "$SERVICE_USER":"$SERVICE_GROUP" "$CADDY_DATA_DIR" 2>/dev/null || warn "chown de l'état Caddy impossible"
+    fi
+    chmod 700 "$CADDY_DATA_DIR" 2>/dev/null || true
+
+    if command -v ss >/dev/null 2>&1 && command -v awk >/dev/null 2>&1; then
+        if ss -ltn 2>/dev/null | awk '{print $4}' | grep -Eq '(^|:)(80|443)$'; then
+            warn "un service écoute déjà sur le port 80 ou 443. Caddy a besoin de ces ports (arrête l'autre serveur web, ou utilise --no-https)."
+        fi
+    fi
+    open_firewall_https
+else
+    rm -f "$CADDYFILE" 2>/dev/null || true
+    open_firewall_port
 fi
 
 # --- Service notes-sync ----------------------------------------------------
 
-SYSTEMD_DIR="/etc/systemd/system"
 AUTO_START_DESC="non activé"
+
 if [ "$USE_SYSTEMD" -eq 1 ]; then
     mkdir -p "$SYSTEMD_DIR"
     SERVICE_USER_LINES=""
@@ -470,10 +813,11 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-${SERVICE_USER_LINES}ExecStart=${PYTHON_BIN} ${SERVER_DEST} --config ${CONFIG_PATH}
+${SERVICE_USER_LINES}ExecStart="${PYTHON_BIN}" "${SERVER_DEST}" --config "${CONFIG_PATH}"
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=3
+TimeoutStopSec=20
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true
@@ -482,8 +826,10 @@ ProtectSystem=strict
 ProtectHome=true
 ProtectKernelTunables=true
 ProtectKernelModules=true
+ProtectKernelLogs=true
 ProtectControlGroups=true
 ProtectHostname=true
+ProtectClock=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=true
 RestrictRealtime=true
@@ -493,11 +839,14 @@ MemoryDenyWriteExecute=true
 CapabilityBoundingSet=
 AmbientCapabilities=
 SystemCallArchitectures=native
-ReadWritePaths=${DATA_DIR}
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths="${DATA_DIR}"
 
 [Install]
 WantedBy=multi-user.target
 EOF
+    chmod 644 "${SYSTEMD_DIR}/notes-sync.service" 2>/dev/null || true
     systemctl daemon-reload
     if systemctl enable notes-sync.service >/dev/null 2>&1; then
         AUTO_START_DESC="activé (systemd : notes-sync.service)"
@@ -506,87 +855,98 @@ EOF
     fi
     systemctl restart notes-sync.service || die "démarrage du service notes-sync impossible (systemctl status notes-sync)"
 else
-    PID_FILE="${INSTALL_DIR}/notes_sync.pid"
-    if [ -f "$PID_FILE" ]; then
-        old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
-        if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
-            kill "$old_pid" 2>/dev/null || true
-            sleep 0.5
-            kill -9 "$old_pid" 2>/dev/null || true
-        fi
-        rm -f "$PID_FILE"
-    fi
-    nohup "$PYTHON_BIN" "$SERVER_DEST" --config "$CONFIG_PATH" \
-        > "${INSTALL_DIR}/notes-sync.log" 2>&1 &
-    echo $! > "$PID_FILE"
-    CRON_FILE="/etc/cron.d/notes-sync"
-    if [ -d /etc/cron.d ]; then
-        printf '@reboot root %s %s --config %s >> %s/notes-sync.log 2>&1 &\n' \
-            "$PYTHON_BIN" "$SERVER_DEST" "$CONFIG_PATH" "$INSTALL_DIR" > "$CRON_FILE" 2>/dev/null || true
-        chmod 644 "$CRON_FILE" 2>/dev/null || true
-        AUTO_START_DESC="activé (cron @reboot, systemd absent)"
-    fi
+    LOG_FILE="${ROOT_DIR}/notes-sync.log"
+    nohup "$PYTHON_BIN" "$SERVER_DEST" --config "$CONFIG_PATH" >> "$LOG_FILE" 2>&1 &
+    echo $! > "${ROOT_DIR}/notes_sync.pid"
+    chmod 600 "${ROOT_DIR}/notes_sync.pid" 2>/dev/null || true
 fi
 
 # Attend que le serveur réponde.
 healthy=0
-for _ in $(seq 1 24); do
+i=0
+while [ "$i" -lt 40 ]; do
     if curl -fsS -m 2 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
         healthy=1
         break
     fi
     sleep 0.5
+    i=$((i + 1))
 done
 if [ "$healthy" -ne 1 ]; then
     if [ "$USE_SYSTEMD" -eq 1 ]; then
         systemctl status notes-sync.service --no-pager >&2 || true
-    elif [ -f "${INSTALL_DIR}/notes-sync.log" ]; then
-        tail -n 20 "${INSTALL_DIR}/notes-sync.log" >&2 || true
+    elif [ -f "${ROOT_DIR}/notes-sync.log" ]; then
+        tail -n 20 "${ROOT_DIR}/notes-sync.log" >&2 || true
     fi
     die "le serveur ne répond pas sur 127.0.0.1:${PORT} (consulte les journaux ci-dessus)."
 fi
-say "→ Serveur synchronisation démarré sur 127.0.0.1:${PORT}."
+if [ "$USE_SYSTEMD" -eq 1 ]; then
+    if ! systemctl is-active --quiet notes-sync.service; then
+        systemctl status notes-sync.service --no-pager >&2 || true
+        die "le service notes-sync n'est pas actif (systemctl status notes-sync)."
+    fi
+fi
+say "→ Serveur de synchronisation démarré sur 127.0.0.1:${PORT}."
 
 # --- Service Caddy (si HTTPS) ---------------------------------------------
 
 if [ "$HTTPS" = "1" ]; then
     if [ "$USE_SYSTEMD" -eq 1 ]; then
+        CADDY_USER_LINES=""
+        CADDY_CAP_LINES=""
+        if [ -n "$SERVICE_USER" ]; then
+            CADDY_USER_LINES="User=${SERVICE_USER}
+Group=${SERVICE_GROUP}
+"
+            CADDY_CAP_LINES="AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+"
+        fi
         cat > "${SYSTEMD_DIR}/notes-sync-caddy.service" <<EOF
 [Unit]
 Description=Note's sync HTTPS (Caddy)
-After=network-online.target notes-sync.service
 Wants=network-online.target
+After=network-online.target notes-sync.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=${CADDY_BIN} run --config ${CADDYFILE} --adapter caddyfile
+${CADDY_USER_LINES}Environment="HOME=${CADDY_DATA_DIR}"
+Environment="XDG_DATA_HOME=${CADDY_DATA_DIR}"
+Environment="XDG_CONFIG_HOME=${CADDY_DATA_DIR}/config"
+ExecStart="${CADDY_BIN}" run --config "${CADDYFILE}" --adapter caddyfile
 Restart=always
 RestartSec=3
-NoNewPrivileges=true
+TimeoutStopSec=10
+UMask=0077
+${CADDY_CAP_LINES}NoNewPrivileges=true
 PrivateTmp=true
-ProtectSystem=full
+PrivateDevices=true
+ProtectSystem=strict
 ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+ReadWritePaths="${CADDY_DATA_DIR}"
 
 [Install]
 WantedBy=multi-user.target
 EOF
+        chmod 644 "${SYSTEMD_DIR}/notes-sync-caddy.service" 2>/dev/null || true
         systemctl daemon-reload
         systemctl enable notes-sync-caddy.service >/dev/null 2>&1 || warn "activation au démarrage de notes-sync-caddy.service impossible."
         systemctl restart notes-sync-caddy.service || die "démarrage de Caddy impossible (systemctl status notes-sync-caddy)"
     else
-        CADDY_PID_FILE="${INSTALL_DIR}/caddy.pid"
-        if [ -f "$CADDY_PID_FILE" ]; then
-            old_pid="$(cat "$CADDY_PID_FILE" 2>/dev/null || true)"
-            if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
-                kill "$old_pid" 2>/dev/null || true
-                sleep 0.5
-                kill -9 "$old_pid" 2>/dev/null || true
-            fi
-            rm -f "$CADDY_PID_FILE"
-        fi
-        nohup "$CADDY_BIN" run --config "$CADDYFILE" --adapter caddyfile \
-            > "${INSTALL_DIR}/caddy.log" 2>&1 &
-        echo $! > "$CADDY_PID_FILE"
+        CADDY_LOG="${ROOT_DIR}/caddy.log"
+        nohup "$CADDY_BIN" run --config "$CADDYFILE" --adapter caddyfile >> "$CADDY_LOG" 2>&1 &
+        echo $! > "${ROOT_DIR}/caddy.pid"
+        chmod 600 "${ROOT_DIR}/caddy.pid" 2>/dev/null || true
     fi
     say "→ Caddy lancé : certificat HTTPS automatique pour ${DOMAIN} (premier démarrage : quelques secondes)."
 else
@@ -596,13 +956,7 @@ else
         rm -f "${SYSTEMD_DIR}/notes-sync-caddy.service"
         systemctl daemon-reload
     fi
-    if [ -f "${INSTALL_DIR}/caddy.pid" ]; then
-        old_pid="$(cat "${INSTALL_DIR}/caddy.pid" 2>/dev/null || true)"
-        if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
-            kill "$old_pid" 2>/dev/null || true
-        fi
-        rm -f "${INSTALL_DIR}/caddy.pid"
-    fi
+    rm -f "${ROOT_DIR}/caddy.pid" 2>/dev/null || true
     if [ -z "$PUBLIC_URL" ]; then
         pub_ip="$(curl -fsS -m 5 https://api.ipify.org 2>/dev/null || true)"
         if [ -n "$pub_ip" ]; then
@@ -610,6 +964,30 @@ else
         else
             PUBLIC_URL="http://<IP-du-serveur>:${PORT}"
         fi
+    fi
+fi
+
+# --- Démarrage automatique sans systemd (cron @reboot) ---------------------
+
+if [ "$USE_SYSTEMD" -eq 1 ]; then
+    rm -f /etc/cron.d/notes-sync 2>/dev/null || true
+else
+    CRON_FILE="/etc/cron.d/notes-sync"
+    if [ -d /etc/cron.d ]; then
+        {
+            printf '@reboot root "%s" "%s" --config "%s" >> "%s/notes-sync.log" 2>&1 &\n' \
+                "$PYTHON_BIN" "$SERVER_DEST" "$CONFIG_PATH" "$ROOT_DIR"
+            if [ "$HTTPS" = "1" ]; then
+                printf '@reboot root "%s" run --config "%s" --adapter caddyfile >> "%s/caddy.log" 2>&1 &\n' \
+                    "$CADDY_BIN" "$CADDYFILE" "$ROOT_DIR"
+            fi
+        } > "$CRON_FILE" 2>/dev/null || warn "écriture de ${CRON_FILE} impossible."
+        chmod 644 "$CRON_FILE" 2>/dev/null || true
+        if [ -s "$CRON_FILE" ]; then
+            AUTO_START_DESC="activé (cron @reboot, systemd absent)"
+        fi
+    else
+        warn "systemd et /etc/cron.d absents : le serveur ne redémarrera pas tout seul après un redémarrage."
     fi
 fi
 
@@ -641,11 +1019,15 @@ if [ "$USE_SYSTEMD" -eq 1 ]; then
         say " Service HTTPS      : systemctl status notes-sync-caddy"
     fi
 else
-    say " Mode               : sans systemd (processus en arrière-plan, PID dans ${INSTALL_DIR}/notes_sync.pid)"
-    say " Journaux           : ${INSTALL_DIR}/notes-sync.log"
+    say " Mode               : sans systemd (processus en arrière-plan, PID dans ${ROOT_DIR}/notes_sync.pid)"
+    say " Journaux           : ${ROOT_DIR}/notes-sync.log"
 fi
+say " Dossier            : ${ROOT_DIR}"
 say " Fichiers           : ${DATA_DIR}"
 say " Configuration      : ${CONFIG_PATH}"
+if [ -n "$MIGRATION_MODE" ]; then
+    say " Anciennes données  : ${MIGRATION_MODE} depuis ${MIGRATED_FROM}"
+fi
 say "--------------------------------------------------------------"
 say " Dans Note's : Réglages › Sauvegarde, serveur & stockage › Connexion & synchronisation"
 say " Entre l'adresse du serveur et le code d'accès ci-dessus, puis appuie sur « Tester la connexion »."
@@ -653,4 +1035,6 @@ say " La sauvegarde reste grisée tant que le serveur n'est pas connecté."
 if [ "$HTTPS" = "1" ]; then
     say " Si le certificat n'est pas encore prêt, attends quelques secondes puis relance le test."
 fi
+say " Pour changer de dossier plus tard : relance l'installation avec --dir <dossier>"
+say " (les données existantes sont déplacées automatiquement vers le nouveau dossier)."
 say "=============================================================="
