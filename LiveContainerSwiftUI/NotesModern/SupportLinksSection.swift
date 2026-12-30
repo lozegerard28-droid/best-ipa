@@ -232,13 +232,16 @@ struct NotesVersionFooterSection: View {
                 #if NOTES_IOS15
                 Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
                     .font(.system(size: 10, design: .rounded))
-                #else
-                Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • iCTRL (OpenMinis) • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
-                    .font(.system(size: 10, design: .rounded))
-                #endif
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
+                #else
+                Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • iCTRL (OpenMinis) • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
+                    .font(.system(size: 10, design: .rounded))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
+                #endif
                 NavigationLink {
                     NotesLicensesView()
                 } label: {
