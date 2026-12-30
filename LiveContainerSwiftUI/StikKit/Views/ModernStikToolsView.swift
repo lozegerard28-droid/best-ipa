@@ -30,7 +30,9 @@ struct ModernStikToolsView: View {
                 appairageSection
                 jitSection
                 gpsSection
+                #if !NOTES_IOS15
                 automationSection
+                #endif
                 outilsSection
             }
             .navigationTitle("Outils")
@@ -187,6 +189,7 @@ struct ModernStikToolsView: View {
         }
     }
 
+    #if !NOTES_IOS15
     private var automationSection: some View {
         Section(header: Text("Automatisation"), footer: Text("Contrôle à distance (iCTRL) : moteur natif (capture, apps, processus, orientation), serveur local automatique sur 127.0.0.1 (port 8201 pour Note's, 8211/8221/8231 pour les autres variantes) avec jeton, interface /remote dans Safari, macros, et touchers / glissements / saisie / arbre d'accessibilité via le moteur iCTRL (runner XCUITest).")) {
             NavigationLink(destination: RemoteAutomationView()) {
@@ -194,6 +197,7 @@ struct ModernStikToolsView: View {
             }
         }
     }
+    #endif
 
     private var outilsSection: some View {
         Section(header: Text("Fonctions développeur")) {

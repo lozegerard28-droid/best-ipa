@@ -1121,7 +1121,9 @@ struct NotesBackupSettingsView: View {
             serverSetupSection
             autoBackupSection
             storageSection
+            #if !NOTES_IOS15
             LCDataTransferSection()
+            #endif
         }
         .listStyle(.insetGrouped)
         .notesGlassSettingsPage()

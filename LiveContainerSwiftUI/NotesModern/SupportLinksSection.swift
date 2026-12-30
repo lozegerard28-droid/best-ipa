@@ -217,14 +217,25 @@ struct NotesVersionFooterSection: View {
             VStack(spacing: 6) {
                 Text("Note's v\(NotesVersion.short)")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
+                #if NOTES_IOS15
+                Text("Build \(NotesVersion.build) • Version iOS 15 (sans iCTRL)")
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.secondary)
+                #else
                 Text("Build \(NotesVersion.build) • Architecture LiveContainer iOS 26")
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(.secondary)
+                #endif
                 Text(LCUtils.getVersionInfo())
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundColor(.secondary)
+                #if NOTES_IOS15
+                Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
+                    .font(.system(size: 10, design: .rounded))
+                #else
                 Text("Crédits : LiveContainer • StikDebug • StikJIT • Henge • Husk • idevice • StosVPN & SideStore • AltStore • Prism • iCTRL (OpenMinis) • ZSign • litehook • OpenSSL • libarchive • OpenStreetMap contributors • Caddy")
                     .font(.system(size: 10, design: .rounded))
+                #endif
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
@@ -288,7 +299,18 @@ struct NotesLicensesView: View {
         let items: [Credit]
     }
 
-    private let groups: [CreditGroup] = [
+    private var automationCredits: [Credit] {
+        var items: [Credit] = [
+            Credit(name: "Prism", role: "Téléchargement segmenté avec reprise et vérification de taille (portage Swift/Foundation de prism-download-manager).", license: "MIT", url: URL(string: "https://github.com/FortoGraphy/prism-download-manager"))
+        ]
+        #if !NOTES_IOS15
+        items.append(Credit(name: "iCTRL", role: "Moteur d'automatisation XCUITest — OpenMinis (runner iCTRLUITests-Runner redistribué avec sa licence).", license: "Apache-2.0", url: URL(string: "https://github.com/OpenMinis/iCTRL")))
+        #endif
+        return items
+    }
+
+    private var groups: [CreditGroup] {
+        [
         CreditGroup(title: "Note's", icon: "app.badge.fill", color: NotesPalette.accent, items: [
             Credit(name: "Note's", role: "Application, design, fonctionnalités et traductions — anonymousdev-1, d'après LiveContainer.", license: "AGPL-3.0", url: URL(string: "https://github.com/anonymousdev-1/Note-s"))
         ]),
@@ -315,10 +337,7 @@ struct NotesLicensesView: View {
             Credit(name: "OpenSSL", role: "Chiffrement et certificats (OpenSSL.xcframework de krzyzanowskim).", license: "Apache-2.0", url: URL(string: "https://github.com/krzyzanowskim/OpenSSL")),
             Credit(name: "libarchive", role: "Extraction des archives (IPA, ZIP, sauvegardes) — Tim Kientzle.", license: "BSD-2-Clause", url: URL(string: "https://github.com/libarchive/libarchive"))
         ]),
-        CreditGroup(title: "Téléchargements, sources et automatisation", icon: "arrow.down.circle.fill", color: .teal, items: [
-            Credit(name: "Prism", role: "Téléchargement segmenté avec reprise et vérification de taille (portage Swift/Foundation de prism-download-manager).", license: "MIT", url: URL(string: "https://github.com/FortoGraphy/prism-download-manager")),
-            Credit(name: "iCTRL", role: "Moteur d'automatisation XCUITest — OpenMinis (runner iCTRLUITests-Runner redistribué avec sa licence).", license: "Apache-2.0", url: URL(string: "https://github.com/OpenMinis/iCTRL"))
-        ]),
+        CreditGroup(title: "Téléchargements, sources et automatisation", icon: "arrow.down.circle.fill", color: .teal, items: automationCredits),
         CreditGroup(title: "Cartes, GPS et données", icon: "map.fill", color: .orange, items: [
             Credit(name: "OpenStreetMap contributors", role: "Données de carte, réseau routier, limitations de vitesse et fonds de carte hors ligne.", license: "ODbL 1.0", url: URL(string: "https://www.openstreetmap.org/copyright")),
             Credit(name: "Overpass API", role: "Interrogation du réseau routier OpenStreetMap (openstreetmap.fr, openstreetmap.de, maps.mail.ru).", license: "Service public OSM", url: URL(string: "https://overpass-api.de"))
@@ -327,7 +346,8 @@ struct NotesLicensesView: View {
             Credit(name: "Python", role: "Serveur de synchronisation autonome, sans dépendance externe.", license: "PSF License", url: URL(string: "https://docs.python.org/3/license.html")),
             Credit(name: "Caddy", role: "HTTPS automatique avec certificat Let's Encrypt pour le serveur.", license: "Apache-2.0", url: URL(string: "https://github.com/caddyserver/caddy"))
         ])
-    ]
+        ]
+    }
 
     var body: some View {
         List {

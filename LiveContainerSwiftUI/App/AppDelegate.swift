@@ -7,6 +7,11 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
+        #if NOTES_IOS15
+        // Version iOS 15 : sans l'extension iCTRL. Ni serveur local d'automatisation
+        // iCTRL (127.0.0.1 / Wi-Fi) ni moteur iCTRL ne démarrent au lancement.
+        NSLog("Note's iOS 15 : iCTRL désactivé (extension absente de cette version).")
+        #else
         // Serveur local iCTRL (127.0.0.1 + Wi-Fi, port par variante : 8201/8211/8221/8231) : démarre tout seul avec Note's
         // pour que /remote et les macros soient toujours joignables (y compris depuis un ordinateur du même réseau).
         // Transfert direct entre instances (3.9.4, 3.9.5) : jeton partagé (App Group) et racines de données
@@ -23,6 +28,7 @@ import Intents
         // seul pour installer le runner embarqué ; au retour, il monte la DDI,
         // démarre le moteur et lance l'association automatiquement.
         ICTRLAutoSetup.shared.activate()
+        #endif
         // Contrôle parental et sauvegarde automatique (3.10.0) : démarrent avec Note's.
         Task { @MainActor in
             NotesParentalControlManager.shared.start()

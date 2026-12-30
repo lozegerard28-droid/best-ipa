@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.4"
+    static let currentFeatureVersion = "3.10.5"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "trash.fill", color: .red, title: "Purge des sauvegardes corrigée",
-                detail: "Dans Réglages › Gestion du stockage, cocher « Sauvegardes Note's » puis « Purger la sélection » supprime maintenant tout le contenu du dossier « Sauvegardes » : archives .zip, leur copie partagée et la copie locale « Synchronisation ». Il n'y a plus d'option qui garde la dernière sauvegarde : ce qui est coché est supprimé."),
-        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Purge sans risque pendant une synchronisation",
-                detail: "Si une synchronisation avec le serveur Note's est en cours, la purge attend qu'elle se termine et le dit clairement : rien n'est supprimé au milieu d'un échange.")
+        Feature(icon: "iphone", color: .blue, title: "Version iOS 15 sans iCTRL",
+                detail: "Une version de Note's pour iOS 15 est publiée : elle n'embarque pas le moteur iCTRL (extension XCUITest incompatible avec iOS 15). Le contrôle à distance iCTRL et ses macros ne sont pas présents dans cette version ; les autres Note's gardent iCTRL."),
+        Feature(icon: "wrench.and.screwdriver.fill", color: .purple, title: "Extensions incompatibles retirées pour iOS 15",
+                detail: "Dans la version iOS 15, le module iCTRL, son runner, ShareExtension et LaunchAppExtension (iOS 16 minimum) ainsi que les bibliothèques Android compilées pour iOS 15.5 sont retirés : l'IPA ne contient plus que des binaires et extensions compatibles iOS 15.0.")
     ]
 
     var body: some View {

@@ -388,7 +388,9 @@ struct LCSettingsView: View {
                     }
                 }
 
+                #if !NOTES_IOS15
                 LCDataTransferSection()
+                #endif
             }
             .navigationBarTitle("lc.tabView.settings".loc)
             .alert("lc.common.error".loc, isPresented: $errorShow){

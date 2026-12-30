@@ -29,6 +29,8 @@ jobs:
             icon: ""
             display_name: "Note's"
             url_scheme: "livecontainer"
+            ios15: ""
+            xcode_flags: ""
           - name: "Note's 2 (chapeau rouge)"
             artifact: Notes-2-IPA
             ipa: Notes-2.ipa
@@ -36,6 +38,8 @@ jobs:
             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconRed"
             display_name: "Note's 2"
             url_scheme: "notes2"
+            ios15: ""
+            xcode_flags: ""
           - name: "Note's 3 (chapeau bleu)"
             artifact: Notes-3-IPA
             ipa: Notes-3.ipa
@@ -43,6 +47,8 @@ jobs:
             icon: "ASSETCATALOG_COMPILER_APPICON_NAME=AppIconBlue"
             display_name: "Note's 3"
             url_scheme: "notes3"
+            ios15: ""
+            xcode_flags: ""
           - name: "Note's (bundle LiveContainer)"
             artifact: Notes-LiveContainer-IPA
             ipa: Notes-LiveContainer.ipa
@@ -50,6 +56,17 @@ jobs:
             icon: ""
             display_name: "Note's"
             url_scheme: "livecontainer"
+            ios15: ""
+            xcode_flags: ""
+          - name: "Note's (iOS 15, sans iCTRL)"
+            artifact: Notes-iOS15-IPA
+            ipa: Notes-iOS15.ipa
+            id_override: "LIVECONTAINER_BUNDLE_IDENTIFIER=com.anonymousdev-1.note-s15"
+            icon: ""
+            display_name: "Note's"
+            url_scheme: "notes15"
+            ios15: "1"
+            xcode_flags: "SWIFT_ACTIVE_COMPILATION_CONDITIONS=NOTES_IOS15"
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -125,10 +142,13 @@ jobs:
             SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             ${{ matrix.icon }} \
-            ${{ matrix.id_override }}
+            ${{ matrix.id_override }} \
+            ${{ matrix.xcode_flags }}
 
       - name: Fetch and embed translation layer runtime (Husk 3.4 — dépendance de build)
         timeout-minutes: 10
+        env:
+          IOS15: ${{ matrix.ios15 }}
         run: |
           set -euo pipefail
           # Téléchargement direct de l'asset de release (pas l'API : elle est
@@ -140,17 +160,25 @@ jobs:
           unzip -q /tmp/husk34.ipa -d /tmp/husk34
           SRC="/tmp/husk34/Payload/Husk.app"
           DEST="archive.xcarchive/Products/Applications/LiveContainer.app"
-          # libqemu reste embarquée uniquement pour ses symboles JIT husk_ios_jit_*
-          # utilisés par le translation layer (le moteur APK / l'invité QEMU est retiré :
-          # plus de noyau, initramfs, edk2, seeds, pc-bios ni disque invité).
-          echo "0977aea8539c383e0782e4dd51e8d91692c23b68513582f03e1f5650d601e594  $SRC/Frameworks/libqemu-aarch64-softmmu.dylib" | shasum -a 256 -c -
           test -d "$DEST/Frameworks"
-          cp "$SRC/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/"
-          cp "$SRC/Frameworks/libANGLE-shared.dylib" "$DEST/Frameworks/"
+          if [ "$IOS15" = "1" ]; then
+            # Version iOS 15 : libqemu et libANGLE sont compilées pour iOS 15.5
+            # (minos 15.5) et ne sont donc pas compatibles avec iOS 15.0.
+            # Elles ne sont pas embarquées dans cette variante.
+            echo "version iOS 15 : libqemu et libANGLE (iOS 15.5+) non embarquées"
+          else
+            # libqemu reste embarquée uniquement pour ses symboles JIT husk_ios_jit_*
+            # utilisés par le translation layer (le moteur APK / l'invité QEMU est retiré :
+            # plus de noyau, initramfs, edk2, seeds, pc-bios ni disque invité).
+            echo "0977aea8539c383e0782e4dd51e8d91692c23b68513582f03e1f5650d601e594  $SRC/Frameworks/libqemu-aarch64-softmmu.dylib" | shasum -a 256 -c -
+            cp "$SRC/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/"
+            cp "$SRC/Frameworks/libANGLE-shared.dylib" "$DEST/Frameworks/"
+            codesign --force --sign - "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib"
+            codesign --force --sign - "$DEST/Frameworks/libANGLE-shared.dylib"
+            ls -lh "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/libANGLE-shared.dylib"
+          fi
           rm -rf "$DEST/Frameworks/MoltenVK.framework"
           cp -R "$SRC/Frameworks/MoltenVK.framework" "$DEST/Frameworks/"
-          codesign --force --sign - "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib"
-          codesign --force --sign - "$DEST/Frameworks/libANGLE-shared.dylib"
           codesign --force --sign - "$DEST/Frameworks/MoltenVK.framework/MoltenVK"
           # Translation layer : données système d'Android lues par les apps natives
           # (cacerts + polices) et runtime Java de Husk (Dalvik, libcore, ICU, dex).
@@ -159,11 +187,10 @@ jobs:
           cp -R "$SRC/android-system" "$DEST/android-system"
           cp -R "$SRC/java-runtime" "$DEST/java-runtime"
           du -sh "$DEST/android-system" "$DEST/java-runtime" "$DEST/Frameworks"
-          ls -lh "$DEST/Frameworks/libqemu-aarch64-softmmu.dylib" "$DEST/Frameworks/libANGLE-shared.dylib"
 
       - name: Package Unsigned IPA
         run: |
-          rm -rf Payload Notes.ipa Notes-2.ipa Notes-3.ipa Notes-LiveContainer.ipa
+          rm -rf Payload Notes.ipa Notes-2.ipa Notes-3.ipa Notes-LiveContainer.ipa Notes-iOS15.ipa
           mv "archive.xcarchive/Products/Applications" Payload
 
           # Remove SideStoreSupport.framework for standalone IPA packaging
@@ -200,19 +227,33 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist
           ls -lh Payload/LiveContainer.app/
 
-          # 3.5.2 (SP-1) : le moteur iCTRL vit dans Note's lui-même.
-          # Le .xctest officiel (extrait du runner embarqué, octet pour octet) est
-          # copié dans PlugIns/ et son CFBundleIdentifier est aligné sur celui de la
-          # variante Note's (iOS et SideStore exigent bundle id du .xctest == app hôte).
-          rm -rf /tmp/ictrl-xctest-src Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest
-          mkdir -p /tmp/ictrl-xctest-src
-          unzip -q Payload/LiveContainer.app/iCTRLUITests-Runner.ipa -d /tmp/ictrl-xctest-src
-          cp -R /tmp/ictrl-xctest-src/Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest Payload/LiveContainer.app/PlugIns/
-          rm -rf Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature
-          XC_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist)
-          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $XC_BUNDLE_ID" Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/Info.plist
-          echo "module iCTRL embarqué dans Note's : PlugIns/iCTRLUITests.xctest (bundle id $XC_BUNDLE_ID)"
-          ls -lh Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/
+          if [ "${{ matrix.ios15 }}" = "1" ]; then
+            # Note's iOS 15 : version SANS l'extension iCTRL ni les extensions iOS 16+.
+            # Le .xctest iCTRL (minimum iOS 16.0), son runner embarqué et sa licence
+            # sont retirés, ainsi que ShareExtension et LaunchAppExtension (minimum
+            # iOS 16.0, ExtensionKit pour la seconde). PlugIns ne garde que les
+            # extensions compatibles iOS 15 : JITHelper et LiveProcess.
+            rm -rf Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest \
+                   Payload/LiveContainer.app/PlugIns/ShareExtension.appex \
+                   Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex
+            rm -f Payload/LiveContainer.app/iCTRLUITests-Runner.ipa Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt
+            echo "version iOS 15 sans iCTRL : PlugIns restants ="
+            ls -1 Payload/LiveContainer.app/PlugIns/
+          else
+            # 3.5.2 (SP-1) : le moteur iCTRL vit dans Note's lui-même.
+            # Le .xctest officiel (extrait du runner embarqué, octet pour octet) est
+            # copié dans PlugIns/ et son CFBundleIdentifier est aligné sur celui de la
+            # variante Note's (iOS et SideStore exigent bundle id du .xctest == app hôte).
+            rm -rf /tmp/ictrl-xctest-src Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest
+            mkdir -p /tmp/ictrl-xctest-src
+            unzip -q Payload/LiveContainer.app/iCTRLUITests-Runner.ipa -d /tmp/ictrl-xctest-src
+            cp -R /tmp/ictrl-xctest-src/Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest Payload/LiveContainer.app/PlugIns/
+            rm -rf Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature
+            XC_BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/LiveContainer.app/Info.plist)
+            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $XC_BUNDLE_ID" Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/Info.plist
+            echo "module iCTRL embarqué dans Note's : PlugIns/iCTRLUITests.xctest (bundle id $XC_BUNDLE_ID)"
+            ls -lh Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/
+          fi
 
           zip -r9 "${{ matrix.ipa }}" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
           ls -lh "${{ matrix.ipa }}"
@@ -222,6 +263,7 @@ jobs:
           python3 - <<'PYEOF'
           import zipfile, plistlib, glob, os, re, hashlib, io
           ipa = "${{ matrix.ipa }}"
+          ios15 = "${{ matrix.ios15 }}" == "1"
           z = zipfile.ZipFile(ipa)
           names = z.namelist()
           missing = []
@@ -271,21 +313,28 @@ jobs:
               if marker not in fw_binary:
                   raise SystemExit("Marqueur aide JIT absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard aide JIT OK — JITHelper.appex (" + str(helper_binary.__len__()) + " octets) + marqueurs hôte")
-          tl_runtime_members = [
-              "Payload/LiveContainer.app/Frameworks/libqemu-aarch64-softmmu.dylib",
-              "Payload/LiveContainer.app/Frameworks/libANGLE-shared.dylib",
-              "Payload/LiveContainer.app/Frameworks/MoltenVK.framework/MoltenVK",
-          ]
+          qemu_member = "Payload/LiveContainer.app/Frameworks/libqemu-aarch64-softmmu.dylib"
+          angle_member = "Payload/LiveContainer.app/Frameworks/libANGLE-shared.dylib"
+          tl_runtime_members = ["Payload/LiveContainer.app/Frameworks/MoltenVK.framework/MoltenVK"]
+          if ios15:
+              for gone in (qemu_member, angle_member):
+                  if gone in names:
+                      raise SystemExit("VERSION iOS 15 : bibliothèque iOS 15.5+ encore présente dans l'IPA : " + gone)
+          else:
+              tl_runtime_members = [qemu_member, angle_member] + tl_runtime_members
           for member in tl_runtime_members:
               if member not in names or len(z.read(member)) == 0:
                   raise SystemExit("RUNTIME TRANSLATION LAYER ABSENT DE L'IPA : " + member)
-          qemu_bytes = z.read(tl_runtime_members[0])
-          if len(qemu_bytes) < 30 * 1024 * 1024 or qemu_bytes[:4] != b"\xcf\xfa\xed\xfe":
-              raise SystemExit("libqemu-aarch64-softmmu.dylib : binaire Mach-O arm64 invalide dans l'IPA")
-          for qmarker in (b"husk_ios_jit_prewarm", b"husk_ios_jit_get_mapping"):
-              if qmarker not in qemu_bytes:
-                  raise SystemExit("libqemu-aarch64-softmmu.dylib : marqueur JIT absent : " + qmarker.decode())
-          print("guard runtime translation layer OK — libqemu (symboles JIT), ANGLE et MoltenVK embarqués")
+          if not ios15:
+              qemu_bytes = z.read(qemu_member)
+              if len(qemu_bytes) < 30 * 1024 * 1024 or qemu_bytes[:4] != b"\xcf\xfa\xed\xfe":
+                  raise SystemExit("libqemu-aarch64-softmmu.dylib : binaire Mach-O arm64 invalide dans l'IPA")
+              for qmarker in (b"husk_ios_jit_prewarm", b"husk_ios_jit_get_mapping"):
+                  if qmarker not in qemu_bytes:
+                      raise SystemExit("libqemu-aarch64-softmmu.dylib : marqueur JIT absent : " + qmarker.decode())
+              print("guard runtime translation layer OK — libqemu (symboles JIT), ANGLE et MoltenVK embarqués")
+          else:
+              print("guard runtime translation layer OK (iOS 15) — MoltenVK embarqué ; libqemu et ANGLE (iOS 15.5+) absents")
           # Moteur APK retiré (2.8.4) : aucune ressource ni aucun code de l'invité QEMU.
           engine_members = [
               "Payload/LiveContainer.app/vmlinuz-virt",
@@ -345,10 +394,16 @@ jobs:
                   raise SystemExit("MARQUEUR 2.8.8 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 2.8.8 OK — HealthKit retiré, tracé/panneau compact, TL natif net + correctifs, messages clairs")
           # 2.9.0 : sonde d'automatisation à distance (iCTRL) — diagnostic des services natifs.
-          for marker in (b"notes.automation.probe", b"remoteAXService", b"universalhidservice", "Contrôle à distance (iCTRL)".encode(), "Lancer le diagnostic".encode(), "Service absent".encode()):
+          for marker in (b"notes.automation.probe", b"remoteAXService", b"universalhidservice", "Lancer le diagnostic".encode(), "Service absent".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 2.9.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL)")
+          section_marker = "moteur natif (capture, apps, processus, orientation), serveur local automatique".encode()
+          if ios15:
+              if section_marker in fw_binary:
+                  raise SystemExit("VERSION iOS 15 SANS iCTRL : section Automatisation (Contrôle à distance iCTRL) encore présente dans l'interface")
+          elif section_marker not in fw_binary:
+              raise SystemExit("MARQUEUR 2.9.0 absent du framework : section Automatisation (Contrôle à distance iCTRL)")
+          print("guard 2.9.0 OK — sonde automatisation à distance (services natifs iCTRL)" + (" ; entrée masquée en version iOS 15" if ios15 else ""))
           # 2.9.1 : variantes (Note's 2 / Note's 3 publiées ensemble) + section Multiples Note's (téléchargement des variantes).
           for marker in ("Multiples Note's".encode(), b"com.anonymousdev-1.note-s2", b"com.anonymousdev-1.note-s3", "Recherche du lien actuel dans la source".encode()):
               if marker not in fw_binary:
@@ -380,26 +435,31 @@ jobs:
                   raise SystemExit("MARQUEUR 3.1.0 absent du framework : " + marker.decode("utf-8", "replace"))
           print("guard 3.1.0 OK — moteur iCTRL relayé (touchers, arbre, saisie)")
           # 3.2.0 : runner iCTRL embarqué (IPA incluse dans Note's, servie sur 127.0.0.1, installée via SideStore) + montage de la DDI.
-          runner_member = "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa"
-          if runner_member not in names:
-              raise SystemExit("MOTEUR iCTRL EMBARQUE : iCTRLUITests-Runner.ipa absent de l'IPA")
-          runner_bytes = z.read(runner_member)
-          if len(runner_bytes) != 1678644 or hashlib.sha256(runner_bytes).hexdigest() != "67450de1524837b137b1ba0175ed16c8850b951ef0127c7c765aa8f3c4702652":
-              raise SystemExit("MOTEUR iCTRL EMBARQUE : IPA du runner modifiee (taille " + str(len(runner_bytes)) + ")")
-          rz = zipfile.ZipFile(io.BytesIO(runner_bytes))
-          for rm in ("Payload/iCTRLUITests-Runner.app/Info.plist", "Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"):
-              if rm not in rz.namelist():
-                  raise SystemExit("MOTEUR iCTRL EMBARQUE : " + rm + " absent du runner")
-          rpl = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/Info.plist"))
-          rxs = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"))
-          if rpl.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner" or rxs.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner":
-              raise SystemExit("MOTEUR iCTRL EMBARQUE : bundle id du runner ou du .xctest inattendu")
-          if "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt" not in names:
-              raise SystemExit("MOTEUR iCTRL EMBARQUE : licence Apache-2.0 du runner absente de l'IPA")
+          if ios15:
+              for gone in ("Payload/LiveContainer.app/iCTRLUITests-Runner.ipa", "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt"):
+                  if gone in names:
+                      raise SystemExit("VERSION iOS 15 SANS iCTRL : membre encore présent dans l'IPA : " + gone)
+          else:
+              runner_member = "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa"
+              if runner_member not in names:
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : iCTRLUITests-Runner.ipa absent de l'IPA")
+              runner_bytes = z.read(runner_member)
+              if len(runner_bytes) != 1678644 or hashlib.sha256(runner_bytes).hexdigest() != "67450de1524837b137b1ba0175ed16c8850b951ef0127c7c765aa8f3c4702652":
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : IPA du runner modifiee (taille " + str(len(runner_bytes)) + ")")
+              rz = zipfile.ZipFile(io.BytesIO(runner_bytes))
+              for rm in ("Payload/iCTRLUITests-Runner.app/Info.plist", "Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"):
+                  if rm not in rz.namelist():
+                      raise SystemExit("MOTEUR iCTRL EMBARQUE : " + rm + " absent du runner")
+              rpl = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/Info.plist"))
+              rxs = plistlib.loads(rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/Info.plist"))
+              if rpl.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner" or rxs.get("CFBundleIdentifier") != "com.openminis.ictrl.uitests.xctrunner":
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : bundle id du runner ou du .xctest inattendu")
+              if "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt" not in names:
+                  raise SystemExit("MOTEUR iCTRL EMBARQUE : licence Apache-2.0 du runner absente de l'IPA")
           for marker in (b"/ictrl/runner.ipa", b"sidestore", b"altstore", b"ictrl.install", b"ictrl.mount", b"bundled_runner", b"ddi_mounted", b"install_message", "Installer le moteur iCTRL".encode(), "Monter la DDI".encode(), "iCTRLUITests-Runner.ipa".encode(), "Partager l'IPA du moteur".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.2.0 absent du framework : " + marker.decode("utf-8", "replace"))
-          print("guard 3.2.0 OK — runner iCTRL embarque (1 678 644 o, sha256 verifie) + installateur SideStore + montage DDI")
+          print("guard 3.2.0 OK — runner iCTRL " + ("retiré (version iOS 15)" if ios15 else "embarque (1 678 644 o, sha256 verifie)") + " + installateur SideStore + montage DDI")
           # 3.3.0 : boutons de Contrôle à distance refaits (tuiles) + arrêt du serveur local fiable (un seul écouteur à la fois).
           for marker in ("Serveur local et interface /remote".encode(), "Arrêter le serveur local".encode(), "Démarrer le serveur local".encode(), "Moteur iCTRL introuvable pour l'instant".encode(), "Inclus (v1.98.16)".encode(), "Partager l'IPA du moteur".encode()):
               if marker not in fw_binary:
@@ -412,26 +472,36 @@ jobs:
           print("guard 3.4.0 OK — moteur iCTRL : SideStore au premier lancement, puis DDI + démarrage + association automatiques")
           # 3.5.2 (SP-1) : le moteur iCTRL EST Note's — .xctest officiel dans PlugIns/, bundle id = variante, mode runner in-process.
           xctest_dir = "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/"
-          for member in (xctest_dir + "Info.plist", xctest_dir + "iCTRLUITests", xctest_dir + "AppBundles.plist"):
-              if member not in names or len(z.read(member)) == 0:
-                  raise SystemExit("SP-1 : module iCTRL absent de Note's : " + member)
-          xt = plistlib.loads(z.read(xctest_dir + "Info.plist"))
-          if xt.get("CFBundleIdentifier") != bundle_id:
-              raise SystemExit("SP-1 : CFBundleIdentifier du .xctest (" + repr(xt.get("CFBundleIdentifier")) + ") != bundle id de Note's (" + bundle_id + ")")
-          if xt.get("CFBundleExecutable") != "iCTRLUITests":
-              raise SystemExit("SP-1 : CFBundleExecutable du .xctest inattendu : " + repr(xt.get("CFBundleExecutable")))
-          xt_bytes = z.read(xctest_dir + "iCTRLUITests")
-          if len(xt_bytes) != 4256816:
-              raise SystemExit("SP-1 : binaire iCTRLUITests modifié (taille " + str(len(xt_bytes)) + ")")
-          official_xt = rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/iCTRLUITests")
-          if hashlib.sha256(xt_bytes).hexdigest() != hashlib.sha256(official_xt).hexdigest():
-              raise SystemExit("SP-1 : binaire iCTRLUITests différent de l'officiel")
+          if ios15:
+              if any(n.startswith(xctest_dir) for n in names):
+                  raise SystemExit("VERSION iOS 15 SANS iCTRL : PlugIns/iCTRLUITests.xctest encore présent dans l'IPA")
+              for gone in ("Payload/LiveContainer.app/PlugIns/ShareExtension.appex/", "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex/"):
+                  if any(n.startswith(gone) for n in names):
+                      raise SystemExit("VERSION iOS 15 : extension iOS 16+ encore présente dans l'IPA : " + gone)
+              plugins = sorted({n.split("/")[3] for n in names if n.startswith("Payload/LiveContainer.app/PlugIns/") and n.count("/") >= 4})
+              if plugins != ["JITHelper.appex", "LiveProcess.appex"]:
+                  raise SystemExit("VERSION iOS 15 : PlugIns inattendus dans l'IPA : " + repr(plugins))
+          else:
+              for member in (xctest_dir + "Info.plist", xctest_dir + "iCTRLUITests", xctest_dir + "AppBundles.plist"):
+                  if member not in names or len(z.read(member)) == 0:
+                      raise SystemExit("SP-1 : module iCTRL absent de Note's : " + member)
+              xt = plistlib.loads(z.read(xctest_dir + "Info.plist"))
+              if xt.get("CFBundleIdentifier") != bundle_id:
+                  raise SystemExit("SP-1 : CFBundleIdentifier du .xctest (" + repr(xt.get("CFBundleIdentifier")) + ") != bundle id de Note's (" + bundle_id + ")")
+              if xt.get("CFBundleExecutable") != "iCTRLUITests":
+                  raise SystemExit("SP-1 : CFBundleExecutable du .xctest inattendu : " + repr(xt.get("CFBundleExecutable")))
+              xt_bytes = z.read(xctest_dir + "iCTRLUITests")
+              if len(xt_bytes) != 4256816:
+                  raise SystemExit("SP-1 : binaire iCTRLUITests modifié (taille " + str(len(xt_bytes)) + ")")
+              official_xt = rz.read("Payload/iCTRLUITests-Runner.app/PlugIns/iCTRLUITests.xctest/iCTRLUITests")
+              if hashlib.sha256(xt_bytes).hexdigest() != hashlib.sha256(official_xt).hexdigest():
+                  raise SystemExit("SP-1 : binaire iCTRLUITests différent de l'officiel")
+              if "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature" in names or any(n.startswith(xctest_dir + "_CodeSignature/") for n in names):
+                  raise SystemExit("SP-1 : _CodeSignature d'origine encore présente dans le .xctest embarqué")
           for marker in (b"notes.ictrl.spike.runnerMode", "Mode runner (SP-1)".encode(), "Démarrer le mode runner (SP-1)".encode(), "xctest chargé".encode(), "sonde :8200".encode(), "session XCTest ouverte".encode(), "automation activée".encode(), b"XCTRunnerDaemonSession", b"testSuiteForBundlePath:", b"sharedSessionPromiseAndImplicitlyInitiateSession:", b"enableAutomationModeWithError:"):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR SP-1 (3.5.2) absent du framework : " + marker.decode("utf-8", "replace"))
-          if "Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest/_CodeSignature" in names or any(n.startswith(xctest_dir + "_CodeSignature/") for n in names):
-              raise SystemExit("SP-1 : _CodeSignature d'origine encore présente dans le .xctest embarqué")
-          print("guard 3.5.2 SP-1 OK — module iCTRL officiel dans Note's (PlugIns/iCTRLUITests.xctest, bundle id = " + bundle_id + "), mode runner in-process")
+          print("guard 3.5.2 SP-1 OK — " + ("version iOS 15 sans iCTRL (xctest, ShareExtension et LaunchAppExtension absents)" if ios15 else "module iCTRL officiel dans Note's (PlugIns/iCTRLUITests.xctest, bundle id = " + bundle_id + "), mode runner in-process"))
           if ipap.get("UIFileSharingEnabled") is not True or ipap.get("LSSupportsOpeningDocumentsInPlace") is not True:
               raise SystemExit("Documents sharing absent de l'IPA (UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace)")
           b = ipap.get("NSBonjourServices") or []
@@ -1071,20 +1141,122 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Purge des sauvegardes corrigée".encode(), "Purge sans risque pendant une synchronisation".encode(), "La purge vide entièrement le dossier « Sauvegardes »".encode(), "Tout le contenu sélectionné est supprimé".encode(), "Une synchronisation est en cours. Réessaie quand elle sera terminée.".encode()):
+          for marker in ("La purge vide entièrement le dossier « Sauvegardes »".encode(), "Tout le contenu sélectionné est supprimé".encode(), "Une synchronisation est en cours. Réessaie quand elle sera terminée.".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.4 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Purger en gardant la dernière sauvegarde".encode(), "Tout purger, sauvegardes comprises".encode(), "la plus récente est conservée".encode(), "Sauvegarde & serveur repensés".encode(), "Stockage intégré et réglages allégés".encode(), "Serveur plus sûr, démarrage automatique".encode(), "Licences & crédits complets".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée ou ancien écran encore présent dans le framework : " + forbidden.decode("utf-8", "replace"))
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
-          if info.get("CFBundleShortVersionString") != "3.10.4" or str(info.get("CFBundleVersion")) != "313":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 10, 4) or int(str(info.get("CFBundleVersion", "0"))) < 313:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.10.4" or str(helper_info.get("CFBundleVersion")) != "313":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 10, 4) or int(str(helper_info.get("CFBundleVersion", "0"))) < 313:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
-          print("guard 3.10.4 OK — purge des sauvegardes complète, version 3.10.4/313")
+          print("guard 3.10.4 OK — purge des sauvegardes complète, version >= 3.10.4/313")
+          PYEOF
+
+      - name: Guard — 3.10.5 (version iOS 15 sans iCTRL, extensions et binaires incompatibles retires, tout le reste compatible iOS 15.0)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile, struct
+          ipa = "${{ matrix.ipa }}"
+          ios15 = "${{ matrix.ios15 }}" == "1"
+          z = zipfile.ZipFile(ipa)
+          names = z.namelist()
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Version iOS 15 sans iCTRL".encode(), "Extensions incompatibles retirées pour iOS 15".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.5 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Purge des sauvegardes corrigée".encode(), "Purge sans risque pendant une synchronisation".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée 3.10.4 encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          if info.get("CFBundleShortVersionString") != "3.10.5" or str(info.get("CFBundleVersion")) != "314":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.5" or str(helper_info.get("CFBundleVersion")) != "314":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          if ios15:
+              if info.get("MinimumOSVersion") != "15.0":
+                  raise SystemExit("VERSION iOS 15 : MinimumOSVersion inattendu : " + repr(info.get("MinimumOSVersion")))
+              if "Version iOS 15 (sans iCTRL)".encode() not in fw_binary:
+                  raise SystemExit("VERSION iOS 15 : marqueur de variante iOS 15 absent du framework (condition NOTES_IOS15 non appliquée)")
+              for gone in ("Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest", "Payload/LiveContainer.app/PlugIns/ShareExtension.appex", "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex", "Payload/LiveContainer.app/iCTRLUITests-Runner.ipa", "Payload/LiveContainer.app/iCTRLUITests-Runner-LICENSE.txt", "Payload/LiveContainer.app/Frameworks/libqemu-aarch64-softmmu.dylib", "Payload/LiveContainer.app/Frameworks/libANGLE-shared.dylib"):
+                  if gone in names or any(n.startswith(gone + "/") for n in names):
+                      raise SystemExit("VERSION iOS 15 : élément incompatible encore présent : " + gone)
+              for n in names:
+                  if n.endswith("/Info.plist"):
+                      try:
+                          d = plistlib.loads(z.read(n))
+                      except Exception:
+                          continue
+                      m = str(d.get("MinimumOSVersion", "") or "")
+                      if m:
+                          parts = tuple(int(x) for x in (m.split(".") + ["0", "0"])[:3] if x.isdigit())
+                          if parts > (15, 0, 0):
+                              raise SystemExit("VERSION iOS 15 : Info.plist trop récent (" + m + ") : " + n)
+              def _minos(data):
+                  if len(data) < 32:
+                      return None
+                  magic = struct.unpack("<I", data[:4])[0]
+                  if magic in (0xcafebabe, 0xcafebabf):
+                      n = struct.unpack(">I", data[4:8])[0]
+                      off = 8
+                      best = None
+                      for _ in range(n):
+                          if magic == 0xcafebabe:
+                              _ct, _cs, o, sz, _al = struct.unpack(">iiIII", data[off:off+20])
+                              off += 20
+                          else:
+                              _ct, _cs, o, sz, _al, _rs = struct.unpack(">iiQQII", data[off:off+32])
+                              off += 32
+                          m = _minos(data[o:o+sz])
+                          if m and (best is None or m > best):
+                              best = m
+                      return best
+                  if magic in (0xfeedfacf, 0xfeedface, 0xcefaedfe, 0xcffaedfe):
+                      endian = "<" if magic in (0xfeedfacf, 0xfeedface) else ">"
+                      is64 = magic in (0xfeedfacf, 0xcffaedfe)
+                      ncmds = struct.unpack(endian + "I", data[16:20])[0]
+                      off = 32 if is64 else 28
+                      best = None
+                      for _ in range(ncmds):
+                          cmd, cmdsize = struct.unpack(endian + "II", data[off:off+8])
+                          if cmd == 0x32:
+                              _p, v, _s, _nt = struct.unpack(endian + "IIII", data[off+8:off+24])
+                              best = (v >> 16, (v >> 8) & 255, v & 255)
+                          elif cmd == 0x25:
+                              v, _s = struct.unpack(endian + "II", data[off+8:off+16])
+                              best = (v >> 16, (v >> 8) & 255, v & 255)
+                          off += cmdsize
+                      return best
+                  return None
+              checked = 0
+              for n in names:
+                  if n.endswith("/"):
+                      continue
+                  head = z.read(n)[:4]
+                  if len(head) < 4 or head not in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+                      continue
+                  checked += 1
+                  m = _minos(z.read(n))
+                  if m and m > (15, 0, 0):
+                      raise SystemExit("VERSION iOS 15 : binaire nécessitant iOS " + ".".join(str(x) for x in m) + " : " + n)
+              if checked < 8:
+                  raise SystemExit("VERSION iOS 15 : trop peu de binaires Mach-O contrôlés (" + str(checked) + ")")
+              print("guard iOS 15 OK — " + str(checked) + " binaires Mach-O et tous les Info.plist ≤ iOS 15.0 ; aucun xctest iCTRL, runner, ShareExtension, LaunchAppExtension, libqemu ni libANGLE")
+          else:
+              if "Version iOS 15 (sans iCTRL)".encode() in fw_binary:
+                  raise SystemExit("VARIANTE : marqueur de la version iOS 15 présent dans une variante normale")
+              for present in ("Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest", "Payload/LiveContainer.app/PlugIns/ShareExtension.appex", "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex"):
+                  if present not in names and not any(n.startswith(present + "/") for n in names):
+                      raise SystemExit("VARIANTE NORMALE : extension attendue absente : " + present)
+          print("guard 3.10.5 OK — version 3.10.5/314, variante iOS 15 sans iCTRL" if ios15 else "guard 3.10.5 OK — version 3.10.5/314")
           PYEOF
 
       - name: Upload Artifact
@@ -1095,7 +1267,7 @@ jobs:
           if-no-files-found: error
 
       - name: Release (option) — crée v<version> et téléverse l'IPA de la variante
-        if: ${{ inputs.create_release == true && (matrix.artifact == 'Notes-IPA' || matrix.artifact == 'Notes-2-IPA' || matrix.artifact == 'Notes-3-IPA' || matrix.artifact == 'Notes-LiveContainer-IPA') }}
+        if: ${{ inputs.create_release == true && (matrix.artifact == 'Notes-IPA' || matrix.artifact == 'Notes-2-IPA' || matrix.artifact == 'Notes-3-IPA' || matrix.artifact == 'Notes-LiveContainer-IPA' || matrix.artifact == 'Notes-iOS15-IPA') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -1107,6 +1279,7 @@ jobs:
             Notes-2-IPA) ASSET="Notes-2-${VERSION}.ipa" ;;
             Notes-3-IPA) ASSET="Notes-3-${VERSION}.ipa" ;;
             Notes-LiveContainer-IPA) ASSET="Notes-LiveContainer-${VERSION}.ipa" ;;
+            Notes-iOS15-IPA) ASSET="Notes-iOS15-${VERSION}.ipa" ;;
             *) ASSET="Notes-${VERSION}.ipa" ;;
           esac
           cp "${{ matrix.ipa }}" "${ASSET}"
@@ -1116,5 +1289,5 @@ jobs:
           else
             gh release create "${TAG}" "${ASSET}" --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" \
               --title "Note's ${VERSION} (${BUILD})" \
-              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte). Variantes : Notes, Notes-2, Notes-3, Notes-LiveContainer."
+              --notes "Build CI automatique — commit ${GITHUB_SHA} ; plist app + JITHelper ${VERSION}/${BUILD} (garde verte). Variantes : Notes, Notes-2, Notes-3, Notes-LiveContainer, Notes-iOS15 (sans iCTRL, iOS 15)."
           fi

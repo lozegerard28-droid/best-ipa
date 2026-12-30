@@ -230,6 +230,17 @@ final class AndroidLaunchCoordinator: ObservableObject {
         launchState = .running
         engineState = .pending
         unsupportedReason = nil
+        // Version iOS 15 de Note's : libqemu et libANGLE (compilées pour iOS 15.5)
+        // ne sont pas embarquées. On refuse proprement au lieu de lancer le TL.
+        let frameworksDir = Bundle.main.privateFrameworksPath ?? (Bundle.main.bundlePath + "/Frameworks")
+        let requiredLibs = ["libqemu-aarch64-softmmu.dylib", "libANGLE-shared.dylib"]
+        if requiredLibs.contains(where: { !FileManager.default.fileExists(atPath: frameworksDir + "/" + $0) }) {
+            let message = "Traduction Android indisponible dans cette version de Note's (bibliothèques iOS 15.5 ou plus absentes)."
+            engineState = .failed(message)
+            unsupportedReason = message
+            launchState = .failed("Translation layer non démarré.")
+            return
+        }
         await enableJITIfNeeded()
         guard case .ok = jitState else {
             engineState = .failed("JIT requis pour l'exécution Android (TXM).")
