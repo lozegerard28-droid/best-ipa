@@ -58,10 +58,6 @@ struct LCStorageManagementView: View {
         purgeableOtherItems.filter { selectedOtherIDs.contains($0.id) }
     }
 
-    private var backupsSelected: Bool {
-        selectedOtherIDs.contains(LCStorageOtherItemID.backups)
-    }
-
     private var purgeDialogMessage: String {
         let items = selectedOtherItems
         if items.isEmpty {
@@ -69,35 +65,25 @@ struct LCStorageManagementView: View {
         }
         let size = ByteCountFormatter.string(fromByteCount: items.reduce(0) { $0 + $1.size }, countStyle: .file)
         let titles = items.map { $0.title }.joined(separator: ", ")
-        if backupsSelected {
-            return "Éléments cochés : \(titles). Environ \(size) à libérer. La première option garde la sauvegarde la plus récente ; la seconde supprime aussi toutes les sauvegardes."
-        }
-        return "Éléments cochés : \(titles). Environ \(size) à libérer. Les données de Note's et les fichiers divers ne sont pas touchés."
+        return "Éléments cochés : \(titles). Environ \(size) à libérer. Tout le contenu sélectionné est supprimé ; les données de Note's et les fichiers divers ne sont pas touchés."
     }
 
     @ViewBuilder
     private var purgeDialogActions: some View {
         // La sélection est figée ici, au moment où la confirmation s'affiche :
-        // la purge reçoit exactement les postes cochés visibles.
+        // la purge reçoit exactement les postes cochés visibles, et chaque
+        // poste coché est supprimé en entier (plus d'option qui garde la
+        // dernière sauvegarde).
         let selection = selectedOtherIDs
         let items = selectedOtherItems
-        if backupsSelected {
-            Button("Purger en gardant la dernière sauvegarde", role: .destructive) {
-                startPurge(selection: selection, items: items, deleteAllBackups: false)
-            }
-            Button("Tout purger, sauvegardes comprises", role: .destructive) {
-                startPurge(selection: selection, items: items, deleteAllBackups: true)
-            }
-        } else {
-            Button("Purger la sélection", role: .destructive) {
-                startPurge(selection: selection, items: items, deleteAllBackups: false)
-            }
+        Button("Purger la sélection", role: .destructive) {
+            startPurge(selection: selection, items: items)
         }
         Button("Annuler", role: .cancel) {}
     }
 
-    private func startPurge(selection: Set<String>, items: [LCStorageOtherItem], deleteAllBackups: Bool) {
-        Task { await purgeOther(selectedIDs: selection, items: items, deleteAllBackups: deleteAllBackups) }
+    private func startPurge(selection: Set<String>, items: [LCStorageOtherItem]) {
+        Task { await purgeOther(selectedIDs: selection, items: items) }
     }
 
     private func refresh() async {
@@ -119,12 +105,11 @@ struct LCStorageManagementView: View {
         }
     }
 
-    private func purgeOther(selectedIDs: Set<String>, items: [LCStorageOtherItem], deleteAllBackups: Bool) async {
+    private func purgeOther(selectedIDs: Set<String>, items: [LCStorageOtherItem]) async {
         let result = await model.purgeOther(
             apps: sharedModel.apps,
             hiddenApps: sharedModel.hiddenApps,
-            selectedIDs: selectedIDs,
-            deleteAllBackups: deleteAllBackups
+            selectedIDs: selectedIDs
         )
         let totalFreed = ByteCountFormatter.string(fromByteCount: result.freed, countStyle: .file)
         var lines: [String] = []
@@ -133,8 +118,6 @@ struct LCStorageManagementView: View {
             if itemFreed > 0 {
                 let size = ByteCountFormatter.string(fromByteCount: itemFreed, countStyle: .file)
                 lines.append("• \(item.title) : \(size) libérés")
-            } else if item.id == LCStorageOtherItemID.backups && !deleteAllBackups {
-                lines.append("• \(item.title) : rien de supprimé (la plus récente est conservée)")
             } else {
                 lines.append("• \(item.title) : rien de supprimé")
             }

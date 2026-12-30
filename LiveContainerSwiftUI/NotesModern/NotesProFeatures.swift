@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.3"
+    static let currentFeatureVersion = "3.10.4"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,14 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "server.rack", color: .blue, title: "Sauvegarde & serveur repensés",
-                detail: "L'écran Sauvegarde, serveur & stockage affiche d'abord la connexion au serveur, puis sa mise en place. Tous les réglages et l'état sont dans le sous-menu « Connexion & synchronisation ». La sauvegarde reste grisée tant que le serveur Note's n'est pas connecté ; la synchronisation iCloud par dossier partagé est retirée : tout passe par ton serveur."),
-        Feature(icon: "internaldrive.fill", color: .gray, title: "Stockage intégré et réglages allégés",
-                detail: "Le sous-menu de stockage et de nettoyage est intégré directement à la page Sauvegarde, serveur & stockage, et les entrées de réglages LiveContainer d'origine sont retirées : tout est déjà dans Note's."),
-        Feature(icon: "lock.shield.fill", color: .green, title: "Serveur plus sûr, démarrage automatique",
-                detail: "Le serveur Note's utilise un utilisateur système dédié et un service isolé (systemd), limite les essais de code, ajoute des en-têtes de sécurité et bloque les envois qui rempliraient le disque. Le script l'active au démarrage du serveur et la commande se partage (AirDrop, Messages…) à côté du bouton Copier. Le code d'accès est gardé dans le trousseau de l'iPhone."),
-        Feature(icon: "checkmark.seal.fill", color: .purple, title: "Licences & crédits complets",
-                detail: "Un nouvel écran « Licences & crédits » cite chaque projet utilisé (LiveContainer, StikDebug, StikJIT, Henge, Husk, StosVPN, SideStore, AltStore, idevice, Prism, iCTRL, ZSign, litehook, OpenSSL, libarchive, OpenStreetMap, Caddy…) avec son rôle et sa licence.")
+        Feature(icon: "trash.fill", color: .red, title: "Purge des sauvegardes corrigée",
+                detail: "Dans Réglages › Gestion du stockage, cocher « Sauvegardes Note's » puis « Purger la sélection » supprime maintenant tout le contenu du dossier « Sauvegardes » : archives .zip, leur copie partagée et la copie locale « Synchronisation ». Il n'y a plus d'option qui garde la dernière sauvegarde : ce qui est coché est supprimé."),
+        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Purge sans risque pendant une synchronisation",
+                detail: "Si une synchronisation avec le serveur Note's est en cours, la purge attend qu'elle se termine et le dit clairement : rien n'est supprimé au milieu d'un échange.")
     ]
 
     var body: some View {
