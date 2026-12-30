@@ -173,6 +173,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.10.4",
+          "buildVersion": "313",
+          "date": "2026-12-30T09:04:00Z",
+          "localizedDescription": "**Note's 3.10.4** (313) — Gestion du stockage : la purge des sauvegardes supprime vraiment ce qui est coché\n\n• Sauvegardes Note's : dans Réglages › Gestion du stockage, quand « Sauvegardes Note's » est coché puis que tu appuies sur « Purger la sélection », tout le contenu du dossier « Sauvegardes » est supprimé : archives .zip de « Sauvegarder », leur copie partagée entre les Note's, la copie locale « Sauvegardes › Synchronisation », le journal et les restes d'une opération interrompue. L'espace affiché pour ce poste est exactement celui qui est libéré.\n• Plus d'option qui garde la dernière sauvegarde : ce qui est coché est supprimé. La confirmation rappelle la liste des postes cochés et leur taille, puis une seule action destructive « Purger la sélection » efface tout.\n• La purge attend la fin de la synchronisation avec le serveur Note's si un échange est en cours, pour ne rien supprimer au milieu d'une copie.\n• Si la sauvegarde automatique est activée, la copie locale « Synchronisation » revient au prochain échange avec le serveur : désactive la sauvegarde automatique dans « Connexion & synchronisation » pour ne plus la garder sur l'iPhone.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.4.ipa",
+          "size": 108569561,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.10.3",
           "buildVersion": "312",
           "date": "2026-12-30T00:37:00Z",
@@ -740,11 +749,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.10.3",
-      "versionDate": "2026-12-30T00:37:00Z",
-      "versionDescription": "**Note's 3.10.3** (312) — Serveur Note's au cœur de la sauvegarde, réglages réorganisés et licences complètes\n\n• Réglages › Sauvegarde, serveur & stockage : la connexion au serveur arrive en premier, la mise en place du serveur juste en dessous, et tous les réglages/états (Tester la connexion, Synchronisation automatique avec le serveur, Synchroniser avec le serveur maintenant, Dernière sauvegarde, Dernier échange, Résultat du serveur, Fichiers sur le serveur, Fichiers suivis, Copie locale…) sont réunis dans le sous-menu « Connexion & synchronisation ».\n• La sauvegarde passe uniquement par le serveur Note's : elle reste grisée tant que le serveur n'est pas connecté. La synchronisation iCloud par dossier partagé est retirée.\n• Le sous-menu « Stockage & nettoyage » est intégré directement dans la page, et les entrées « Tous les réglages LiveContainer » sont retirées (tout est déjà dans Note's).\n• Serveur plus sécurisé : utilisateur système dédié, service systemd isolé redémarré automatiquement, démarrage automatique avec la machine (ou cron @reboot), code d'accès de 16 caractères minimum gardé dans le trousseau de l'iPhone, limitation des essais de code (10/min puis blocage 5 min), en-têtes de sécurité, taille max 8 Gio et réserve d'espace disque. Le guide ajoute un bouton « Partager la commande » à côté de « Copier ».\n• Nouvel écran « Licences & crédits » : chaque projet utilisé (LiveContainer, StikDebug, StikJIT, Henge, Husk, StosVPN, SideStore, AltStore, idevice, Prism, iCTRL, ZSign, litehook, OpenSSL, libarchive, OpenStreetMap, Caddy…) est cité avec son rôle et sa licence.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.3.ipa",
-      "size": 108574810
+      "version": "3.10.4",
+      "versionDate": "2026-12-30T09:04:00Z",
+      "versionDescription": "**Note's 3.10.4** (313) — Gestion du stockage : la purge des sauvegardes supprime vraiment ce qui est coché\n\n• Sauvegardes Note's : dans Réglages › Gestion du stockage, quand « Sauvegardes Note's » est coché puis que tu appuies sur « Purger la sélection », tout le contenu du dossier « Sauvegardes » est supprimé : archives .zip de « Sauvegarder », leur copie partagée entre les Note's, la copie locale « Sauvegardes › Synchronisation », le journal et les restes d'une opération interrompue. L'espace affiché pour ce poste est exactement celui qui est libéré.\n• Plus d'option qui garde la dernière sauvegarde : ce qui est coché est supprimé. La confirmation rappelle la liste des postes cochés et leur taille, puis une seule action destructive « Purger la sélection » efface tout.\n• La purge attend la fin de la synchronisation avec le serveur Note's si un échange est en cours, pour ne rien supprimer au milieu d'une copie.\n• Si la sauvegarde automatique est activée, la copie locale « Synchronisation » revient au prochain échange avec le serveur : désactive la sauvegarde automatique dans « Connexion & synchronisation » pour ne plus la garder sur l'iPhone.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.4.ipa",
+      "size": 108569561
     },
     {
       "name": "Note's 2",
@@ -756,12 +765,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.3",
-      "versionDate": "2026-12-30T00:37:00Z",
-      "versionDescription": "**Note's 2 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.3.ipa",
-      "size": 108558204,
+      "version": "3.10.4",
+      "versionDate": "2026-12-30T09:04:00Z",
+      "versionDescription": "**Note's 2 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.4.ipa",
+      "size": 108552899,
       "versions": [
+        {
+          "version": "3.10.4",
+          "buildVersion": "313",
+          "date": "2026-12-30T09:04:00Z",
+          "localizedDescription": "**Note's 2 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.4.ipa",
+          "size": 108552899,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.3",
           "buildVersion": "312",
@@ -1089,12 +1107,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.3",
-      "versionDate": "2026-12-30T00:37:00Z",
-      "versionDescription": "**Note's 3 3.10.3** (312) — sauvegarde par serveur Note's uniquement, réglages réorganisés et licences complètes. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.3.ipa",
-      "size": 108558853,
+      "version": "3.10.4",
+      "versionDate": "2026-12-30T09:04:00Z",
+      "versionDescription": "**Note's 3 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.4.ipa",
+      "size": 108552750,
       "versions": [
+        {
+          "version": "3.10.4",
+          "buildVersion": "313",
+          "date": "2026-12-30T09:04:00Z",
+          "localizedDescription": "**Note's 3 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.4.ipa",
+          "size": 108552750,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.3",
           "buildVersion": "312",
