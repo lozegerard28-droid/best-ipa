@@ -276,9 +276,17 @@ final class NotesAutoBackupManager: ObservableObject {
     }
 
     /// Synchronisation immédiate (bouton « Synchroniser maintenant »).
+    /// Fonctionne dès que le serveur est configuré, même si la sauvegarde
+    /// automatique est désactivée ou si la connexion n'est pas encore confirmée :
+    /// la synchro teste le serveur, affiche l'erreur éventuelle et met l'état à jour.
     func syncNow() {
-        guard enabledNow, isServerConnectedCached() else { return }
-        DispatchQueue.main.async { [weak self] in self?.debounceWork?.cancel() }
+        guard isServerConfigured else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.debounceWork?.cancel()
+            self.isSyncing = true
+            self.progressText = "Synchronisation avec le serveur…"
+        }
         syncQueue.async { [weak self] in
             guard let self else { return }
             self.forceServerRequested = true
@@ -449,9 +457,14 @@ final class NotesAutoBackupManager: ObservableObject {
     }
 
     /// Synchronisation immédiate avec le serveur (bouton « Synchroniser avec le serveur »).
+    /// Fonctionne dès que le serveur est configuré, même sans connexion confirmée.
     func syncServerNow() {
-        guard Self.normalizedServerBase(serverURL) != nil else { return }
-        DispatchQueue.main.async { [weak self] in self?.debounceWork?.cancel() }
+        guard isServerConfigured else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.debounceWork?.cancel()
+            self.serverIsSyncing = true
+        }
         syncQueue.async { [weak self] in
             guard let self else { return }
             self.forceServerRequested = true
@@ -688,6 +701,7 @@ final class NotesAutoBackupManager: ObservableObject {
         guard (autoEnabled && serverReady) || forceServer else {
             DispatchQueue.main.async { [weak self] in
                 self?.isSyncing = false
+                self?.serverIsSyncing = false
                 self?.progressText = ""
             }
             return
@@ -698,7 +712,7 @@ final class NotesAutoBackupManager: ObservableObject {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.isSyncing = true
-            self.progressText = (forceServer && !autoEnabled) ? "Synchronisation avec le serveur…" : "Copie des modifications…"
+            self.progressText = forceServer ? "Synchronisation avec le serveur…" : "Copie des modifications…"
             self.lastError = nil
         }
 
@@ -706,15 +720,25 @@ final class NotesAutoBackupManager: ObservableObject {
             isRunningSync = false
             if needsResync {
                 needsResync = false
-                scheduleSync(reason: "suite", delay: 1.5)
+                if forceServerRequested {
+                    // Une synchro manuelle a été demandée : on la relance sans
+                    // dépendre de l'état de connexion en cache.
+                    syncQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                        self?.enqueueSync(reason: "suite")
+                    }
+                } else {
+                    scheduleSync(reason: "suite", delay: 1.5)
+                }
             }
         }
 
         let transferBusy = DispatchQueue.main.sync { LCDataTransferEngine.shared.busy }
         if transferBusy {
+            if forceServer { forceServerRequested = true }
             needsResync = true
             DispatchQueue.main.async { [weak self] in
                 self?.isSyncing = false
+                self?.serverIsSyncing = false
                 self?.progressText = ""
             }
             return
@@ -790,8 +814,12 @@ final class NotesAutoBackupManager: ObservableObject {
             errors += outcome.errors
             if outcome.pulledAny { pulledAny = true }
             if let err = outcome.lastError { lastErrorText = err }
-        } else if forceServer && serverBase == nil {
-            lastErrorText = "Serveur : adresse du serveur invalide."
+        } else if forceServer {
+            if serverBase == nil {
+                lastErrorText = "Serveur : adresse du serveur invalide."
+            } else {
+                lastErrorText = "Serveur : code d'accès manquant."
+            }
         }
 
         // Les fichiers récupérés d'un autre appareil sont recopiés dans les copies locales.

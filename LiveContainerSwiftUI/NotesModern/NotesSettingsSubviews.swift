@@ -1290,6 +1290,8 @@ struct NotesBackupSettingsView: View {
                 NotesSettingsIconLabel(icon: "arrow.triangle.2.circlepath.circle.fill", color: .blue, title: "Sauvegarde automatique à chaque modification")
             }
             .tint(NotesPalette.accent)
+            .disabled(!sync.isServerConnected || !sync.isServerConfigured)
+            .opacity(sync.isServerConnected ? 1 : 0.55)
 
             if sync.isSyncing {
                 HStack(spacing: 10) {
@@ -1305,10 +1307,10 @@ struct NotesBackupSettingsView: View {
                     NotesSettingsIconLabel(icon: "arrow.clockwise.circle.fill", color: .green, title: "Synchroniser maintenant")
                 }
                 .foregroundColor(.primary)
-                .disabled(!sync.isEnabled || !sync.isServerConnected)
+                .disabled(!sync.isServerConfigured)
             }
 
-            if sync.pendingChanges && sync.isEnabled && sync.isServerConnected {
+            if sync.pendingChanges && sync.isEnabled && sync.isServerConfigured {
                 Text("Modifications en attente de copie…")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.orange)
@@ -1317,11 +1319,9 @@ struct NotesBackupSettingsView: View {
             Text("Sauvegarde automatique")
         } footer: {
             Text(sync.isServerConnected
-                 ? "La sauvegarde et la synchronisation se font dès la première connexion, puis uniquement quand les données changent. À chaque ouverture, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour. La copie locale « Sauvegardes › Synchronisation » suit en miroir pour Fichiers."
-                 : "Sauvegarde grisée : elle passe uniquement par le serveur Note's. Connecte le serveur dans « Connexion & synchronisation » pour l'activer ; la synchronisation iCloud par dossier partagé n'est plus utilisée.")
+                 ? "La sauvegarde et la synchronisation se font dès la première connexion, puis uniquement quand les données changent. À chaque ouverture, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour. La copie locale « Sauvegardes › Synchronisation » suit en miroir pour Fichiers. « Synchroniser maintenant » relance immédiatement la vérification et l'échange avec le serveur."
+                 : "Serveur configuré mais non connecté : la sauvegarde automatique est grisée. « Synchroniser maintenant » teste la connexion et lance la synchronisation immédiatement ; le résultat ou l'erreur s'affiche ci-dessous.")
         }
-        .disabled(!sync.isServerConnected)
-        .opacity(sync.isServerConnected ? 1 : 0.45)
     }
 
     // MARK: - Stockage (contenu de l'ancien sous-menu, intégré ici)
@@ -1551,8 +1551,8 @@ struct NotesSyncSettingsView: View {
                     NotesSettingsIconLabel(icon: "arrow.up.arrow.down.circle.fill", color: .green, title: "Synchroniser avec le serveur maintenant")
                 }
                 .foregroundColor(.primary)
-                .disabled(!sync.isServerConnected)
-                .opacity(sync.isServerConnected ? 1 : 0.55)
+                .disabled(!sync.isServerConfigured)
+                .opacity(sync.isServerConfigured ? 1 : 0.55)
             }
 
             HStack {
@@ -1592,7 +1592,7 @@ struct NotesSyncSettingsView: View {
         } footer: {
             Text(sync.isServerConnected
                  ? "Serveur connecté : la sauvegarde et la synchronisation se font dès la première connexion, puis uniquement quand les données changent. À chaque ouverture, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit »."
-                 : "Serveur non connecté : la synchronisation est grisée. Entre l'adresse et le code d'accès ci-dessus, puis appuie sur « Tester la connexion ».")
+                 : "Serveur non connecté : la synchronisation automatique est grisée. Entre l'adresse et le code d'accès ci-dessus, puis appuie sur « Tester la connexion » ou « Synchroniser avec le serveur maintenant ».")
         }
     }
 

@@ -254,6 +254,7 @@ final class NotesParentalServerSync: ObservableObject {
     private var timer: Timer?
     private var scheduleTask: Task<Void, Never>?
     private var isApplyingRemote = false
+    private var needsResync = false
 
     private init() {
         let d = UserDefaults.standard
@@ -313,6 +314,10 @@ final class NotesParentalServerSync: ObservableObject {
 
     func syncNow() {
         scheduleTask?.cancel()
+        if isSyncing {
+            needsResync = true
+            return
+        }
         Task { await syncOnce() }
     }
 
@@ -464,6 +469,7 @@ final class NotesParentalServerSync: ObservableObject {
 
     func disconnect() {
         scheduleTask?.cancel()
+        needsResync = false
         UserDefaults.standard.removeObject(forKey: Self.defaultsRole)
         UserDefaults.standard.removeObject(forKey: Self.defaultsURL)
         Self.keychainDelete(Self.keychainPassword)
@@ -584,10 +590,17 @@ final class NotesParentalServerSync: ObservableObject {
 
     func syncOnce() async {
         guard isConfigured, let base = NotesParentalHTTP.normalizedBase(serverURL), let currentRole = role else { return }
-        guard !isSyncing else { return }
+        if isSyncing {
+            needsResync = true
+            return
+        }
         isSyncing = true
         await performSync(base: base, role: currentRole)
         isSyncing = false
+        if needsResync {
+            needsResync = false
+            await syncOnce()
+        }
     }
 
     private func performSync(base: URL, role currentRole: String) async {

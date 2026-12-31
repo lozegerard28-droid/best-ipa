@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.6"
+    static let currentFeatureVersion = "3.10.7"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,14 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .green, title: "Sauvegarde dès la première connexion",
-                detail: "La sauvegarde et la synchronisation se font directement à la première connexion au serveur, puis uniquement quand les données changent. À chaque ouverture de l'app, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour."),
-        Feature(icon: "person.2.fill", color: .indigo, title: "Contrôle parental : serveur parent",
-                detail: "Nouvel onglet « Je suis parent » pour configurer le serveur parent et créer un mot de passe spécial, et onglet « Je suis enfant » pour connecter le téléphone de l'enfant. Les règles sont envoyées au téléphone enfant, qui transmet ses demandes et son activité ; le parent reçoit une notification locale et une alerte dans l'app, et peut accorder un bonus, mettre en pause ou verrouiller à distance."),
-        Feature(icon: "icloud.and.arrow.down.fill", color: .blue, title: "Téléchargements 100 % Cloudflare",
-                detail: "Les IPA des dernières versions uniquement, la source, les scripts du serveur et le guide d'installation sont hébergés directement sur Cloudflare, sans dépendance à GitHub."),
-        Feature(icon: "network", color: .purple, title: "Installation avec Cloudflare Tunnel",
-                detail: "Le script d'installation principal du serveur intègre l'option Cloudflare Tunnel (--cloudflare-tunnel), universelle pour tous les domaines et tous les utilisateurs : tunnel, DNS et vérification HTTPS automatiques.")
+        Feature(icon: "arrow.clockwise.circle.fill", color: .green, title: "Bouton « Synchroniser maintenant » réparé",
+                detail: "Le bouton « Synchroniser maintenant » fonctionne dès que le serveur est configuré, même si la connexion n'est pas encore confirmée ou si la sauvegarde automatique est désactivée. Il teste la connexion, lance la synchronisation immédiatement et affiche le résultat ou l'erreur. Une demande manuelle n'est plus perdue si un autre échange est en cours."),
+        Feature(icon: "arrow.triangle.2.circlepath", color: .blue, title: "Synchronisation manuelle fiabilisée",
+                detail: "Les deux boutons « Synchroniser maintenant » et « Synchroniser avec le serveur maintenant » restent actifs quand le serveur est configuré, affichent la progression et conservent la synchronisation forcée jusqu'à son exécution. Le bouton du serveur parental relance aussi un échange s'il est appuyé pendant une synchro en cours.")
     ]
 
     var body: some View {
