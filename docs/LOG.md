@@ -1532,3 +1532,16 @@ Agent: A
 - **CI** : run `52939593314` (macos-15-intel) réussi, IPA calcul'ette 4.6.22/84 (3113974 o, sha256 a9dad15925626a7967af22bcfa2840e496a215998796953954fdac83586c3846).
 - **Publication** : asset `calcul-ette-4.6.22.ipa` sur la release `loose-apps-v1` (id 977155726) ; `apps.json` (entrée 4.6.22/84, tête et version racine synchronisées), `apps-calcul-ette.json`, `apps-bridge.json`, `_worker.js` (route `/calcul-ette-4.6.22.ipa`) ; sites `anonymousdev-1` et `calcul-ette` ; E2E : source et pont en 4.6.22/84, IPA live identique (sha256), anciennes versions (4.6.21, 4.6.20, 4.6.19, 4.6.17) toujours servies.
 - **NON testé** : aucun iPhone ni Xcode dans la sandbox → la nouvelle interface incognito n'a pas été vue sur appareil. Vérifiés : compilation CI, structure de l'IPA, JSON, routes et E2E de distribution.
+
+
+## [2026-12-31 10:58 UTC] Agent B (Freebuff) — calcul'ette 4.6.23 (85) : incognito sans Réglages ni thème, interface peaufinée
+- **Demande propriétaire** : « En incognito, on enlève l'accès aux réglages et au changement de thème (auto, clair, sombre). Et améliore l'interface incognito et non incognito pour avoir qqch de VRAIMENT très propre. Fais aussi tous les petits upgrades majeurs auxquels tu penseras. »
+- **Code** (`lozegerard28-droid/calcul-ette`, commit `5f81703`) : version 4.6.23/85.
+  - Incognito : boutons Réglages et thème masqués dans l'en-tête d'Accueil (pile d'actions qui se replie), engrenage retiré de l'onglet Compte, `ThemeManager.mode` verrouillé en incognito, feuille Apparence refusée en incognito, Réglages refermés automatiquement (racine et sous-menus) si l'incognito s'active, écran de code sombre en incognito, textes de confirmation et note des Réglages mis à jour.
+  - Accueil : boutons d'en-tête en pastilles douces avec liseré, bouton « Quitter » violet en incognito, champ de recherche affiné (icône accentuée, liseré discret), titres de section avec trait d'accent, cartes arrondies 16 avec enfoncement au toucher, titres/métadonnées ajustés.
+  - Feuille « Apparence » entièrement redessinée : trois cartes Auto / Clair / Sombre avec aperçu (soleil, lune, demi-cercle), description, pastille de sélection à l'accent et haptique.
+  - Compte : cartes hors ligne et enregistrements arrondies et assorties au thème/incognito, segments violets en incognito, animation « Réduire les animations » respectée, haptique au changement d'onglet.
+  - Cartes `VideoCell`, `ProfileCell`, `PlaylistCell` : coins 16, bordures cohérentes, effet d'enfoncement, couleurs incognito (violet) ; `SearchViewController` : segments assortis.
+- **CI** : run `52951330536` (macos) récupéré, IPA calcul'ette 4.6.23/85 (3129303 o, sha256 9f99f0a12969ff6dfb08727f295558f7d04d55c8f22fca65a02a10b9658999d1).
+- **Publication** : asset `calcul-ette-4.6.23.ipa` sur la release `loose-apps-v1` ; `apps.json` (entrée 4.6.23/85, tête et version racine synchronisées), `apps-calcul-ette.json`, `apps-bridge.json`, `_worker.js` (route `/calcul-ette-4.6.23.ipa`) ; sites `anonymousdev-1` et `calcul-ette` ; E2E : source et pont en 4.6.23/85, IPA live identique (sha256), anciennes versions toujours servies.
+- **NON testé** : aucun iPhone ni Xcode dans la sandbox → l'interface et le verrouillage incognito n'ont pas été vus sur appareil. Vérifiés : compilation CI, structure de l'IPA, JSON, routes et E2E de distribution.
