@@ -7,6 +7,7 @@ tels quels sous <dataDir>/files/<clé> (clés de la forme « Documents/... »,
 « AppSupport/... », « Group/Documents/... »).
 
 Points d'entrée :
+  GET    /                      page web « Le serveur est actif »
   GET    /health                 état du serveur (sans code d'accès)
   GET    /api/manifest           liste des fichiers : { size, mtimeMs }
   GET    /api/file?path=<clé>    télécharge un fichier
@@ -53,6 +54,88 @@ SECURITY_HEADERS = (
     ("Referrer-Policy", "no-referrer"),
     ("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"),
 )
+HTML_SECURITY_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy",
+     "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
+)
+ROOT_PAGE = ("""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Le serveur est actif</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #111827;
+    background: radial-gradient(circle at 20% 10%, #e8f0ff 0%, #f5f6fb 45%, #eef1f8 100%);
+  }
+  .card {
+    display: flex; align-items: center; gap: 18px;
+    padding: 28px 36px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.82);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .dot {
+    position: relative; flex: 0 0 auto;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.16);
+  }
+  .dot::after {
+    content: ""; position: absolute; inset: -8px;
+    border: 2px solid rgba(34, 197, 94, 0.45);
+    border-radius: 50%;
+    animation: pulse 2.2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(0.5); opacity: 0.9; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 30px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  @media (prefers-color-scheme: dark) {
+    body {
+      color: #f8fafc;
+      background: radial-gradient(circle at 20% 10%, #172554 0%, #0b1220 50%, #060913 100%);
+    }
+    .card {
+      border-color: rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.72);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dot::after { animation: none; opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  <main class="card">
+    <span class="dot" aria-hidden="true"></span>
+    <h1>Le serveur est actif</h1>
+  </main>
+</body>
+</html>
+""").encode("utf-8")
 
 
 class InsufficientStorage(Exception):
@@ -499,12 +582,27 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     # --- Utilitaires ---
 
-    def _send_security_headers(self):
-        for name, value in SECURITY_HEADERS:
+    def _send_security_headers(self, headers=SECURITY_HEADERS):
+        for name, value in headers:
             self.send_header(name, value)
         self.send_header("Cache-Control", "no-store")
         if self.headers.get("X-Forwarded-Proto", "").lower() == "https":
             self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+    def _send_html(self, status, body, headers=HTML_SECURITY_HEADERS, close=False):
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self._send_security_headers(headers)
+            if close:
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            self.close_connection = True
 
     def _send_json(self, status, payload, extra_headers=None, close=False):
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -607,7 +705,7 @@ class SyncHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "service": SERVICE_NAME, "version": PROTOCOL_VERSION})
             return
         if path == "/":
-            self._send_json(200, {"service": SERVICE_NAME, "version": PROTOCOL_VERSION, "ok": True})
+            self._send_html(200, ROOT_PAGE)
             return
         if path == "/api/manifest":
             if not self._require_auth():
@@ -651,6 +749,9 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         path, query = self._query()
+        if path == "/":
+            self._send_html(200, ROOT_PAGE)
+            return
         if path == "/health":
             body = json.dumps({"ok": True, "service": SERVICE_NAME, "version": PROTOCOL_VERSION}).encode()
             self.send_response(200)
