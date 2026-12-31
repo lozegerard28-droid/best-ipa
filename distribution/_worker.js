@@ -217,6 +217,13 @@ const IPA_FILES = {
     "chunks": [
       "/cdn-chunks/purio-1.1.0/000.bin"
     ]
+  },
+  "/purio-1.2.0.ipa": {
+    "size": 4304654,
+    "filename": "purio-1.2.0.ipa",
+    "chunks": [
+      "/cdn-chunks/purio-1.2.0/000.bin"
+    ]
   }
 };
 
