@@ -1182,17 +1182,19 @@ jobs:
           names = z.namelist()
           info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("Version iOS 15 sans iCTRL".encode(), "Extensions incompatibles retirées pour iOS 15".encode()):
+          for marker in ("Contrôle parental".encode(), "Sauvegarde automatique".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.5 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Purge des sauvegardes corrigée".encode(), "Purge sans risque pendant une synchronisation".encode()):
               if forbidden in fw_binary:
                   raise SystemExit("NOUVEAUTÉS : entrée 3.10.4 encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
-          if info.get("CFBundleShortVersionString") != "3.10.5" or str(info.get("CFBundleVersion")) != "314":
+          ver = tuple(int(x) for x in str(info.get("CFBundleShortVersionString", "0")).split("."))
+          if ver < (3, 10, 5) or int(str(info.get("CFBundleVersion", "0"))) < 314:
               raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
           helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
           helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
-          if helper_info.get("CFBundleShortVersionString") != "3.10.5" or str(helper_info.get("CFBundleVersion")) != "314":
+          helper_ver = tuple(int(x) for x in str(helper_info.get("CFBundleShortVersionString", "0")).split("."))
+          if helper_ver < (3, 10, 5) or int(str(helper_info.get("CFBundleVersion", "0"))) < 314:
               raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
           if ios15:
               if info.get("MinimumOSVersion") != "15.0":
@@ -1269,7 +1271,30 @@ jobs:
               for present in ("Payload/LiveContainer.app/PlugIns/iCTRLUITests.xctest", "Payload/LiveContainer.app/PlugIns/ShareExtension.appex", "Payload/LiveContainer.app/PlugIns/LaunchAppExtension.appex"):
                   if present not in names and not any(n.startswith(present + "/") for n in names):
                       raise SystemExit("VARIANTE NORMALE : extension attendue absente : " + present)
-          print("guard 3.10.5 OK — version 3.10.5/314, variante iOS 15 sans iCTRL" if ios15 else "guard 3.10.5 OK — version 3.10.5/314")
+          print("guard 3.10.5 OK — version >= 3.10.5/314, variante iOS 15 sans iCTRL" if ios15 else "guard 3.10.5 OK — version >= 3.10.5/314")
+          PYEOF
+
+      - name: Guard — 3.10.6 (synchro 1re connexion + ouverture, serveur parent controle parental, telechargements Cloudflare uniquement, tunnel integre)
+        run: |
+          python3 - <<'PYEOF'
+          import plistlib, zipfile
+          ipa = "${{ matrix.ipa }}"
+          z = zipfile.ZipFile(ipa)
+          fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
+          for marker in ("Sauvegarde dès la première connexion".encode(), "Contrôle parental : serveur parent".encode(), "Téléchargements 100 % Cloudflare".encode(), "Installation avec Cloudflare Tunnel".encode(), "Je suis parent".encode(), "Je suis enfant".encode(), "Créer le mot de passe spécial et connecter".encode(), "Connecter ce téléphone au serveur parent".encode(), "https://anonymousdev-1.pages.dev/server/install-notes-sync.sh".encode(), "X-Notes-Parent-Password".encode(), "/api/parent/state".encode(), "/api/parent/setup".encode(), "Le serveur parent n'a pas encore de mot de passe spécial".encode(), "Accorder +15 min".encode(), "Synchroniser maintenant".encode()):
+              if marker not in fw_binary:
+                  raise SystemExit("MARQUEUR 3.10.6 absent du framework : " + marker.decode("utf-8", "replace"))
+          for forbidden in ("Version iOS 15 sans iCTRL".encode(), "Extensions incompatibles retirées pour iOS 15".encode(), "Trust les applications iOS 15.0".encode()):
+              if forbidden in fw_binary:
+                  raise SystemExit("NOUVEAUTÉS : entrée 3.10.5 encore présente dans le framework : " + forbidden.decode("utf-8", "replace"))
+          info = plistlib.loads(z.read("Payload/LiveContainer.app/Info.plist"))
+          if info.get("CFBundleShortVersionString") != "3.10.6" or str(info.get("CFBundleVersion")) != "315":
+              raise SystemExit("VERSION inattendue : " + str(info.get("CFBundleShortVersionString")) + "/" + str(info.get("CFBundleVersion")))
+          helper_dir = "Payload/LiveContainer.app/PlugIns/JITHelper.appex/"
+          helper_info = plistlib.loads(z.read(helper_dir + "Info.plist"))
+          if helper_info.get("CFBundleShortVersionString") != "3.10.6" or str(helper_info.get("CFBundleVersion")) != "315":
+              raise SystemExit("JITHelper VERSION inattendue : " + str(helper_info.get("CFBundleShortVersionString")) + "/" + str(helper_info.get("CFBundleVersion")))
+          print("guard 3.10.6 OK — version 3.10.6/315, serveur parent, Cloudflare uniquement, tunnel integre")
           PYEOF
 
       - name: Upload Artifact

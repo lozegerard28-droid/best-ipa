@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.5"
+    static let currentFeatureVersion = "3.10.6"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,14 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "iphone", color: .blue, title: "Version iOS 15 sans iCTRL",
-                detail: "Une version de Note's pour iOS 15 est publiée : elle n'embarque pas le moteur iCTRL (extension XCUITest incompatible avec iOS 15). Le contrôle à distance iCTRL et ses macros ne sont pas présents dans cette version ; les autres Note's gardent iCTRL."),
-        Feature(icon: "wrench.and.screwdriver.fill", color: .purple, title: "Extensions incompatibles retirées pour iOS 15",
-                detail: "Dans la version iOS 15, le module iCTRL, son runner, ShareExtension et LaunchAppExtension (iOS 16 minimum) ainsi que les bibliothèques Android compilées pour iOS 15.5 sont retirés : l'IPA ne contient plus que des binaires et extensions compatibles iOS 15.0.")
+        Feature(icon: "arrow.triangle.2.circlepath.circle.fill", color: .green, title: "Sauvegarde dès la première connexion",
+                detail: "La sauvegarde et la synchronisation se font directement à la première connexion au serveur, puis uniquement quand les données changent. À chaque ouverture de l'app, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour."),
+        Feature(icon: "person.2.fill", color: .indigo, title: "Contrôle parental : serveur parent",
+                detail: "Nouvel onglet « Je suis parent » pour configurer le serveur parent et créer un mot de passe spécial, et onglet « Je suis enfant » pour connecter le téléphone de l'enfant. Les règles sont envoyées au téléphone enfant, qui transmet ses demandes et son activité ; le parent reçoit une notification locale et une alerte dans l'app, et peut accorder un bonus, mettre en pause ou verrouiller à distance."),
+        Feature(icon: "icloud.and.arrow.down.fill", color: .blue, title: "Téléchargements 100 % Cloudflare",
+                detail: "Les IPA des dernières versions uniquement, la source, les scripts du serveur et le guide d'installation sont hébergés directement sur Cloudflare, sans dépendance à GitHub."),
+        Feature(icon: "network", color: .purple, title: "Installation avec Cloudflare Tunnel",
+                detail: "Le script d'installation principal du serveur intègre l'option Cloudflare Tunnel (--cloudflare-tunnel), universelle pour tous les domaines et tous les utilisateurs : tunnel, DNS et vérification HTTPS automatiques.")
     ]
 
     var body: some View {

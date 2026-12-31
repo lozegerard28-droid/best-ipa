@@ -240,6 +240,7 @@ final class NotesParentalControlManager: ObservableObject {
     @Published var pendingAuthRequest: NotesParentalAuthRequest? = nil
 
     private var timer: Timer?
+    private var isApplyingRemoteRules = false
     private var activeSession: (bundleID: String, name: String, startedAt: Date)?
     private let dayFormatter: DateFormatter
     private let stateDirectory: URL
@@ -387,6 +388,37 @@ final class NotesParentalControlManager: ObservableObject {
             NSLog("[NotesParental] save failed: \(error)")
         }
         NotesAutoBackupManager.shared.noteDataChanged("parental")
+        if !isApplyingRemoteRules {
+            NotesParentalServerSync.shared.noteStateChanged()
+        }
+    }
+
+    // MARK: - Règles reçues du serveur parent
+
+    /// Applique les règles venues du téléphone parent sans toucher au code parent,
+    /// à l'usage, aux bonus, aux pauses, aux demandes ni à l'historique local.
+    func applyRemoteRules(_ rules: NotesParentalRulesSnapshot) {
+        isApplyingRemoteRules = true
+        state.isEnabled = rules.isEnabled
+        state.dailyQuotaMinutes = rules.dailyQuotaMinutes
+        state.weekendQuotaEnabled = rules.weekendQuotaEnabled
+        state.weekendQuotaMinutes = rules.weekendQuotaMinutes
+        state.bedtimeEnabled = rules.bedtimeEnabled
+        state.bedtimeStart = rules.bedtimeStart
+        state.bedtimeEnd = rules.bedtimeEnd
+        state.scheduleEnabled = rules.scheduleEnabled
+        state.dayRules = rules.dayRules
+        state.appRules = rules.appRules
+        state.appNames = rules.appNames
+        state.allowExtraTimeRequests = rules.allowExtraTimeRequests
+        state.requirePINToInstall = rules.requirePINToInstall
+        state.requirePINToDelete = rules.requirePINToDelete
+        state.requirePINToChangeSettings = rules.requirePINToChangeSettings
+        state.requirePINToImportData = rules.requirePINToImportData
+        log(kind: "settings", title: "Règles mises à jour depuis le serveur parent")
+        save()
+        isApplyingRemoteRules = false
+        now = Date()
     }
 
     // MARK: Aides date / heures

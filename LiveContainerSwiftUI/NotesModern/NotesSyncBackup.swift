@@ -209,10 +209,13 @@ final class NotesAutoBackupManager: ObservableObject {
         startWatchers()
         startTimer()
         if isServerConfigured {
+            // Connexion puis vérification du dossier de données à l'ouverture.
             checkServerConnection()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
-            self?.noteDataChanged("démarrage")
+        } else {
+            syncQueue.async { [weak self] in
+                guard let self else { return }
+                self.lastKnownLocal = Self.scanLocalRoots()
+            }
         }
     }
 
@@ -228,10 +231,18 @@ final class NotesAutoBackupManager: ObservableObject {
     func handleScenePhase(_ phase: ScenePhase) {
         switch phase {
         case .active:
-            noteDataChanged("retour au premier plan")
-            checkForChanges()
+            // À chaque ouverture de l'app : vérifie si le dossier de données est
+            // à jour avec le serveur ; ne fait rien s'il l'est, sinon se met à jour.
+            if isServerConfigured {
+                if isServerConnectedCached() {
+                    verifyServerUpToDate(reason: "ouverture")
+                } else if serverState != .checking {
+                    checkServerConnection()
+                }
+            }
         case .background:
-            if enabledNow {
+            // En arrière-plan : n'envoie que s'il y a des modifications en attente.
+            if enabledNow && isServerConnectedCached() && pendingChanges {
                 syncNow()
             }
         default:
@@ -303,8 +314,10 @@ final class NotesAutoBackupManager: ObservableObject {
             setServerConnectedCache(false)
             return
         }
+        // La première connexion réussie déclenche immédiatement la sauvegarde
+        // et la synchronisation (vérification puis envoi/réception des différences).
+        pendingChanges = true
         checkServerConnection()
-        noteDataChanged("configuration du serveur")
     }
 
     func setServerAutoSync(_ enabled: Bool) {
@@ -361,7 +374,6 @@ final class NotesAutoBackupManager: ObservableObject {
             switch manifest.status {
             case 200:
                 self.finishServerCheck(.connected, detail: "Connecté", normalized: normalized)
-                self.noteDataChanged("serveur connecté")
             case 401, 403:
                 let detail = token.isEmpty ? "Entre le code d'accès du serveur." : "Code d'accès refusé."
                 self.finishServerCheck(.notAuthorized, detail: detail, normalized: nil)
@@ -381,7 +393,59 @@ final class NotesAutoBackupManager: ObservableObject {
                 self.serverURL = normalized
                 UserDefaults.standard.set(normalized, forKey: Self.keyServerURL)
             }
+            if state == .connected {
+                // Première connexion : sauvegarde + synchro tout de suite.
+                // Ouverture suivante : vérifie d'abord si le dossier est à jour.
+                self.verifyServerUpToDate(reason: "connexion")
+            }
         }
+    }
+
+    /// Vérifie le serveur sans rien transférer si le dossier local est déjà à jour.
+    /// S'il manque quelque chose (première connexion, modification locale ou
+    /// distante), lance la sauvegarde et la synchronisation des différences.
+    func verifyServerUpToDate(reason: String = "ouverture") {
+        guard enabledNow else { return }
+        DispatchQueue.main.async { [weak self] in self?.debounceWork?.cancel() }
+        syncQueue.async { [weak self] in
+            guard let self, !self.isRunningSync, self.enabledNow else { return }
+            let urlString = UserDefaults.standard.string(forKey: Self.keyServerURL) ?? ""
+            let token = Self.storedServerToken()
+            guard let base = Self.normalizedServerBase(urlString), !token.isEmpty else { return }
+            let local = Self.scanLocalRoots()
+            if self.isServerDataUpToDate(base: base, token: token, local: local) {
+                self.lastKnownLocal = local
+                self.lastErrorText = nil
+                DispatchQueue.main.async { [weak self] in
+                    self?.pendingChanges = false
+                    self?.lastError = nil
+                }
+                _ = reason
+                return
+            }
+            self.forceServerRequested = true
+            self.enqueueSync(reason: reason)
+        }
+    }
+
+    /// Compare le manifeste local, les fichiers locaux et le manifeste du serveur.
+    /// Aucun fichier n'est envoyé ni reçu pendant cette vérification.
+    private func isServerDataUpToDate(base: URL, token: String, local: [String: NotesSyncStamp]) -> Bool {
+        let manifestURL = stateDir.appendingPathComponent("server-manifest.json")
+        guard let manifest = loadManifest(manifestURL) else { return false }
+        if manifest.local != local { return false }
+        let res = serverHTTP(method: "GET", base: base, path: "/api/manifest", query: [], token: token, timeout: 30)
+        if res.error != nil { return false }
+        guard res.status == 200, let data = res.data,
+              let decoded = try? JSONDecoder().decode(NotesServerManifestResponse.self, from: data) else { return false }
+        var remote: [String: NotesSyncStamp] = [:]
+        for (key, stamp) in decoded.files {
+            if Self.isExcludedKey(key) { continue }
+            guard Self.localURL(forKey: key) != nil else { continue }
+            remote[key] = NotesSyncStamp(size: stamp.size, mtimeMs: stamp.mtimeMs)
+        }
+        if manifest.remote != remote { return false }
+        return Set(local.keys) == Set(remote.keys) && Set(manifest.local.keys) == Set(manifest.remote.keys)
     }
 
     /// Synchronisation immédiate avec le serveur (bouton « Synchroniser avec le serveur »).
@@ -502,9 +566,14 @@ final class NotesAutoBackupManager: ObservableObject {
     func checkForChanges() {
         guard enabledNow, !isRunningSync else { return }
         syncQueue.async { [weak self] in
-            guard let self, !self.isRunningSync, self.enabledNow, self.isServerConnectedCached() else { return }
+            guard let self, !self.isRunningSync, self.enabledNow else { return }
             let local = Self.scanLocalRoots()
             if let last = self.lastKnownLocal, last == local { return }
+            if !self.isServerConnectedCached() {
+                self.lastKnownLocal = local
+                return
+            }
+            DispatchQueue.main.async { [weak self] in self?.pendingChanges = true }
             self.scheduleSync(reason: "surveillance", delay: 0.5)
         }
     }
@@ -584,7 +653,7 @@ final class NotesAutoBackupManager: ObservableObject {
                 queue: watchQueue
             )
             source.setEventHandler { [weak self] in
-                self?.noteDataChanged("modification du dossier")
+                self?.checkForChanges()
             }
             source.setCancelHandler {
                 close(fd)

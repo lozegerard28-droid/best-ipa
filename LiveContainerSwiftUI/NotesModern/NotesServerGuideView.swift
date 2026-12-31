@@ -37,13 +37,14 @@ struct NotesServerGuideView: View {
         }
     }
 
-    /// Script d'installation en une commande, publié dans le dépôt du projet.
-    static let installerURL = "https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh"
+    /// Script d'installation en une commande, hébergé directement sur Cloudflare.
+    static let installerURL = "https://anonymousdev-1.pages.dev/server/install-notes-sync.sh"
 
     @State private var mode: InstallMode = .automatic
     @State private var domain: String = ""
     @State private var email: String = ""
     @State private var httpsEnabled: Bool = true
+    @State private var cloudflareTunnel: Bool = false
     @State private var port: String = "8787"
     @State private var token: String = NotesServerGuideView.makeToken()
     @State private var copied = false
@@ -66,7 +67,7 @@ struct NotesServerGuideView: View {
     }
 
     private var usesHTTPS: Bool {
-        !trimmedDomain.isEmpty && httpsEnabled
+        !trimmedDomain.isEmpty && (httpsEnabled || cloudflareTunnel)
     }
 
     private var validationMessage: String? {
@@ -79,7 +80,7 @@ struct NotesServerGuideView: View {
             }
             if let value = Int(trimmedPort), value >= 1, value <= 65535 {
                 // Port valide.
-            } else if !(!trimmedDomain.isEmpty && httpsEnabled) {
+            } else if !(!trimmedDomain.isEmpty && (httpsEnabled || cloudflareTunnel)) {
                 return "Port invalide. Choisis un nombre entre 1 et 65535."
             }
             if trimmedToken.isEmpty {
@@ -102,7 +103,10 @@ struct NotesServerGuideView: View {
             if trimmedPort != "8787" { parts.append("--port \(trimmedPort)") }
         } else {
             parts.append("--domain \(trimmedDomain)")
-            if httpsEnabled {
+            if cloudflareTunnel {
+                parts.append("--cloudflare-tunnel")
+                if trimmedPort != "8787" { parts.append("--port \(trimmedPort)") }
+            } else if httpsEnabled {
                 parts.append("--https")
                 if !trimmedEmail.isEmpty { parts.append("--email \(trimmedEmail)") }
             } else {
@@ -190,8 +194,8 @@ struct NotesServerGuideView: View {
             cardTitle(icon: "checklist", color: .green, title: "Ce qu'il faut")
             bullet("Un serveur Linux avec un accès administrateur (sudo).")
             bullet("Fortement conseillé : un nom de domaine (ex. sync.exemple.com) qui pointe vers l'adresse IP du serveur, pour activer HTTPS automatiquement.")
-            bullet("Ports 80 et 443 ouverts sur le serveur et le routeur pour HTTPS. Sans domaine, le serveur utilise HTTP sur le port \(trimmedPort.isEmpty ? "8787" : trimmedPort) : à réserver à ton réseau local.")
-            Text("Le script installe Python et le serveur, crée un utilisateur système dédié et un service isolé qui redémarre tout seul, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) quand un domaine est donné, puis affiche l'adresse et le code d'accès.")
+            bullet("Ports 80 et 443 ouverts sur le serveur et le routeur pour HTTPS avec Let's Encrypt. Avec Cloudflare Tunnel, aucun port entrant n'est nécessaire. Sans domaine, le serveur utilise HTTP sur le port \(trimmedPort.isEmpty ? "8787" : trimmedPort) : à réserver à ton réseau local.")
+            Text("Le script installe Python et le serveur, crée un utilisateur système dédié et un service isolé qui redémarre tout seul, active HTTPS avec un certificat gratuit Let's Encrypt (Caddy) ou avec Cloudflare Tunnel quand un domaine est donné, puis affiche l'adresse et le code d'accès.")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -214,7 +218,7 @@ struct NotesServerGuideView: View {
             .pickerStyle(.segmented)
 
             if mode == .interactive {
-                Text("Le script pose toutes les questions une par une : nom de domaine, e-mail, activation de HTTPS, port et code d'accès. Réponds simplement dans le terminal.")
+                Text("Le script pose toutes les questions une par une : nom de domaine, mode HTTPS (Let's Encrypt ou Cloudflare Tunnel), e-mail, port et code d'accès. Réponds simplement dans le terminal.")
                     .font(.system(size: 13))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -230,26 +234,44 @@ struct NotesServerGuideView: View {
                     .foregroundColor(.secondary)
 
                 if !trimmedDomain.isEmpty {
-                    Toggle(isOn: $httpsEnabled) {
+                    Toggle(isOn: $cloudflareTunnel) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Activer HTTPS")
+                            Text("Cloudflare Tunnel")
                                 .font(.system(size: 15, weight: .semibold))
-                            Text(usesHTTPS ? "Certificat gratuit Let's Encrypt automatique" : "Connexion HTTP non chiffrée")
+                            Text(cloudflareTunnel ? "HTTPS Cloudflare automatique, sans port à ouvrir ni certificat" : "Désactivé : HTTPS par Let's Encrypt (Caddy) ou HTTP")
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
                         }
                     }
                     .tint(NotesPalette.accent)
 
-                    if httpsEnabled {
-                        fieldRow(icon: "envelope", title: "E-mail (facultatif)", placeholder: "moi@exemple.com", text: $email, keyboard: .emailAddress)
-                        Text("Sert seulement à Let's Encrypt pour prévenir si le certificat expire.")
+                    if cloudflareTunnel {
+                        Text("Le domaine doit être géré par Cloudflare. Le script installe cloudflared, ouvre une page d'autorisation Cloudflare dans le navigateur, crée le tunnel et pointe le domaine automatiquement.")
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Toggle(isOn: $httpsEnabled) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Activer HTTPS")
+                                    .font(.system(size: 15, weight: .semibold))
+                                Text(usesHTTPS ? "Certificat gratuit Let's Encrypt automatique" : "Connexion HTTP non chiffrée")
+                                    .font(.system(size: 12))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .tint(NotesPalette.accent)
+
+                        if httpsEnabled {
+                            fieldRow(icon: "envelope", title: "E-mail (facultatif)", placeholder: "moi@exemple.com", text: $email, keyboard: .emailAddress)
+                            Text("Sert seulement à Let's Encrypt pour prévenir si le certificat expire.")
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+                        }
                     }
                 }
 
-                if trimmedDomain.isEmpty || !httpsEnabled {
+                if trimmedDomain.isEmpty || (!httpsEnabled && !cloudflareTunnel) || cloudflareTunnel {
                     fieldRow(icon: "number", title: "Port", placeholder: "8787", text: $port, keyboard: .numberPad)
                 }
 
@@ -378,7 +400,7 @@ struct NotesServerGuideView: View {
             cardTitle(icon: "checkmark.seal.fill", color: .blue, title: "Après l'installation")
             bullet("Le script affiche l'adresse du serveur (https://\(trimmedDomain.isEmpty ? "ton-domaine" : trimmedDomain) ou http://IP:port) et le code d'accès.")
             bullet("Reviens dans Réglages › Sauvegarde, serveur & stockage, ouvre « Connexion & synchronisation », entre cette adresse et ce code, puis appuie sur « Tester la connexion ».")
-            bullet("Une fois connecté, la sauvegarde sort du gris et la synchronisation s'active : chaque modification est envoyée, et les fichiers des autres appareils sont récupérés.")
+            bullet("Une fois connecté, la sauvegarde et la synchronisation se font immédiatement, puis uniquement quand les données changent ; à chaque ouverture, Note's vérifie si le dossier de données est à jour et ne fait rien s'il l'est.")
             bullet("Le serveur redémarre tout seul et se relance automatiquement avec la machine : aucun entretien n'est nécessaire.")
         }
         .padding(16)

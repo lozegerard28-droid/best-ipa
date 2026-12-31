@@ -153,6 +153,7 @@ struct LCTabView: View {
             checkPrivateContainerBookmark()
             parental.start()
             NotesAutoBackupManager.shared.start()
+            NotesParentalServerSync.shared.start()
         }
         .onChange(of: security.appearanceMode) { _ in
             security.applyAppearanceToAllWindows()
@@ -172,6 +173,7 @@ struct LCTabView: View {
             security.handleScenePhase(newPhase)
             parental.handleScenePhase(newPhase)
             NotesAutoBackupManager.shared.handleScenePhase(newPhase)
+            NotesParentalServerSync.shared.handleScenePhase(newPhase)
         }
         .onReceive(pub) { out in
             if let scene1 = sceneDelegate.window?.windowScene,

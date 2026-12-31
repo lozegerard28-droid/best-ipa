@@ -14,8 +14,13 @@ Points d'entrée :
   PUT    /api/file?path=<clé>    envoie un fichier (corps brut)
   DELETE /api/file?path=<clé>    supprime un fichier
 
-Toutes les routes /api/* exigent « Authorization: Bearer <code> » ou
-« X-Notes-Token: <code> ».
+Serveur parent (contrôle parental, indépendant des fichiers synchronisés) :
+  POST   /api/parent/setup       configure le mot de passe spécial (code d'accès principal requis)
+  GET    /api/parent/state       lit l'état parental partagé (en-tête X-Notes-Parent-Password)
+  PUT    /api/parent/state       remplace l'état parental partagé (même en-tête)
+
+Les routes /api/manifest et /api/file (et /api/parent/setup) exigent
+« Authorization: Bearer <code> » ou « X-Notes-Token: <code> ».
 
 Durcissement : en-têtes de sécurité, limitation des essais de code par IP,
 taille maximale par fichier, réserve d'espace disque, permissions privées
@@ -26,10 +31,12 @@ config.json à la racine, les fichiers synchronisés dans data/.
 """
 
 import argparse
+import hashlib
 import hmac
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
 import sys
@@ -44,6 +51,9 @@ PROTOCOL_VERSION = 1
 CHUNK_SIZE = 1024 * 1024
 MAX_KEY_LENGTH = 1024
 MAX_FILE_BYTES = 8 * 1024 * 1024 * 1024   # 8 Gio par fichier
+MAX_PARENT_BYTES = 4 * 1024 * 1024        # 4 Mio pour l'état du contrôle parental
+PARENT_PASSWORD_RE = re.compile(r"^[A-Za-z0-9_-]{12,128}$")
+PARENT_PBKDF2_ITERATIONS = 120000
 MIN_FREE_BYTES = 256 * 1024 * 1024        # réserve d'espace disque
 AUTH_FAILURE_LIMIT = 10                   # essais ratés autorisés…
 AUTH_FAILURE_WINDOW = 60.0                # …par fenêtre de 60 secondes
@@ -558,6 +568,74 @@ class AuthLimiter:
             self.locked_until.pop(ip, None)
 
 
+class ParentalStore:
+    """Espace du serveur parent : mot de passe spécial (haché) et état JSON.
+
+    Stocké sous <dataDir>/parent/, séparé des fichiers synchronisés et de leur
+    index. Le mot de passe spécial n'est jamais écrit en clair.
+    """
+
+    def __init__(self, data_dir):
+        self.dir = os.path.join(os.path.abspath(data_dir), "parent")
+        self.auth_path = os.path.join(self.dir, "auth.json")
+        self.state_path = os.path.join(self.dir, "state.json")
+        self.lock = threading.RLock()
+        os.makedirs(self.dir, exist_ok=True)
+
+    def _write_atomic(self, path, data):
+        tmp = path + ".tmp-%d-%d" % (os.getpid(), threading.get_ident())
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+
+    def configured(self):
+        return os.path.isfile(self.auth_path)
+
+    def set_password(self, password):
+        salt = secrets.token_bytes(16)
+        iterations = PARENT_PBKDF2_ITERATIONS
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+        payload = {"version": 1, "iterations": iterations, "salt": salt.hex(), "hash": digest.hex()}
+        with self.lock:
+            self._write_atomic(self.auth_path, json.dumps(payload).encode("utf-8"))
+
+    def verify_password(self, password):
+        with self.lock:
+            try:
+                with open(self.auth_path, "r", encoding="utf-8") as f:
+                    auth = json.load(f)
+                salt = bytes.fromhex(auth["salt"])
+                iterations = int(auth["iterations"])
+                expected = bytes.fromhex(auth["hash"])
+            except Exception:
+                return False
+        if iterations < 10000 or iterations > 2000000 or len(expected) != 32:
+            return False
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+        return hmac.compare_digest(actual, expected)
+
+    def get_state(self):
+        with self.lock:
+            try:
+                with open(self.state_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except FileNotFoundError:
+                return None
+            except Exception:
+                return None
+
+    def set_state(self, state):
+        data = json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        with self.lock:
+            self._write_atomic(self.state_path, data)
+
+
 class SyncHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -567,6 +645,8 @@ class SyncHTTPServer(ThreadingHTTPServer):
         self.store = store
         self.token = token
         self.limiter = AuthLimiter()
+        self.parental = ParentalStore(store.data_dir)
+        self.parentLimiter = AuthLimiter()
         super().__init__(address, handler)
 
 
@@ -679,6 +759,60 @@ class SyncHandler(BaseHTTPRequestHandler):
         self._send_error_json(401, "unauthorized", close=close)
         return False
 
+    def _parent_password(self):
+        return self.headers.get("X-Notes-Parent-Password", "").strip()
+
+    def _require_parent_auth(self):
+        if not self.server.parental.configured():
+            self._send_error_json(404, "parent server not configured")
+            return False
+        ip = self._client_ip()
+        limiter = self.server.parentLimiter
+        retry = limiter.retry_after(ip)
+        close = self.command in ("PUT", "POST", "PATCH")
+        if retry > 0:
+            log_event("trop d'essais parentaux depuis %s — nouveau essai dans %ds" % (ip, retry))
+            self._send_json(429, {"ok": False, "error": "too many attempts"},
+                            extra_headers={"Retry-After": str(retry)}, close=close)
+            return False
+        supplied = self._parent_password()
+        if supplied and self.server.parental.verify_password(supplied):
+            limiter.record_success(ip)
+            return True
+        locked = limiter.record_failure(ip)
+        log_event("mot de passe spécial refusé depuis %s%s" % (
+            ip, " — essais bloqués temporairement" if locked else ""))
+        time.sleep(AUTH_FAILURE_DELAY)
+        self._send_error_json(401, "unauthorized", close=close)
+        return False
+
+    def _read_json_body(self, max_bytes):
+        length_header = self.headers.get("Content-Length")
+        if length_header is None:
+            self._send_error_json(411, "length required", close=True)
+            return None
+        try:
+            length = int(length_header)
+        except Exception:
+            self._send_error_json(400, "invalid length", close=True)
+            return None
+        if length < 0 or length > max_bytes:
+            self._send_json(413, {"ok": False, "error": "payload too large"}, close=True)
+            return None
+        data = self.rfile.read(length)
+        if len(data) != length:
+            self._send_error_json(400, "incomplete body", close=True)
+            return None
+        try:
+            obj = json.loads(data.decode("utf-8"))
+        except Exception:
+            self._send_error_json(400, "invalid json", close=True)
+            return None
+        if not isinstance(obj, dict):
+            self._send_error_json(400, "invalid json", close=True)
+            return None
+        return obj
+
     def _query(self):
         try:
             parsed = urlsplit(self.path)
@@ -712,6 +846,11 @@ class SyncHandler(BaseHTTPRequestHandler):
                 return
             files = self.server.store.manifest()
             self._send_json(200, {"version": PROTOCOL_VERSION, "files": files})
+            return
+        if path == "/api/parent/state":
+            if not self._require_parent_auth():
+                return
+            self._send_json(200, {"ok": True, "state": self.server.parental.get_state()})
             return
         if path == "/api/file":
             if not self._require_auth():
@@ -764,6 +903,19 @@ class SyncHandler(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         path, query = self._query()
+        if path == "/api/parent/state":
+            if not self._require_parent_auth():
+                return
+            obj = self._read_json_body(MAX_PARENT_BYTES)
+            if obj is None:
+                return
+            try:
+                self.server.parental.set_state(obj)
+            except Exception:
+                self._send_error_json(500, "write failed", close=True)
+                return
+            self._send_json(200, {"ok": True})
+            return
         if path != "/api/file":
             self._send_error_json(404, "not found")
             return
@@ -829,16 +981,35 @@ class SyncHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def do_POST(self):
+        path, _ = self._query()
+        if path == "/api/parent/setup":
+            if not self._require_auth():
+                return
+            obj = self._read_json_body(4096)
+            if obj is None:
+                return
+            password = obj.get("password")
+            if not isinstance(password, str) or not PARENT_PASSWORD_RE.match(password):
+                self._send_error_json(400, "invalid parent password", close=True)
+                return
+            try:
+                self.server.parental.set_password(password)
+            except Exception:
+                self._send_error_json(500, "write failed", close=True)
+                return
+            log_event("mot de passe spécial du serveur parent configuré")
+            self._send_json(200, {"ok": True, "configured": True}, close=True)
+            return
         self._send_json(405, {"ok": False, "error": "method not allowed"},
-                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE, POST"}, close=True)
 
     def do_PATCH(self):
         self._send_json(405, {"ok": False, "error": "method not allowed"},
-                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE, POST"}, close=True)
 
     def do_OPTIONS(self):
         self._send_json(405, {"ok": False, "error": "method not allowed"},
-                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE"}, close=True)
+                        extra_headers={"Allow": "GET, HEAD, PUT, DELETE, POST"}, close=True)
 
 
 def main():

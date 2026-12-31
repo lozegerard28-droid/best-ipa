@@ -448,7 +448,7 @@ struct NotesParentalRequestSheet: View {
                             .frame(maxWidth: .infinity)
                     }
                 } footer: {
-                    Text("La demande reste sur cet iPhone. Un parent doit saisir le code parent pour l'accepter. Rien n'est envoyé sur Internet.")
+                    Text("Un parent doit accepter la demande. Sans serveur parent, elle reste sur cet iPhone ; si ce téléphone est connecté au serveur parent, la demande est envoyée au téléphone parent.")
                 }
             }
             .navigationTitle("Demander du temps")
@@ -543,6 +543,7 @@ struct NotesParentalControlView: View {
     @State private var showResetConfirm = false
     @State private var pendingActionPIN: PendingParentalAction? = nil
     @State private var errorText: String? = nil
+    @State private var selectedTab: Int = 0
 
     private enum PendingParentalAction: Identifiable {
         case approveRequest
@@ -561,15 +562,31 @@ struct NotesParentalControlView: View {
 
     var body: some View {
         List {
-            statusSection
-            pinSection
-            quotaSection
-            scheduleSection
-            bedtimeSection
-            appsSection
-            protectionsSection
-            pauseSection
-            dangerSection
+            Section {
+                Picker("Contrôle parental", selection: $selectedTab) {
+                    Text("Réglages").tag(0)
+                    Text("Je suis parent").tag(1)
+                    Text("Je suis enfant").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
+            }
+            if selectedTab == 0 {
+                statusSection
+                pinSection
+                quotaSection
+                scheduleSection
+                bedtimeSection
+                appsSection
+                protectionsSection
+                pauseSection
+                dangerSection
+            } else if selectedTab == 1 {
+                NotesParentalParentServerSections()
+            } else {
+                NotesParentalChildServerSections()
+            }
         }
         .listStyle(.insetGrouped)
         .notesGlassSettingsPage()
@@ -719,7 +736,7 @@ struct NotesParentalControlView: View {
         } header: {
             Text("Contrôle parental")
         } footer: {
-            Text("Le contrôle parental est 100 % local : il agit sur Note's et les apps lancées dans Note's. Aucune donnée n'est envoyée sur Internet. Les règles horaires s'appliquent à l'ouverture de Note's et pendant que Note's est ouvert.")
+            Text("Le contrôle parental agit sur Note's et les apps lancées dans Note's. Les règles horaires s'appliquent à l'ouverture de Note's et pendant que Note's est ouvert. Sans serveur parent, rien n'est envoyé sur Internet ; avec « Je suis parent » ou « Je suis enfant », seules les règles et l'activité du contrôle parental passent par ton serveur parent.")
         }
     }
 

@@ -333,7 +333,7 @@ struct NotesSecuritySettingsView: View {
             } header: {
                 Text("Contrôle parental")
             } footer: {
-                Text("Apps bloquées, limite de temps par app et par jour, plages horaires, heure du coucher, quota quotidien, pauses et demandes de temps supplémentaire. Tout reste sur cet iPhone.")
+                Text("Apps bloquées, limite de temps par app et par jour, plages horaires, heure du coucher, quota quotidien, pauses et demandes de temps supplémentaire. Sans serveur parent, tout reste sur cet iPhone ; les onglets « Je suis parent » et « Je suis enfant » permettent de synchroniser les règles et demandes avec le téléphone parent.")
             }
 
             Section {
@@ -1317,7 +1317,7 @@ struct NotesBackupSettingsView: View {
             Text("Sauvegarde automatique")
         } footer: {
             Text(sync.isServerConnected
-                 ? "Chaque modification (app installée ou supprimée, données d'une app, note locale, tweak, fond d'écran, réglage) est envoyée à ton serveur Note's ; la copie locale « Sauvegardes › Synchronisation » suit en miroir pour Fichiers."
+                 ? "La sauvegarde et la synchronisation se font dès la première connexion, puis uniquement quand les données changent. À chaque ouverture, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour. La copie locale « Sauvegardes › Synchronisation » suit en miroir pour Fichiers."
                  : "Sauvegarde grisée : elle passe uniquement par le serveur Note's. Connecte le serveur dans « Connexion & synchronisation » pour l'activer ; la synchronisation iCloud par dossier partagé n'est plus utilisée.")
         }
         .disabled(!sync.isServerConnected)
@@ -1591,7 +1591,7 @@ struct NotesSyncSettingsView: View {
             Text("Synchronisation serveur")
         } footer: {
             Text(sync.isServerConnected
-                 ? "Serveur connecté : chaque modification est envoyée automatiquement et les fichiers des autres appareils sont récupérés. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit »."
+                 ? "Serveur connecté : la sauvegarde et la synchronisation se font dès la première connexion, puis uniquement quand les données changent. À chaque ouverture, Note's vérifie si le dossier de données est à jour : si c'est le cas, il ne fait rien ; sinon, il se met à jour. En cas de modification des deux côtés, la version la plus récente gagne et l'autre est conservée dans un fichier « conflit »."
                  : "Serveur non connecté : la synchronisation est grisée. Entre l'adresse et le code d'accès ci-dessus, puis appuie sur « Tester la connexion ».")
         }
     }

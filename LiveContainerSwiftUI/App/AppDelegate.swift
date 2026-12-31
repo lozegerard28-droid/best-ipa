@@ -33,6 +33,7 @@ import Intents
         Task { @MainActor in
             NotesParentalControlManager.shared.start()
             NotesAutoBackupManager.shared.start()
+            NotesParentalServerSync.shared.start()
         }
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
