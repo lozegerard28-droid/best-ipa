@@ -1315,6 +1315,24 @@ struct NotesBackupSettingsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.orange)
             }
+
+            if !sync.isSyncing {
+                if let error = sync.lastError, !error.isEmpty {
+                    Text(error)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if !sync.lastSummary.isEmpty {
+                    HStack {
+                        NotesSettingsIconLabel(icon: "checkmark.circle.fill", color: .teal, title: "Dernier résultat")
+                        Spacer()
+                        Text(sync.lastSummary)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+            }
         } header: {
             Text("Sauvegarde automatique")
         } footer: {
