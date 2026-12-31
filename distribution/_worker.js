@@ -18,55 +18,55 @@ const IPA_FILES = {
       "/cdn-chunks/snapfill-2.0.0/000.bin"
     ]
   },
-  "/notes-3.10.6.ipa": {
-    "size": 108802846,
-    "filename": "notes-3.10.6.ipa",
+  "/notes-3.10.7.ipa": {
+    "size": 108805601,
+    "filename": "notes-3.10.7.ipa",
     "chunks": [
-      "/cdn-chunks/notes-3.10.6/000.bin",
-      "/cdn-chunks/notes-3.10.6/001.bin",
-      "/cdn-chunks/notes-3.10.6/002.bin",
-      "/cdn-chunks/notes-3.10.6/003.bin",
-      "/cdn-chunks/notes-3.10.6/004.bin",
-      "/cdn-chunks/notes-3.10.6/005.bin",
-      "/cdn-chunks/notes-3.10.6/006.bin"
+      "/cdn-chunks/notes-3.10.7/000.bin",
+      "/cdn-chunks/notes-3.10.7/001.bin",
+      "/cdn-chunks/notes-3.10.7/002.bin",
+      "/cdn-chunks/notes-3.10.7/003.bin",
+      "/cdn-chunks/notes-3.10.7/004.bin",
+      "/cdn-chunks/notes-3.10.7/005.bin",
+      "/cdn-chunks/notes-3.10.7/006.bin"
     ]
   },
-  "/notes-2-3.10.6.ipa": {
-    "size": 108786196,
-    "filename": "notes-2-3.10.6.ipa",
+  "/notes-2-3.10.7.ipa": {
+    "size": 108788943,
+    "filename": "notes-2-3.10.7.ipa",
     "chunks": [
-      "/cdn-chunks/notes-2-3.10.6/000.bin",
-      "/cdn-chunks/notes-2-3.10.6/001.bin",
-      "/cdn-chunks/notes-2-3.10.6/002.bin",
-      "/cdn-chunks/notes-2-3.10.6/003.bin",
-      "/cdn-chunks/notes-2-3.10.6/004.bin",
-      "/cdn-chunks/notes-2-3.10.6/005.bin",
-      "/cdn-chunks/notes-2-3.10.6/006.bin"
+      "/cdn-chunks/notes-2-3.10.7/000.bin",
+      "/cdn-chunks/notes-2-3.10.7/001.bin",
+      "/cdn-chunks/notes-2-3.10.7/002.bin",
+      "/cdn-chunks/notes-2-3.10.7/003.bin",
+      "/cdn-chunks/notes-2-3.10.7/004.bin",
+      "/cdn-chunks/notes-2-3.10.7/005.bin",
+      "/cdn-chunks/notes-2-3.10.7/006.bin"
     ]
   },
-  "/notes-3-3.10.6.ipa": {
-    "size": 108786060,
-    "filename": "notes-3-3.10.6.ipa",
+  "/notes-3-3.10.7.ipa": {
+    "size": 108788847,
+    "filename": "notes-3-3.10.7.ipa",
     "chunks": [
-      "/cdn-chunks/notes-3-3.10.6/000.bin",
-      "/cdn-chunks/notes-3-3.10.6/001.bin",
-      "/cdn-chunks/notes-3-3.10.6/002.bin",
-      "/cdn-chunks/notes-3-3.10.6/003.bin",
-      "/cdn-chunks/notes-3-3.10.6/004.bin",
-      "/cdn-chunks/notes-3-3.10.6/005.bin",
-      "/cdn-chunks/notes-3-3.10.6/006.bin"
+      "/cdn-chunks/notes-3-3.10.7/000.bin",
+      "/cdn-chunks/notes-3-3.10.7/001.bin",
+      "/cdn-chunks/notes-3-3.10.7/002.bin",
+      "/cdn-chunks/notes-3-3.10.7/003.bin",
+      "/cdn-chunks/notes-3-3.10.7/004.bin",
+      "/cdn-chunks/notes-3-3.10.7/005.bin",
+      "/cdn-chunks/notes-3-3.10.7/006.bin"
     ]
   },
-  "/notes-ios15-3.10.6.ipa": {
-    "size": 96724240,
-    "filename": "notes-ios15-3.10.6.ipa",
+  "/notes-ios15-3.10.7.ipa": {
+    "size": 96729777,
+    "filename": "notes-ios15-3.10.7.ipa",
     "chunks": [
-      "/cdn-chunks/notes-ios15-3.10.6/000.bin",
-      "/cdn-chunks/notes-ios15-3.10.6/001.bin",
-      "/cdn-chunks/notes-ios15-3.10.6/002.bin",
-      "/cdn-chunks/notes-ios15-3.10.6/003.bin",
-      "/cdn-chunks/notes-ios15-3.10.6/004.bin",
-      "/cdn-chunks/notes-ios15-3.10.6/005.bin"
+      "/cdn-chunks/notes-ios15-3.10.7/000.bin",
+      "/cdn-chunks/notes-ios15-3.10.7/001.bin",
+      "/cdn-chunks/notes-ios15-3.10.7/002.bin",
+      "/cdn-chunks/notes-ios15-3.10.7/003.bin",
+      "/cdn-chunks/notes-ios15-3.10.7/004.bin",
+      "/cdn-chunks/notes-ios15-3.10.7/005.bin"
     ]
   },
   "/bitlife.ipa": {
@@ -184,17 +184,17 @@ const IPA_FILES = {
       "/cdn-chunks/stateio-4.6.8/008.bin"
     ]
   },
-  "/notes-livecontainer-3.10.6.ipa": {
-    "size": 108802757,
-    "filename": "notes-livecontainer-3.10.6.ipa",
+  "/notes-livecontainer-3.10.7.ipa": {
+    "size": 108805460,
+    "filename": "notes-livecontainer-3.10.7.ipa",
     "chunks": [
-      "/cdn-chunks/notes-livecontainer-3.10.6/000.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/001.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/002.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/003.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/004.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/005.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.6/006.bin"
+      "/cdn-chunks/notes-livecontainer-3.10.7/000.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/001.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/002.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/003.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/004.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/005.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.7/006.bin"
     ]
   }
 };
