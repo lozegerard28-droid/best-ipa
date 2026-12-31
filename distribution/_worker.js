@@ -1,386 +1,292 @@
-// Mode avancé Pages : sert les fichiers statiques (ASSETS) et relaie
-// l'IPA Note's beta depuis la rétention (release) — l'utilisateur ne voit
-// que ce domaine. Cache edge 24 h.
-//
-// Pivot produit 19/12 : moteur APK abandonné — les routes /guest/* sont
-// supprimées (réponse 404 explicite). Les secrets du proxy Tigris ont
-// été retirés des secrets Pages. Relay IPA + ASSETS uniquement.
+// Worker Cloudflare Pages - telechargements directs des dernieres versions.
+// Les IPAs sont decoupees en morceaux heberges comme fichiers statiques (cdn-chunks/)
+// et reassemblees a la demande (GET, HEAD, Range). Aucune dependance externe.
 
-const RELEASE_FILES = {
-  "/notes-3.10.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.5/Notes-3.10.5.ipa",
-  "/notes-2-3.10.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.5/Notes-2-3.10.5.ipa",
-  "/notes-3-3.10.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.5/Notes-3-3.10.5.ipa",
-  "/notes-ios15-3.10.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.5/Notes-iOS15-3.10.5.ipa",
-  "/notes-3.10.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.4/Notes-3.10.4.ipa",
-  "/notes-2-3.10.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.4/Notes-2-3.10.4.ipa",
-  "/notes-3-3.10.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.4/Notes-3-3.10.4.ipa",
-  "/notes-3.10.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.3/Notes-3.10.3.ipa",
-  "/notes-2-3.10.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.3/Notes-2-3.10.3.ipa",
-  "/notes-3-3.10.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.10.3/Notes-3-3.10.3.ipa",
-  "/notes-3.9.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.9/Notes-3.9.9.ipa",
-  "/notes-2-3.9.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.9/Notes-2-3.9.9.ipa",
-  "/notes-3-3.9.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.9/Notes-3-3.9.9.ipa",
-  "/notes-3.9.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.8/Notes-3.9.8.ipa",
-  "/notes-2-3.9.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.8/Notes-2-3.9.8.ipa",
-  "/notes-3-3.9.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.8/Notes-3-3.9.8.ipa",
-  "/notes-3.9.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.7/Notes-3.9.7.ipa",
-  "/notes-2-3.9.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.7/Notes-2-3.9.7.ipa",
-  "/notes-3-3.9.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.7/Notes-3-3.9.7.ipa",
-  "/notes-3.9.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.6/Notes-3.9.6.ipa",
-  "/notes-2-3.9.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.6/Notes-2-3.9.6.ipa",
-  "/notes-3-3.9.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.6/Notes-3-3.9.6.ipa",
-  "/notes-3.9.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.5/Notes-3.9.5.ipa",
-  "/notes-2-3.9.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.5/Notes-2-3.9.5.ipa",
-  "/notes-3-3.9.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.5/Notes-3-3.9.5.ipa",
-  "/notes-3.9.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.4/Notes-3.9.4.ipa",
-  "/notes-2-3.9.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.4/Notes-2-3.9.4.ipa",
-  "/notes-3-3.9.4.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.4/Notes-3-3.9.4.ipa",
-  "/notes-3.9.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.3/Notes-3.9.3.ipa",
-  "/notes-2-3.9.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.3/Notes-2-3.9.3.ipa",
-  "/notes-3-3.9.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.3/Notes-3-3.9.3.ipa",
-  "/notes-3.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.2/Notes-3.9.2.ipa",
-  "/notes-2-3.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.2/Notes-2-3.9.2.ipa",
-  "/notes-3-3.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.2/Notes-3-3.9.2.ipa",
-  "/notes-3.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.1/Notes-3.9.1.ipa",
-  "/notes-2-3.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.1/Notes-2-3.9.1.ipa",
-  "/notes-3-3.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.1/Notes-3-3.9.1.ipa",
-  "/notes-3.9.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.0/Notes-3.9.0.ipa",
-  "/notes-2-3.9.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.0/Notes-2-3.9.0.ipa",
-  "/notes-3-3.9.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.9.0/Notes-3-3.9.0.ipa",
-  "/notes-3.8.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-3.8.0.ipa",
-  "/notes-2-3.8.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-2-3.8.0.ipa",
-  "/notes-3-3.8.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.8.0/Notes-3-3.8.0.ipa",
-  "/notes-3.7.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.7.0/Notes-3.7.0.ipa",
-  "/notes-2-3.7.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.7.0/Notes-2-3.7.0.ipa",
-  "/notes-3-3.7.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.7.0/Notes-3-3.7.0.ipa",
-  "/notes-3.6.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.6.0/Notes-3.6.0.ipa",
-  "/notes-2-3.6.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.6.0/Notes-2-3.6.0.ipa",
-  "/notes-3-3.6.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.6.0/Notes-3-3.6.0.ipa",
-  "/notes-3.5.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.9/Notes-3.5.9.ipa",
-  "/notes-2-3.5.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.9/Notes-2-3.5.9.ipa",
-  "/notes-3-3.5.9.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.9/Notes-3-3.5.9.ipa",
-  "/notes-3.5.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.8/Notes-3.5.8.ipa",
-  "/notes-2-3.5.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.8/Notes-2-3.5.8.ipa",
-  "/notes-3-3.5.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.8/Notes-3-3.5.8.ipa",
-  "/notes-3.5.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.7/Notes-3.5.7.ipa",
-  "/notes-2-3.5.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.7/Notes-2-3.5.7.ipa",
-  "/notes-3-3.5.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.7/Notes-3-3.5.7.ipa",
-  "/notes-3.5.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.6/Notes-3.5.6.ipa",
-  "/notes-2-3.5.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.6/Notes-2-3.5.6.ipa",
-  "/notes-3-3.5.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.6/Notes-3-3.5.6.ipa",
-  "/notes-3.5.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.5/Notes-3.5.5.ipa",
-  "/notes-2-3.5.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.5/Notes-2-3.5.5.ipa",
-  "/notes-3-3.5.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.5/Notes-3-3.5.5.ipa",
-  "/notes-3.5.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.3/Notes-3.5.3.ipa",
-  "/notes-2-3.5.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.3/Notes-2-3.5.3.ipa",
-  "/notes-3-3.5.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.3/Notes-3-3.5.3.ipa",
-  "/notes-3.5.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.2/Notes-3.5.2.ipa",
-  "/notes-2-3.5.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.2/Notes-2-3.5.2.ipa",
-  "/notes-3-3.5.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.2/Notes-3-3.5.2.ipa",
-  "/notes-3.5.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.0/Notes-3.5.0.ipa",
-  "/notes-2-3.5.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.0/Notes-2-3.5.0.ipa",
-  "/notes-3-3.5.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.5.0/Notes-3-3.5.0.ipa",
-  "/notes-3.4.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.4.0/Notes-3.4.0.ipa",
-  "/notes-2-3.4.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.4.0/Notes-2-3.4.0.ipa",
-  "/notes-3-3.4.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.4.0/Notes-3-3.4.0.ipa",
-  "/notes-3.3.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.3.0/Notes-3.3.0.ipa",
-  "/notes-2-3.3.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.3.0/Notes-2-3.3.0.ipa",
-  "/notes-3-3.3.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.3.0/Notes-3-3.3.0.ipa",
-  "/notes-3.2.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.2.0/Notes-3.2.0.ipa",
-  "/notes-2-3.2.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.2.0/Notes-2-3.2.0.ipa",
-  "/notes-3-3.2.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.2.0/Notes-3-3.2.0.ipa",
-  "/notes-3.1.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.1.0/Notes-3.1.0.ipa",
-  "/notes-2-3.1.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.1.0/Notes-2-3.1.0.ipa",
-  "/notes-3-3.1.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.1.0/Notes-3-3.1.0.ipa",
-  "/notes-3.0.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.0.0/Notes-3.0.0.ipa",
-  "/notes-2-3.0.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.0.0/Notes-2-3.0.0.ipa",
-  "/notes-3-3.0.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v3.0.0/Notes-3-3.0.0.ipa",
-  "/notes-2.11.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.11.0/Notes-2.11.0.ipa",
-  "/notes-2-2.11.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.11.0/Notes-2-2.11.0.ipa",
-  "/notes-3-2.11.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.11.0/Notes-3-2.11.0.ipa",
-  "/notes-2.10.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.1/Notes-2.10.1.ipa",
-  "/notes-2-2.10.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.1/Notes-2-2.10.1.ipa",
-  "/notes-3-2.10.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.1/Notes-3-2.10.1.ipa",
-  "/notes-2.10.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.0/Notes-2.10.0.ipa",
-  "/notes-2-2.10.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.0/Notes-2-2.10.0.ipa",
-  "/notes-3-2.10.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.10.0/Notes-3-2.10.0.ipa",
-  "/notes-2.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.2/Notes-2.9.2.ipa",
-  "/notes-2-2.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.2/Notes-2-2.9.2.ipa",
-  "/notes-3-2.9.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.2/Notes-3-2.9.2.ipa",
-  "/notes-2-2.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.1/Notes-2-2.9.1.ipa",
-  "/notes-3-2.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.1/Notes-3-2.9.1.ipa",
-  "/notes-2.9.1.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.1/Notes-2.9.1.ipa",
-  "/notes-2.9.0.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.9.0/Notes-2.9.0.ipa",
-  "/notes-2.8.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.8.8/Notes-2.8.8.ipa",
-  "/notes-2.8.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/v2.8.7/Notes-2.8.7.ipa",
-  "/notes-2.8.6.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.6/Notes-2.8.6.ipa",
-  "/notes-2.8.5.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.5/Notes-2.8.5.ipa",
-  "/notes-2.8.4.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.4/Notes-2.8.4.ipa",
-  "/notes-2.8.3.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.3/Notes-2.8.3.ipa",
-  "/notes-2.8.2.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.2/Notes-2.8.2.ipa",
-  "/notes-2.8.1.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.1/Notes-2.8.1.ipa",
-  "/notes-2.8.0.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.8.0/Notes-2.8.0.ipa",
-  "/notes-2.7.1.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.7.1/Notes-2.7.1.ipa",
-  "/notes-2.7.0.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.7.0/Notes-2.7.0.ipa",
-  "/notes-2.6.0.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.6.0/Notes-2.6.0.ipa",
-  "/notes-2.5.11.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.11/Notes-2.5.11.ipa",
-  "/notes-2.5.10.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.10/Notes-2.5.10.ipa",
-  "/notes-2.5.9.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.9/Notes-2.5.9.ipa",
-  "/notes-2.5.8.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.8/Notes-2.5.8.ipa",
-  "/notes-2.5.7.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.7/Notes-2.5.7.ipa",
-  "/notes-2.5.6.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.6/Notes-2.5.6.ipa",
-  "/notes-2.5.5.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.5/Notes-2.5.5.ipa",
-  "/notes-2.5.4.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.4/Notes-2.5.4.ipa",
-  "/notes-2.5.3.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.3/Notes-2.5.3.ipa",
-  "/notes-2.5.0-beta.1.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.0-beta.1/Notes.ipa",
-  "/notes-2.5.2.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.2/Notes-2.5.2.ipa",
-  "/notes-2.5.1.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.1/Notes-2.5.1.ipa",
-  "/notes-2.5.0-beta.2.ipa":
-    "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.0-beta.2/Notes.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.19.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.19.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.20.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.20.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.21.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.21.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.22.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.22.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.23.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.23.ipa",
-  // calcul'ette : nouvelle version relayee depuis la release GitHub.
-  "/calcul-ette-4.6.24.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.24.ipa",
-  // Applis « loose » (BitLife, EveeSpotify, …) — relais des releases du dépôt.
-  "/bitlife.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/bitlife.ipa",
-  "/eveespotify.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/EveeSpotify.ipa",
-  "/magictiles3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/MagicTiles3.ipa",
-  "/blockblast.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/blockblast.ipa",
-  "/the-final-earth-2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.73.ipa",
-  "/the-final-earth-2-1.0.73.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.73.ipa",
-  "/the-final-earth-2-1.0.72.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.72.ipa",
-  "/the-final-earth-2-1.0.71.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.71.ipa",
-  "/the-final-earth-2-1.0.70.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.70.ipa",
-  "/the-final-earth-2-1.0.69.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree3-1.0.69.ipa",
-  "/the-final-earth-2-1.0.68.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree2-1.0.68.ipa",
-  "/the-final-earth-2-1.0.67.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/The-Final-Earth-2-adfree-1.0.67.ipa",
-  "/the-final-earth-2-1.0.66.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/the-final-earth-2.ipa",
-  "/towerwar.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-clean7-1332.ipa",
-  "/towerwar-1.31.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-clean7-1332.ipa",
-  "/towerwar-1.31.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree6-1331.ipa",
-  "/towerwar-1.31.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree6-1331.ipa",
-  "/towerwar-1.31.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree4-1328.ipa",
-  "/towerwar-1.31.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/TowerWar-adfree3-1327.ipa",
-  "/stateio.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree8-214.ipa",
-  "/stateio-4.6.8.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree8-214.ipa",
-  "/stateio-4.6.7.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-clean7-213.ipa",
-  "/stateio-4.6.6.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree6-212.ipa",
-  "/stateio-4.6.5.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree6-212.ipa",
-  "/stateio-4.6.3.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree4-209.ipa",
-  "/stateio-4.6.2.ipa":
-    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/State.io-adfree3-208.ipa",
+const CHUNK_SIZE = 16777216;
+const IPA_FILES = {
+  "/calcul-ette-4.6.24.ipa": {
+    "size": 3147421,
+    "filename": "calcul-ette-4.6.24.ipa",
+    "chunks": [
+      "/cdn-chunks/calcul-ette-4.6.24/000.bin"
+    ]
+  },
+  "/snapfill-2.0.0.ipa": {
+    "size": 1726133,
+    "filename": "snapfill-2.0.0.ipa",
+    "chunks": [
+      "/cdn-chunks/snapfill-2.0.0/000.bin"
+    ]
+  },
+  "/notes-3.10.6.ipa": {
+    "size": 108802846,
+    "filename": "notes-3.10.6.ipa",
+    "chunks": [
+      "/cdn-chunks/notes-3.10.6/000.bin",
+      "/cdn-chunks/notes-3.10.6/001.bin",
+      "/cdn-chunks/notes-3.10.6/002.bin",
+      "/cdn-chunks/notes-3.10.6/003.bin",
+      "/cdn-chunks/notes-3.10.6/004.bin",
+      "/cdn-chunks/notes-3.10.6/005.bin",
+      "/cdn-chunks/notes-3.10.6/006.bin"
+    ]
+  },
+  "/notes-2-3.10.6.ipa": {
+    "size": 108786196,
+    "filename": "notes-2-3.10.6.ipa",
+    "chunks": [
+      "/cdn-chunks/notes-2-3.10.6/000.bin",
+      "/cdn-chunks/notes-2-3.10.6/001.bin",
+      "/cdn-chunks/notes-2-3.10.6/002.bin",
+      "/cdn-chunks/notes-2-3.10.6/003.bin",
+      "/cdn-chunks/notes-2-3.10.6/004.bin",
+      "/cdn-chunks/notes-2-3.10.6/005.bin",
+      "/cdn-chunks/notes-2-3.10.6/006.bin"
+    ]
+  },
+  "/notes-3-3.10.6.ipa": {
+    "size": 108786060,
+    "filename": "notes-3-3.10.6.ipa",
+    "chunks": [
+      "/cdn-chunks/notes-3-3.10.6/000.bin",
+      "/cdn-chunks/notes-3-3.10.6/001.bin",
+      "/cdn-chunks/notes-3-3.10.6/002.bin",
+      "/cdn-chunks/notes-3-3.10.6/003.bin",
+      "/cdn-chunks/notes-3-3.10.6/004.bin",
+      "/cdn-chunks/notes-3-3.10.6/005.bin",
+      "/cdn-chunks/notes-3-3.10.6/006.bin"
+    ]
+  },
+  "/notes-ios15-3.10.6.ipa": {
+    "size": 96724240,
+    "filename": "notes-ios15-3.10.6.ipa",
+    "chunks": [
+      "/cdn-chunks/notes-ios15-3.10.6/000.bin",
+      "/cdn-chunks/notes-ios15-3.10.6/001.bin",
+      "/cdn-chunks/notes-ios15-3.10.6/002.bin",
+      "/cdn-chunks/notes-ios15-3.10.6/003.bin",
+      "/cdn-chunks/notes-ios15-3.10.6/004.bin",
+      "/cdn-chunks/notes-ios15-3.10.6/005.bin"
+    ]
+  },
+  "/bitlife.ipa": {
+    "size": 246279322,
+    "filename": "bitlife.ipa",
+    "chunks": [
+      "/cdn-chunks/bitlife/000.bin",
+      "/cdn-chunks/bitlife/001.bin",
+      "/cdn-chunks/bitlife/002.bin",
+      "/cdn-chunks/bitlife/003.bin",
+      "/cdn-chunks/bitlife/004.bin",
+      "/cdn-chunks/bitlife/005.bin",
+      "/cdn-chunks/bitlife/006.bin",
+      "/cdn-chunks/bitlife/007.bin",
+      "/cdn-chunks/bitlife/008.bin",
+      "/cdn-chunks/bitlife/009.bin",
+      "/cdn-chunks/bitlife/010.bin",
+      "/cdn-chunks/bitlife/011.bin",
+      "/cdn-chunks/bitlife/012.bin",
+      "/cdn-chunks/bitlife/013.bin",
+      "/cdn-chunks/bitlife/014.bin"
+    ]
+  },
+  "/eveespotify.ipa": {
+    "size": 141997931,
+    "filename": "eveespotify.ipa",
+    "chunks": [
+      "/cdn-chunks/eveespotify/000.bin",
+      "/cdn-chunks/eveespotify/001.bin",
+      "/cdn-chunks/eveespotify/002.bin",
+      "/cdn-chunks/eveespotify/003.bin",
+      "/cdn-chunks/eveespotify/004.bin",
+      "/cdn-chunks/eveespotify/005.bin",
+      "/cdn-chunks/eveespotify/006.bin",
+      "/cdn-chunks/eveespotify/007.bin",
+      "/cdn-chunks/eveespotify/008.bin"
+    ]
+  },
+  "/magictiles3.ipa": {
+    "size": 309010081,
+    "filename": "magictiles3.ipa",
+    "chunks": [
+      "/cdn-chunks/magictiles3/000.bin",
+      "/cdn-chunks/magictiles3/001.bin",
+      "/cdn-chunks/magictiles3/002.bin",
+      "/cdn-chunks/magictiles3/003.bin",
+      "/cdn-chunks/magictiles3/004.bin",
+      "/cdn-chunks/magictiles3/005.bin",
+      "/cdn-chunks/magictiles3/006.bin",
+      "/cdn-chunks/magictiles3/007.bin",
+      "/cdn-chunks/magictiles3/008.bin",
+      "/cdn-chunks/magictiles3/009.bin",
+      "/cdn-chunks/magictiles3/010.bin",
+      "/cdn-chunks/magictiles3/011.bin",
+      "/cdn-chunks/magictiles3/012.bin",
+      "/cdn-chunks/magictiles3/013.bin",
+      "/cdn-chunks/magictiles3/014.bin",
+      "/cdn-chunks/magictiles3/015.bin",
+      "/cdn-chunks/magictiles3/016.bin",
+      "/cdn-chunks/magictiles3/017.bin",
+      "/cdn-chunks/magictiles3/018.bin"
+    ]
+  },
+  "/blockblast.ipa": {
+    "size": 90867618,
+    "filename": "blockblast.ipa",
+    "chunks": [
+      "/cdn-chunks/blockblast/000.bin",
+      "/cdn-chunks/blockblast/001.bin",
+      "/cdn-chunks/blockblast/002.bin",
+      "/cdn-chunks/blockblast/003.bin",
+      "/cdn-chunks/blockblast/004.bin",
+      "/cdn-chunks/blockblast/005.bin"
+    ]
+  },
+  "/the-final-earth-2-1.0.73.ipa": {
+    "size": 24985748,
+    "filename": "the-final-earth-2-1.0.73.ipa",
+    "chunks": [
+      "/cdn-chunks/the-final-earth-2-1.0.73/000.bin",
+      "/cdn-chunks/the-final-earth-2-1.0.73/001.bin"
+    ]
+  },
+  "/towerwar-1.31.7.ipa": {
+    "size": 204186860,
+    "filename": "towerwar-1.31.7.ipa",
+    "chunks": [
+      "/cdn-chunks/towerwar-1.31.7/000.bin",
+      "/cdn-chunks/towerwar-1.31.7/001.bin",
+      "/cdn-chunks/towerwar-1.31.7/002.bin",
+      "/cdn-chunks/towerwar-1.31.7/003.bin",
+      "/cdn-chunks/towerwar-1.31.7/004.bin",
+      "/cdn-chunks/towerwar-1.31.7/005.bin",
+      "/cdn-chunks/towerwar-1.31.7/006.bin",
+      "/cdn-chunks/towerwar-1.31.7/007.bin",
+      "/cdn-chunks/towerwar-1.31.7/008.bin",
+      "/cdn-chunks/towerwar-1.31.7/009.bin",
+      "/cdn-chunks/towerwar-1.31.7/010.bin",
+      "/cdn-chunks/towerwar-1.31.7/011.bin",
+      "/cdn-chunks/towerwar-1.31.7/012.bin"
+    ]
+  },
+  "/stateio-4.6.8.ipa": {
+    "size": 135988683,
+    "filename": "stateio-4.6.8.ipa",
+    "chunks": [
+      "/cdn-chunks/stateio-4.6.8/000.bin",
+      "/cdn-chunks/stateio-4.6.8/001.bin",
+      "/cdn-chunks/stateio-4.6.8/002.bin",
+      "/cdn-chunks/stateio-4.6.8/003.bin",
+      "/cdn-chunks/stateio-4.6.8/004.bin",
+      "/cdn-chunks/stateio-4.6.8/005.bin",
+      "/cdn-chunks/stateio-4.6.8/006.bin",
+      "/cdn-chunks/stateio-4.6.8/007.bin",
+      "/cdn-chunks/stateio-4.6.8/008.bin"
+    ]
+  },
+  "/notes-livecontainer-3.10.6.ipa": {
+    "size": 108802757,
+    "filename": "notes-livecontainer-3.10.6.ipa",
+    "chunks": [
+      "/cdn-chunks/notes-livecontainer-3.10.6/000.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/001.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/002.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/003.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/004.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/005.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.6/006.bin"
+    ]
+  }
 };
 
-export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+function parseRange(header, total) {
+  if (!header) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!m) return "invalid";
+  if (m[1] === "" && m[2] === "") return "invalid";
+  let start, end;
+  if (m[1] === "") {
+    const suffix = Number(m[2]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return "invalid";
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === "" ? total - 1 : Math.min(Number(m[2]), total - 1);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) return "invalid";
+  return { start, end };
+}
 
-    // Pivot produit 19/12 : moteur abandonné — routes /guest/* supprimées.
-    if (pathname.startsWith("/guest/")) {
-      return new Response("Route retirée (moteur APK abandonné).", {
-        status: 404,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      });
+function textResponse(status, text, extra) {
+  const headers = { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" };
+  if (extra) for (const k of Object.keys(extra)) headers[k] = extra[k];
+  return new Response(text, { status, headers });
+}
+
+async function serveIpa(request, env, meta) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return textResponse(405, "Methode non autorisee\n", { "Allow": "GET, HEAD" });
+  }
+  const total = meta.size;
+  const range = parseRange(request.headers.get("Range"), total);
+  if (range === "invalid") {
+    return textResponse(416, "Plage invalide\n", { "Content-Range": "bytes */" + total, "Accept-Ranges": "bytes" });
+  }
+  const start = range ? range.start : 0;
+  const end = range ? range.end : total - 1;
+  const status = range ? 206 : 200;
+  const headers = {
+    "Content-Type": "application/octet-stream",
+    "Content-Disposition": 'attachment; filename="' + meta.filename + '"',
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(end - start + 1),
+    "Cache-Control": "public, max-age=3600"
+  };
+  if (range) headers["Content-Range"] = "bytes " + start + "-" + end + "/" + total;
+  if (request.method === "HEAD") return new Response(null, { status, headers });
+  const chunks = meta.chunks;
+  const first = Math.floor(start / CHUNK_SIZE);
+  const last = Math.floor(end / CHUNK_SIZE);
+  let index = first;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (index > last) { controller.close(); return; }
+      const i = index++;
+      try {
+        const chunkUrl = new URL(chunks[i], request.url).toString();
+        const res = await env.ASSETS.fetch(new Request(chunkUrl, { method: "GET" }));
+        if (!res.ok) throw new Error("chunk " + i + " HTTP " + res.status);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const chunkBase = i * CHUNK_SIZE;
+        const from = Math.max(0, start - chunkBase);
+        const to = Math.min(buf.length, end + 1 - chunkBase);
+        if (to > from) controller.enqueue(buf.slice(from, to));
+        if (index > last) controller.close();
+      } catch (err) {
+        controller.error(err);
+      }
     }
+  });
+  return new Response(stream, { status, headers });
+}
 
-    const releaseURL = RELEASE_FILES[pathname];
-    if (releaseURL) {
-      const upstream = await fetch(releaseURL, {
-        redirect: "follow",
-        cf: { cacheTtl: 86400, cacheEverything: true },
-      });
-      if (!upstream.ok) {
-        return new Response("IPA indisponible pour le moment.", {
-          status: 502,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        });
-      }      const headers = new Headers();
-      headers.set("Content-Type", "application/octet-stream");
-      headers.set("Content-Disposition", 'attachment; filename="Notes.ipa"');
-      headers.set("Cache-Control", "no-store");
-      const len = upstream.headers.get("content-length");
-      if (len) headers.set("Content-Length", len);
-      return new Response(upstream.body, { status: 200, headers });
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const pathname = url.pathname;
+    if (pathname.startsWith("/cdn-chunks/")) {
+      return textResponse(404, "Not found\n");
+    }
+    if (pathname.startsWith("/guest/")) {
+      return textResponse(404, "Not found\n");
+    }
+    if (Object.prototype.hasOwnProperty.call(IPA_FILES, pathname)) {
+      return serveIpa(request, env, IPA_FILES[pathname]);
     }
     if (pathname.endsWith(".ipa")) {
-      // Fichier statique hébergé sur le site (anciennes versions) sinon 404.
-      // NB : ASSETS sert index.html en repli pour les chemins inconnus —
-      // la garde considère une réponse HTML comme une absence (404).
-      const asset = await env.ASSETS.fetch(request);
-      const ct = asset.headers.get("content-type") || "";
-      if (asset.status === 200 && !ct.includes("text/html")) return asset;
-      return new Response("IPA inconnue (garde anti-suppression).", {
-        status: 404,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      });
+      return textResponse(404, "IPA inconnue : seules les dernieres versions sont hebergees ici.\n");
     }
     return env.ASSETS.fetch(request);
-  },
+  }
 };

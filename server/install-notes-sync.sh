@@ -3,14 +3,14 @@
 # Note's — installation du serveur de synchronisation en UNE COMMANDE.
 #
 #   Interactive :
-#     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh | sudo bash
+#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh | sudo bash
 #
 #   100 % automatique :
-#     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
 #       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 #
 #   Avec un dossier personnalisé :
-#     curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
 #       | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
 #
 # Tout est installé dans un seul dossier choisi par l'utilisateur (défaut :
@@ -19,12 +19,13 @@
 # Le script crée un utilisateur système dédié, le service systemd isolé
 # « notes-sync » (activé au démarrage, redémarrage automatique) et — si un nom
 # de domaine est fourni avec HTTPS — Caddy pour le certificat Let's Encrypt
-# automatique. Il est idempotent et déplace les données d'une ancienne
+# automatique, ou Cloudflare Tunnel (--cloudflare-tunnel) sans certificat ni
+# port à ouvrir. Il est idempotent et déplace les données d'une ancienne
 # installation vers le nouveau dossier.
 #
 set -euo pipefail
 
-RAW_BASE="https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server"
+RAW_BASE="https://anonymousdev-1.pages.dev/server"
 DEFAULT_SERVER_SOURCE="${RAW_BASE}/notes_sync_server.py"
 DEFAULT_ROOT="/var/www/Note's"
 DEFAULT_PORT="8787"
@@ -38,6 +39,9 @@ AUTO=0
 DOMAIN=""
 EMAIL=""
 HTTPS=""            # "" = automatique, "1" = oui, "0" = non
+CLOUDFLARE_TUNNEL=0 # "1" = HTTPS par Cloudflare Tunnel (sans Caddy)
+TUNNEL_NAME=""
+TUNNEL_NAME_GIVEN=0
 PORT="$DEFAULT_PORT"
 PORT_GIVEN=0
 TOKEN=""
@@ -76,6 +80,10 @@ Options :
   --email <adresse>      Adresse e-mail pour Let's Encrypt (facultatif).
   --https                Active HTTPS avec certificat Let's Encrypt automatique (Caddy).
   --no-https             Désactive HTTPS (HTTP simple sur le port choisi).
+  --cloudflare-tunnel    Active HTTPS via Cloudflare Tunnel (cloudflared) au lieu de Caddy.
+                         Demande un domaine géré par Cloudflare ; aucun port entrant à ouvrir.
+                         Une page d'autorisation Cloudflare s'ouvre dans le navigateur (une fois).
+  --tunnel-name <nom>    Nom du tunnel Cloudflare (défaut : notes-sync-<domaine>).
   --port <port>          Port interne du serveur (défaut : 8787).
   --dir <dossier>        Dossier d'installation de la synchronisation (défaut : /var/www/Note's).
                          Contient le programme, config.json, data/ (fichiers synchronisés)
@@ -88,23 +96,27 @@ Options :
   --server-source <url>  Source du script serveur (https://… ou file:///…).
   -h, --help             Affiche cette aide.
 
-Sans --auto, le script pose les questions (nom de domaine, e-mail, HTTPS,
-port, dossier d'installation, code d'accès) depuis le terminal.
+Sans --auto, le script pose les questions (nom de domaine, mode HTTPS Let's Encrypt
+ou Cloudflare Tunnel, e-mail, port, dossier d'installation, code d'accès) depuis le terminal.
 
 Exemples :
   Interactive :
-    curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh | sudo bash
+    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh | sudo bash
 
   Automatique avec domaine et HTTPS :
-    curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 
+  Automatique avec domaine et Cloudflare Tunnel (universel, n'importe quel domaine) :
+    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+      | sudo bash -s -- --auto --domain sync.example.com --cloudflare-tunnel --token 0123456789abcdef0123456789abcdef
+
   Automatique sans domaine (HTTP sur le port 8787) :
-    curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --no-https --port 8787 --token 0123456789abcdef0123456789abcdef
 
   Automatique avec un dossier au choix :
-    curl -fsSL https://raw.githubusercontent.com/lozegerard28-droid/best-ipa/main/server/install-notes-sync.sh \
+    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
 EOF
 }
@@ -132,6 +144,13 @@ valid_port() {
     local p="$1"
     [[ "$p" =~ ^[0-9]+$ ]] || return 1
     [ "$p" -ge 1 ] && [ "$p" -le 65535 ]
+}
+
+valid_tunnel_name() {
+    local n="$1"
+    [ -n "$n" ] || return 1
+    [ "${#n}" -le 60 ] || return 1
+    [[ "$n" =~ ^[A-Za-z0-9._-]+$ ]]
 }
 
 valid_token() {
@@ -325,6 +344,11 @@ while [ $# -gt 0 ]; do
         --email=*) EMAIL="${1#*=}" ;;
         --https) HTTPS="1" ;;
         --no-https) HTTPS="0" ;;
+        --cloudflare-tunnel|--tunnel) CLOUDFLARE_TUNNEL=1 ;;
+        --tunnel-name)
+            [ $# -ge 2 ] || die "--tunnel-name attend une valeur"
+            TUNNEL_NAME="$2"; TUNNEL_NAME_GIVEN=1; shift ;;
+        --tunnel-name=*) TUNNEL_NAME="${1#*=}"; TUNNEL_NAME_GIVEN=1 ;;
         --port)
             [ $# -ge 2 ] || die "--port attend une valeur"
             PORT="$2"; PORT_GIVEN=1; shift ;;
@@ -408,16 +432,29 @@ if [ "$AUTO" -eq 0 ]; then
 
     DOMAIN="$(ask "Nom de domaine qui pointe vers ce serveur (vide = sans domaine, accès par IP)" "$DOMAIN")"
     if [ -n "$DOMAIN" ]; then
-        EMAIL="$(ask "Adresse e-mail pour Let's Encrypt (facultatif)" "$EMAIL")"
-        if [ -z "$HTTPS" ]; then
-            answer="$(ask "Activer HTTPS automatiquement avec Let's Encrypt ? (o/n)" "o")"
+        if [ "$CLOUDFLARE_TUNNEL" -eq 0 ] && [ "$TUNNEL_NAME_GIVEN" -eq 0 ] && [ -z "$HTTPS" ]; then
+            answer="$(ask "Accès HTTPS : Cloudflare Tunnel (o) ou Let's Encrypt via Caddy (n) ?" "n")"
             case "$answer" in
-                o|O|oui|Oui|y|Y|yes|YES) HTTPS="1" ;;
-                *) HTTPS="0" ;;
+                o|O|oui|Oui|y|Y|yes|YES) CLOUDFLARE_TUNNEL=1 ;;
             esac
+        fi
+        if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+            HTTPS="0"
+        else
+            EMAIL="$(ask "Adresse e-mail pour Let's Encrypt (facultatif)" "$EMAIL")"
+            if [ -z "$HTTPS" ]; then
+                answer="$(ask "Activer HTTPS automatiquement avec Let's Encrypt ? (o/n)" "o")"
+                case "$answer" in
+                    o|O|oui|Oui|y|Y|yes|YES) HTTPS="1" ;;
+                    *) HTTPS="0" ;;
+                esac
+            fi
         fi
     else
         HTTPS="${HTTPS:-0}"
+        if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+            die "--cloudflare-tunnel demande un nom de domaine (--domain)."
+        fi
         if [ "$HTTPS" = "1" ]; then
             die "--https demande un nom de domaine (--domain)."
         fi
@@ -451,6 +488,10 @@ if [ "$AUTO" -eq 0 ]; then
     exec 3<&- 3>&-
     say ""
 else
+    if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+        [ -n "$DOMAIN" ] || die "--cloudflare-tunnel demande un nom de domaine (--domain)."
+        HTTPS="0"
+    fi
     if [ -z "$HTTPS" ]; then
         if [ -n "$DOMAIN" ]; then HTTPS="1"; else HTTPS="0"; fi
     fi
@@ -488,6 +529,17 @@ fi
 if [ -n "$DOMAIN" ] && ! valid_domain "$DOMAIN"; then
     die "nom de domaine invalide : $DOMAIN"
 fi
+if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+    [ -n "$DOMAIN" ] || die "--cloudflare-tunnel demande un nom de domaine (--domain)."
+    case "$DOMAIN" in
+        *.*) ;;
+        *) die "nom de domaine incomplet : $DOMAIN (ex. sync.exemple.com)" ;;
+    esac
+    if [ -z "$TUNNEL_NAME" ]; then
+        TUNNEL_NAME="notes-sync-$(printf '%s' "$DOMAIN" | tr '[:upper:].' '[:lower:]-' | tr -cd 'a-z0-9-' | cut -c1-45)"
+    fi
+    valid_tunnel_name "$TUNNEL_NAME" || die "nom de tunnel invalide : $TUNNEL_NAME (lettres, chiffres, . _ - ; 60 caractères max)."
+fi
 valid_email "$EMAIL" || die "adresse e-mail invalide : $EMAIL"
 valid_port "$PORT" || die "port invalide : $PORT (attendu 1-65535)"
 [ -n "$TOKEN" ] || die "code d'accès vide"
@@ -515,7 +567,7 @@ else
     fi
 fi
 
-if [ "$HTTPS" = "1" ]; then
+if [ "$HTTPS" = "1" ] || [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
     BIND_HOST="127.0.0.1"
     PUBLIC_URL="https://${DOMAIN}"
 else
@@ -789,7 +841,9 @@ if [ "$HTTPS" = "1" ]; then
     open_firewall_https
 else
     rm -f "$CADDYFILE" 2>/dev/null || true
-    open_firewall_port
+    if [ "$CLOUDFLARE_TUNNEL" -eq 0 ]; then
+        open_firewall_port
+    fi
 fi
 
 # --- Service notes-sync ----------------------------------------------------
@@ -887,6 +941,204 @@ if [ "$USE_SYSTEMD" -eq 1 ]; then
     fi
 fi
 say "→ Serveur de synchronisation démarré sur 127.0.0.1:${PORT}."
+
+# --- Cloudflare Tunnel (option --cloudflare-tunnel) -------------------------
+
+install_cloudflared() {
+    local arch url tmp
+    case "$(uname -m)" in
+        x86_64|amd64) arch="amd64" ;;
+        aarch64|arm64) arch="arm64" ;;
+        armv7l|armv7) arch="arm" ;;
+        i386|i686) arch="386" ;;
+        *) return 1 ;;
+    esac
+    url="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${arch}"
+    tmp="$(mktemp)"
+    if curl -fsSL --retry 3 --connect-timeout 15 -o "$tmp" "$url" && [ -s "$tmp" ]; then
+        if install -m 0755 "$tmp" /usr/local/bin/cloudflared; then
+            rm -f "$tmp"
+            return 0
+        fi
+    fi
+    rm -f "$tmp"
+    return 1
+}
+
+setup_cloudflare_tunnel() {
+    local cf_etc_dir="/etc/cloudflared"
+    local cf_config="${cf_etc_dir}/notes-sync.yml"
+    local tunnel_service="notes-sync-tunnel.service"
+    local tunnel_cron="/etc/cron.d/notes-sync-tunnel"
+    local tunnel_pid="/var/run/notes-sync-tunnel.pid"
+    local tunnel_log="/var/log/notes-sync-tunnel.log"
+    local cf_bin="" cf_home="" tunnel_id="" cred_src="" cred_dest="" create_out="" route_out=""
+    local root_home=""
+    root_home="$(getent passwd 0 2>/dev/null | cut -d: -f6 || true)"
+    [ -n "$root_home" ] || root_home="/root"
+    cf_home="${root_home}/.cloudflared"
+    if ! command -v cloudflared >/dev/null 2>&1; then
+        say "→ Installation de cloudflared (outil officiel Cloudflare)…"
+        install_cloudflared || die "installation de cloudflared impossible. Installe-le manuellement (https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) puis relance ce script."
+    fi
+    cf_bin="$(command -v cloudflared)"
+    say "→ cloudflared : $("$cf_bin" --version 2>/dev/null || echo "$cf_bin")"
+    mkdir -p "$cf_home"
+    chmod 700 "$cf_home" 2>/dev/null || true
+    if [ ! -s "${cf_home}/cert.pem" ]; then
+        say ""
+        say "→ Connexion à Cloudflare (une seule fois)"
+        say "  Ouvre le lien affiché ci-dessous dans ton navigateur, connecte-toi à Cloudflare,"
+        say "  choisis le domaine de ${DOMAIN}, puis clique sur « Autoriser »."
+        say ""
+        if ! HOME="$root_home" "$cf_bin" tunnel login; then
+            die "connexion à Cloudflare impossible. Relance ce script pour réessayer."
+        fi
+    fi
+    [ -s "${cf_home}/cert.pem" ] || die "connexion Cloudflare incomplète (cert.pem absent). Relance ce script."
+    say "→ Tunnel Cloudflare « ${TUNNEL_NAME} »…"
+    tunnel_id="$(HOME="$root_home" "$cf_bin" tunnel list --output json 2>/dev/null | "$PYTHON_BIN" -c '
+import json, sys
+name = sys.argv[1]
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    data = []
+if isinstance(data, dict):
+    data = data.get("tunnels") or data.get("result") or []
+for item in data if isinstance(data, list) else []:
+    if isinstance(item, dict) and item.get("name") == name:
+        print(item.get("id") or item.get("uuid") or "")
+        break
+' "$TUNNEL_NAME" 2>/dev/null || true)"
+    if [ -z "$tunnel_id" ]; then
+        create_out="$(HOME="$root_home" "$cf_bin" tunnel create "$TUNNEL_NAME" 2>&1)" || {
+            printf '%s\n' "$create_out" >&2
+            die "création du tunnel impossible (voir le message Cloudflare ci-dessus)."
+        }
+        printf '%s\n' "$create_out" | sed 's/^/  /'
+        tunnel_id="$(printf '%s' "$create_out" | grep -Eo '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' | head -n 1 || true)"
+    fi
+    [ -n "$tunnel_id" ] || die "identifiant du tunnel introuvable."
+    cred_src="${cf_home}/${tunnel_id}.json"
+    [ -s "$cred_src" ] || die "le tunnel ${TUNNEL_NAME} existe déjà mais son fichier de connexion ${cred_src} est introuvable. Relance avec --tunnel-name notes-sync-2 pour créer un autre tunnel."
+    say "  Tunnel : ${TUNNEL_NAME} (${tunnel_id})"
+    say "→ Pointage DNS de ${DOMAIN} vers le tunnel…"
+    if ! route_out="$(HOME="$root_home" "$cf_bin" tunnel route dns --overwrite-dns "$tunnel_id" "$DOMAIN" 2>&1)"; then
+        printf '%s\n' "$route_out" >&2
+        die "impossible de pointer ${DOMAIN} vers le tunnel. Vérifie que ${DOMAIN} fait partie du domaine choisi lors de la connexion Cloudflare, supprime l'ancien enregistrement DNS de ${DOMAIN} dans Cloudflare si besoin, puis relance ce script."
+    fi
+    printf '%s\n' "$route_out" | tail -n 3 | sed 's/^/  /'
+    mkdir -p "$cf_etc_dir"
+    cred_dest="${cf_etc_dir}/${tunnel_id}.json"
+    install -m 600 "$cred_src" "$cred_dest"
+    if [ -f "$cf_config" ]; then
+        cp -a "$cf_config" "${cf_config}.bak-$(date +%Y%m%d-%H%M%S)" 2>/dev/null || true
+    fi
+    cat > "$cf_config" <<EOF
+tunnel: ${tunnel_id}
+credentials-file: ${cred_dest}
+
+ingress:
+  - hostname: ${DOMAIN}
+    service: http://127.0.0.1:${PORT}
+  - service: http_status:404
+EOF
+    chmod 644 "$cf_config"
+    if ! "$cf_bin" --config "$cf_config" tunnel ingress validate >/dev/null; then
+        die "configuration du tunnel invalide (${cf_config})."
+    fi
+    say "→ Configuration écrite : ${cf_config}"
+    if [ "$USE_SYSTEMD" -eq 1 ]; then
+        cat > "${SYSTEMD_DIR}/${tunnel_service}" <<EOF
+[Unit]
+Description=Note's sync tunnel (Cloudflare)
+Wants=network-online.target
+After=network-online.target notes-sync.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart="${cf_bin}" --no-autoupdate --config "${cf_config}" tunnel run
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        chmod 644 "${SYSTEMD_DIR}/${tunnel_service}" 2>/dev/null || true
+        rm -f "$tunnel_cron" "$tunnel_pid" 2>/dev/null || true
+        systemctl daemon-reload || true
+        systemctl enable "$tunnel_service" >/dev/null 2>&1 || warn "activation au démarrage de ${tunnel_service} impossible."
+        if ! systemctl restart "$tunnel_service"; then
+            systemctl status "$tunnel_service" --no-pager >&2 || true
+            die "démarrage du tunnel impossible (systemctl status notes-sync-tunnel)."
+        fi
+        TUNNEL_DESC="systemd (${tunnel_service})"
+        sleep 3
+        if ! systemctl is-active --quiet "$tunnel_service"; then
+            systemctl status "$tunnel_service" --no-pager >&2 || true
+            die "le service du tunnel n'est pas actif (systemctl status notes-sync-tunnel)."
+        fi
+    else
+        if [ -f "$tunnel_pid" ]; then
+            local old_pid=""
+            old_pid="$(cat "$tunnel_pid" 2>/dev/null || true)"
+            if [[ "$old_pid" =~ ^[0-9]+$ ]] && kill -0 "$old_pid" 2>/dev/null; then
+                local old_cmd=""
+                old_cmd="$(tr '\0' ' ' < "/proc/${old_pid}/cmdline" 2>/dev/null || true)"
+                case "$old_cmd" in
+                    *cloudflared*"$cf_config"*) kill "$old_pid" 2>/dev/null || true; sleep 0.5 ;;
+                esac
+            fi
+            rm -f "$tunnel_pid"
+        fi
+        nohup "$cf_bin" --no-autoupdate --config "$cf_config" tunnel run >> "$tunnel_log" 2>&1 &
+        echo $! > "$tunnel_pid"
+        chmod 600 "$tunnel_pid" 2>/dev/null || true
+        if mkdir -p "$(dirname "$tunnel_cron")" 2>/dev/null && \
+            printf '@reboot root nohup "%s" --no-autoupdate --config "%s" tunnel run >> "%s" 2>&1 &\n' \
+                "$cf_bin" "$cf_config" "$tunnel_log" > "$tunnel_cron" 2>/dev/null; then
+            chmod 644 "$tunnel_cron" 2>/dev/null || true
+        else
+            warn "redémarrage automatique du tunnel non configuré (${tunnel_cron})."
+        fi
+        TUNNEL_DESC="arrière-plan (sans systemd, journal : ${tunnel_log})"
+    fi
+    say "→ Vérification de https://${DOMAIN}/health…"
+    local public_ok=0 i=0
+    while [ "$i" -lt 30 ]; do
+        if curl -fsS -m 8 "https://${DOMAIN}/health" 2>/dev/null | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+            public_ok=1
+            break
+        fi
+        sleep 2
+        i=$((i + 1))
+    done
+    if [ "$public_ok" -ne 1 ]; then
+        warn "le tunnel est lancé, mais https://${DOMAIN}/health ne répond pas encore."
+        say "Attends quelques secondes puis vérifie : curl -fsS https://${DOMAIN}/health"
+        if [ "$USE_SYSTEMD" -eq 1 ]; then
+            say "Journaux : journalctl -u ${tunnel_service} -n 50 --no-pager"
+        else
+            say "Journaux : tail -n 50 ${tunnel_log}"
+        fi
+        exit 1
+    fi
+    TUNNEL_PUBLIC_URL="https://${DOMAIN}"
+    say "→ Tunnel Cloudflare actif : https://${DOMAIN}/health répond."
+}
+
+TUNNEL_DESC=""
+TUNNEL_PUBLIC_URL=""
+if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+    setup_cloudflare_tunnel
+fi
 
 # --- Service Caddy (si HTTPS) ---------------------------------------------
 
@@ -999,7 +1251,12 @@ say " Note's — serveur de synchronisation installé"
 say "=============================================================="
 say " Adresse du serveur : ${PUBLIC_URL}"
 say " Code d'accès       : ${TOKEN}"
-if [ "$HTTPS" = "1" ]; then
+if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+    say " Sécurité           : HTTPS via Cloudflare Tunnel (${TUNNEL_NAME})"
+    say " Tunnel Cloudflare  : ${TUNNEL_DESC}"
+    say " Vérification       : curl -fsS ${PUBLIC_URL}/health"
+    say " Page web           : ${PUBLIC_URL}/  (« Le serveur est actif »)"
+elif [ "$HTTPS" = "1" ]; then
     say " Sécurité           : HTTPS automatique (Let's Encrypt via Caddy)"
     say " Vérification       : curl -fsS ${PUBLIC_URL}/health"
 else
@@ -1015,7 +1272,9 @@ say " Durcissement       : en-têtes de sécurité, essais de code limités (10/
 say " Démarrage auto     : ${AUTO_START_DESC}"
 if [ "$USE_SYSTEMD" -eq 1 ]; then
     say " Service            : systemctl status notes-sync"
-    if [ "$HTTPS" = "1" ]; then
+    if [ "$CLOUDFLARE_TUNNEL" -eq 1 ]; then
+        say " Service tunnel     : systemctl status notes-sync-tunnel"
+    elif [ "$HTTPS" = "1" ]; then
         say " Service HTTPS      : systemctl status notes-sync-caddy"
     fi
 else
@@ -1032,7 +1291,7 @@ say "--------------------------------------------------------------"
 say " Dans Note's : Réglages › Sauvegarde, serveur & stockage › Connexion & synchronisation"
 say " Entre l'adresse du serveur et le code d'accès ci-dessus, puis appuie sur « Tester la connexion »."
 say " La sauvegarde reste grisée tant que le serveur n'est pas connecté."
-if [ "$HTTPS" = "1" ]; then
+if [ "$HTTPS" = "1" ] && [ "$CLOUDFLARE_TUNNEL" -eq 0 ]; then
     say " Si le certificat n'est pas encore prêt, attends quelques secondes puis relance le test."
 fi
 say " Pour changer de dossier plus tard : relance l'installation avec --dir <dossier>"
