@@ -182,6 +182,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "3.10.5",
+          "buildVersion": "314",
+          "date": "2026-12-31T00:38:00Z",
+          "localizedDescription": "**Note's 3.10.5** (314) — une version iOS 15 sans iCTRL rejoint la source\n\n• Note's iOS 15 (nouvelle app dans la source, bundle com.anonymousdev-1.note-s15) : même Note's, mais sans l'extension iCTRL, pour rester compatible iOS 15. Elle n'embarque ni le module iCTRL (XCUITest), ni son runner, ni ShareExtension, ni LaunchAppExtension (iOS 16 minimum), ni les bibliothèques Android libqemu et libANGLE (iOS 15.5). Tout ce qui reste dans l'IPA demande au plus iOS 15.0.\n• Dans cette version iOS 15, le contrôle à distance iCTRL et ses macros sont masqués, et la traduction Android affiche un message clair (bibliothèques iOS 15.5 absentes). Les autres Note's (Note's, Note's 2, Note's 3) gardent iCTRL et la traduction Android.\n• Note's, Note's 2 et Note's 3 passent aussi en 3.10.5 (314) : mêmes correctifs et mêmes fonctions que la 3.10.4, avec iCTRL.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.5.ipa",
+          "size": 108572045,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "3.10.4",
           "buildVersion": "313",
           "date": "2026-12-30T09:04:00Z",
@@ -758,11 +767,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "3.10.4",
-      "versionDate": "2026-12-30T09:04:00Z",
-      "versionDescription": "**Note's 3.10.4** (313) — Gestion du stockage : la purge des sauvegardes supprime vraiment ce qui est coché\n\n• Sauvegardes Note's : dans Réglages › Gestion du stockage, quand « Sauvegardes Note's » est coché puis que tu appuies sur « Purger la sélection », tout le contenu du dossier « Sauvegardes » est supprimé : archives .zip de « Sauvegarder », leur copie partagée entre les Note's, la copie locale « Sauvegardes › Synchronisation », le journal et les restes d'une opération interrompue. L'espace affiché pour ce poste est exactement celui qui est libéré.\n• Plus d'option qui garde la dernière sauvegarde : ce qui est coché est supprimé. La confirmation rappelle la liste des postes cochés et leur taille, puis une seule action destructive « Purger la sélection » efface tout.\n• La purge attend la fin de la synchronisation avec le serveur Note's si un échange est en cours, pour ne rien supprimer au milieu d'une copie.\n• Si la sauvegarde automatique est activée, la copie locale « Synchronisation » revient au prochain échange avec le serveur : désactive la sauvegarde automatique dans « Connexion & synchronisation » pour ne plus la garder sur l'iPhone.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.4.ipa",
-      "size": 108569561
+      "version": "3.10.5",
+      "versionDate": "2026-12-31T00:38:00Z",
+      "versionDescription": "**Note's 3.10.5** (314) — une version iOS 15 sans iCTRL rejoint la source\n\n• Note's iOS 15 (nouvelle app dans la source, bundle com.anonymousdev-1.note-s15) : même Note's, mais sans l'extension iCTRL, pour rester compatible iOS 15. Elle n'embarque ni le module iCTRL (XCUITest), ni son runner, ni ShareExtension, ni LaunchAppExtension (iOS 16 minimum), ni les bibliothèques Android libqemu et libANGLE (iOS 15.5). Tout ce qui reste dans l'IPA demande au plus iOS 15.0.\n• Dans cette version iOS 15, le contrôle à distance iCTRL et ses macros sont masqués, et la traduction Android affiche un message clair (bibliothèques iOS 15.5 absentes). Les autres Note's (Note's, Note's 2, Note's 3) gardent iCTRL et la traduction Android.\n• Note's, Note's 2 et Note's 3 passent aussi en 3.10.5 (314) : mêmes correctifs et mêmes fonctions que la 3.10.4, avec iCTRL.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3.10.5.ipa",
+      "size": 108572045
     },
     {
       "name": "Note's 2",
@@ -774,12 +783,21 @@
       "tintColor": "#FF3B30",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.4",
-      "versionDate": "2026-12-30T09:04:00Z",
-      "versionDescription": "**Note's 2 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.4.ipa",
-      "size": 108552899,
+      "version": "3.10.5",
+      "versionDate": "2026-12-31T00:38:00Z",
+      "versionDescription": "**Note's 2 3.10.5** (314) — même Note's avec iCTRL, plus la nouvelle variante Note's iOS 15 sans iCTRL dans la source. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.5.ipa",
+      "size": 108555442,
       "versions": [
+        {
+          "version": "3.10.5",
+          "buildVersion": "314",
+          "date": "2026-12-31T00:38:00Z",
+          "localizedDescription": "**Note's 2 3.10.5** (314) — même Note's avec iCTRL, plus la nouvelle variante Note's iOS 15 sans iCTRL dans la source. Installez Note's 2 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-2-3.10.5.ipa",
+          "size": 108555442,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.4",
           "buildVersion": "313",
@@ -1116,12 +1134,21 @@
       "tintColor": "#0A84FF",
       "category": "utilities",
       "website": "https://anonymousdev-1.pages.dev",
-      "version": "3.10.4",
-      "versionDate": "2026-12-30T09:04:00Z",
-      "versionDescription": "**Note's 3 3.10.4** (313) — purge des sauvegardes corrigée : cocher « Sauvegardes Note's » puis « Purger la sélection » supprime tout le dossier « Sauvegardes » (archives .zip, copies partagées et locale). Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.4.ipa",
-      "size": 108552750,
+      "version": "3.10.5",
+      "versionDate": "2026-12-31T00:38:00Z",
+      "versionDescription": "**Note's 3 3.10.5** (314) — même Note's avec iCTRL, plus la nouvelle variante Note's iOS 15 sans iCTRL dans la source. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.5.ipa",
+      "size": 108555349,
       "versions": [
+        {
+          "version": "3.10.5",
+          "buildVersion": "314",
+          "date": "2026-12-31T00:38:00Z",
+          "localizedDescription": "**Note's 3 3.10.5** (314) — même Note's avec iCTRL, plus la nouvelle variante Note's iOS 15 sans iCTRL dans la source. Installez Note's 3 EN PLUS de Note's pour avoir les deux applis.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-3-3.10.5.ipa",
+          "size": 108555349,
+          "minOSVersion": "15.0"
+        },
         {
           "version": "3.10.4",
           "buildVersion": "313",
@@ -1447,6 +1474,33 @@
           "minOSVersion": "15.0"
         }
       ]
+    },
+    {
+      "name": "Note's iOS 15",
+      "bundleIdentifier": "com.anonymousdev-1.note-s15",
+      "developerName": "anonymousdev-1",
+      "subtitle": "Version de Note's pour iOS 15 — sans l'extension iCTRL.",
+      "localizedDescription": "**Note's iOS 15 3.10.5** (314) — Note's compatible iOS 15, sans l'extension iCTRL\n\n• Version dédiée aux appareils iOS 15 : l'extension iCTRL (XCUITest, minimum iOS 16), son runner, ShareExtension et LaunchAppExtension (minimum iOS 16) et les bibliothèques Android compilées pour iOS 15.5 (libqemu, libANGLE) n'est pas dans l'IPA. Tous les binaires et extensions restants demandent au plus iOS 15.0.\n• Le contrôle à distance iCTRL, ses macros et la traduction Android ne sont pas disponibles dans cette version (un message l'explique pour Android). Le reste de Note's est inchangé : apps invitées, JIT, GPS, sauvegarde et synchronisation, contrôle parental.\n• S'installe EN PLUS des autres Note's (bundle com.anonymousdev-1.note-s15, nom affiché « Note's »).",
+      "iconURL": "https://anonymousdev-1.pages.dev/notes-icon.png",
+      "tintColor": "#FF9F0A",
+      "category": "utilities",
+      "website": "https://anonymousdev-1.pages.dev",
+      "versions": [
+        {
+          "version": "3.10.5",
+          "buildVersion": "314",
+          "date": "2026-12-31T00:38:00Z",
+          "localizedDescription": "**Note's iOS 15 3.10.5** (314) — Note's compatible iOS 15, sans l'extension iCTRL\n\n• Version dédiée aux appareils iOS 15 : l'extension iCTRL (XCUITest, minimum iOS 16), son runner, ShareExtension et LaunchAppExtension (minimum iOS 16) et les bibliothèques Android compilées pour iOS 15.5 (libqemu, libANGLE) n'est pas dans l'IPA. Tous les binaires et extensions restants demandent au plus iOS 15.0.\n• Le contrôle à distance iCTRL, ses macros et la traduction Android ne sont pas disponibles dans cette version (un message l'explique pour Android). Le reste de Note's est inchangé : apps invitées, JIT, GPS, sauvegarde et synchronisation, contrôle parental.\n• S'installe EN PLUS des autres Note's (bundle com.anonymousdev-1.note-s15, nom affiché « Note's »).",
+          "downloadURL": "https://anonymousdev-1.pages.dev/notes-ios15-3.10.5.ipa",
+          "size": 96492461,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "version": "3.10.5",
+      "versionDate": "2026-12-31T00:38:00Z",
+      "versionDescription": "**Note's iOS 15 3.10.5** (314) — Note's compatible iOS 15, sans l'extension iCTRL\n\n• Version dédiée aux appareils iOS 15 : l'extension iCTRL (XCUITest, minimum iOS 16), son runner, ShareExtension et LaunchAppExtension (minimum iOS 16) et les bibliothèques Android compilées pour iOS 15.5 (libqemu, libANGLE) n'est pas dans l'IPA. Tous les binaires et extensions restants demandent au plus iOS 15.0.\n• Le contrôle à distance iCTRL, ses macros et la traduction Android ne sont pas disponibles dans cette version (un message l'explique pour Android). Le reste de Note's est inchangé : apps invitées, JIT, GPS, sauvegarde et synchronisation, contrôle parental.\n• S'installe EN PLUS des autres Note's (bundle com.anonymousdev-1.note-s15, nom affiché « Note's »).",
+      "downloadURL": "https://anonymousdev-1.pages.dev/notes-ios15-3.10.5.ipa",
+      "size": 96492461
     },
     {
       "name": "BitLife",
