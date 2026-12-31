@@ -280,6 +280,9 @@ const RELEASE_FILES = {
   // calcul'ette : nouvelle version relayee depuis la release GitHub.
   "/calcul-ette-4.6.23.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.23.ipa",
+  // calcul'ette : nouvelle version relayee depuis la release GitHub.
+  "/calcul-ette-4.6.24.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.24.ipa",
   // Applis « loose » (BitLife, EveeSpotify, …) — relais des releases du dépôt.
   "/bitlife.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/bitlife.ipa",

@@ -20,6 +20,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "4.6.24",
+          "buildVersion": "86",
+          "date": "2026-12-31T11:38:19Z",
+          "localizedDescription": "**calcul'ette 4.6.24**\n\n• **Onglet Suggestions redessiné** : sélecteur de flux en pilules arrondies à icône, nouvelles cartes éditoriales pleine largeur (grande image 16:9, note, durée, auteur et vues), en-tête unifié, états de chargement et d'erreur soignés.\n• **Recherche peaufinée** : barre de filtres en chips sous la recherche (Filtres + filtres actifs : catégorie, tri, durée, note, HD), suggestions d'autocomplétion avec pastilles d'icônes colorées, état vide avec bouton « Explorer les comptes », grilles plus harmonieuses.\n• Thème incognito appliqué à ces deux onglets.\n\n**calcul'ette 4.6.24**\n\n• **Redesigned Suggestions tab**: rounded icon pills for the feed selector, new full-width editorial cards (large 16:9 image, rating, duration, uploader and views), unified header, polished loading and error states.\n• **Polished Search**: filter chip bar under the search field (Filters + active filters: category, sort, duration, rating, HD), autocomplete suggestions with colored icon badges, empty state with an \"Explore accounts\" button, cleaner grids.\n• Incognito theme applied to both tabs.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.24.ipa",
+          "size": 3147421,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.6.23",
           "buildVersion": "85",
           "date": "2026-12-31T10:58:32Z",
@@ -164,11 +173,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "4.6.23",
-      "versionDate": "2026-12-31T10:58:32Z",
-      "versionDescription": "**calcul'ette 4.6.23**\n\n• **Incognito verrouillé** : les Réglages et le changement de thème (auto, clair, sombre) ne sont plus accessibles pendant l'incognito ; les Réglages se referment d'eux-mêmes si l'incognito s'active.\n• **Interface peaufinée (normal et incognito)** : en-tête d'accueil avec pastilles douces et bouton « Quitter » violet en incognito, champ de recherche affiné, titres de section à trait d'accent, cartes arrondies avec effet d'enfoncement, nouvelle feuille Apparence à cartes avec aperçu, écran Compte et segments assortis au thème.\n• Respect de « Réduire les animations », haptique au changement d'onglet, écran de code sombre en incognito.\n\n**calcul'ette 4.6.23**\n\n• **Locked-down incognito**: Settings and theme switching (auto, light, dark) are no longer reachable while incognito is on; Settings closes itself if incognito is turned on.\n• **Polished UI (normal and incognito)**: Home header with soft circular buttons and a violet \"Quitter\" button in incognito, refined search field, accent-bar section titles, rounded cards with press feedback, redesigned Appearance sheet with previews, themed Account cards and segments.\n• Respects Reduce Motion, tab-switch haptic, dark passcode screen in incognito.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.23.ipa",
-      "size": 3129303
+      "version": "4.6.24",
+      "versionDate": "2026-12-31T11:38:19Z",
+      "versionDescription": "**calcul'ette 4.6.24**\n\n• **Onglet Suggestions redessiné** : sélecteur de flux en pilules arrondies à icône, nouvelles cartes éditoriales pleine largeur (grande image 16:9, note, durée, auteur et vues), en-tête unifié, états de chargement et d'erreur soignés.\n• **Recherche peaufinée** : barre de filtres en chips sous la recherche (Filtres + filtres actifs : catégorie, tri, durée, note, HD), suggestions d'autocomplétion avec pastilles d'icônes colorées, état vide avec bouton « Explorer les comptes », grilles plus harmonieuses.\n• Thème incognito appliqué à ces deux onglets.\n\n**calcul'ette 4.6.24**\n\n• **Redesigned Suggestions tab**: rounded icon pills for the feed selector, new full-width editorial cards (large 16:9 image, rating, duration, uploader and views), unified header, polished loading and error states.\n• **Polished Search**: filter chip bar under the search field (Filters + active filters: category, sort, duration, rating, HD), autocomplete suggestions with colored icon badges, empty state with an \"Explore accounts\" button, cleaner grids.\n• Incognito theme applied to both tabs.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.24.ipa",
+      "size": 3147421
     },
     {
       "name": "SnapFill",
