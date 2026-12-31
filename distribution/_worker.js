@@ -196,6 +196,13 @@ const IPA_FILES = {
       "/cdn-chunks/notes-livecontainer-3.10.8/005.bin",
       "/cdn-chunks/notes-livecontainer-3.10.8/006.bin"
     ]
+  },
+  "/purio-1.0.0.ipa": {
+    "size": 1729167,
+    "filename": "purio-1.0.0.ipa",
+    "chunks": [
+      "/cdn-chunks/purio-1.0.0/000.bin"
+    ]
   }
 };
 
