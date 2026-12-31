@@ -257,6 +257,9 @@ const RELEASE_FILES = {
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.1/Notes-2.5.1.ipa",
   "/notes-2.5.0-beta.2.ipa":
     "https://github.com/lozegerard28-droid/notes_app/releases/download/v2.5.0-beta.2/Notes.ipa",
+  // calcul'ette : nouvelle version relayee depuis la release GitHub.
+  "/calcul-ette-4.6.19.ipa":
+    "https://github.com/lozegerard28-droid/best-ipa/releases/download/loose-apps-v1/calcul-ette-4.6.19.ipa",
   // Applis « loose » (BitLife, EveeSpotify, …) — relais des releases du dépôt.
   "/bitlife.ipa":
     "https://github.com/lozegerard28-droid/best-ipa/releases/download/sidegames-2412/bitlife.ipa",

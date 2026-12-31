@@ -20,6 +20,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "4.6.19",
+          "buildVersion": "81",
+          "date": "2026-12-31T00:20:17Z",
+          "localizedDescription": "**calcul'ette 4.6.19**\n\n• **Scroll infini** : recherches (vidéos et comptes) et pages de profil chargent les résultats suivants jusqu'à la fin réelle.\n• **Mode incognito refondu** : thème sombre automatique, fond noir bleuté et bandeau dédié, accent lisible (noir en clair, blanc en sombre), icônes corrigées, onglet Suggestions retiré, confirmation à l'entrée et à la sortie.\n• **Historique réparé au retour de l'incognito** : rechargement du compte, fusion historique local + compte.\n• **Supprimer de l'historique** : via le menu long sur une vidéo ou la corbeille en haut (local, et compte si le serveur l'accepte).\n• **Réglages plus sobres** : regroupés en sous-menus par univers (Confidentialité, Lecture & vidéos, Apparence & réseau, Compte & données, Application).\n\n**calcul'ette 4.6.19**\n\n• **Infinite scroll**: search (videos and accounts) and profile pages keep loading until the real end of results.\n• **Reworked incognito mode**: automatic dark theme, deep dark background and dedicated banner, readable accent (black in light, white in dark), fixed icons, Suggestions tab removed, confirmation when entering and leaving.\n• **History fixed after leaving incognito**: account history reloads and merges with local history.\n• **Remove from history**: long-press a video or use the trash button (local, and account when the server accepts it).\n• **Cleaner Settings**: grouped into submenus by topic.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.19.ipa",
+          "size": 3105074,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.6.16",
           "buildVersion": "78",
           "date": "2026-12-17T17:31:11Z",
@@ -101,11 +110,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "4.6.16",
-      "versionDate": "2026-12-17T17:31:11Z",
-      "versionDescription": "calcul'ette 4.6.16 — anti-voile côté page : le site ne floute plus la connexion web.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.16.ipa",
-      "size": 3031807
+      "version": "4.6.19",
+      "versionDate": "2026-12-31T00:20:17Z",
+      "versionDescription": "**calcul'ette 4.6.19**\n\n• **Scroll infini** : recherches (vidéos et comptes) et pages de profil chargent les résultats suivants jusqu'à la fin réelle.\n• **Mode incognito refondu** : thème sombre automatique, fond noir bleuté et bandeau dédié, accent lisible (noir en clair, blanc en sombre), icônes corrigées, onglet Suggestions retiré, confirmation à l'entrée et à la sortie.\n• **Historique réparé au retour de l'incognito** : rechargement du compte, fusion historique local + compte.\n• **Supprimer de l'historique** : via le menu long sur une vidéo ou la corbeille en haut (local, et compte si le serveur l'accepte).\n• **Réglages plus sobres** : regroupés en sous-menus par univers (Confidentialité, Lecture & vidéos, Apparence & réseau, Compte & données, Application).\n\n**calcul'ette 4.6.19**\n\n• **Infinite scroll**: search (videos and accounts) and profile pages keep loading until the real end of results.\n• **Reworked incognito mode**: automatic dark theme, deep dark background and dedicated banner, readable accent (black in light, white in dark), fixed icons, Suggestions tab removed, confirmation when entering and leaving.\n• **History fixed after leaving incognito**: account history reloads and merges with local history.\n• **Remove from history**: long-press a video or use the trash button (local, and account when the server accepts it).\n• **Cleaner Settings**: grouped into submenus by topic.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.19.ipa",
+      "size": 3105074
     },
     {
       "name": "SnapFill",
