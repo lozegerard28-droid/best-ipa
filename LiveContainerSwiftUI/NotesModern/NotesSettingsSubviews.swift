@@ -457,7 +457,7 @@ struct NotesSecuritySettingsView: View {
             } header: {
                 Text("Confidentialité & protection")
             } footer: {
-                Text("Flou dans le sélecteur d'apps, protection contre l'enregistrement d'écran, verrouillage après capture, délai progressif après erreurs et journal des tentatives.")
+                Text("Flou dans le sélecteur d'apps (avec ou sans code secret), protection contre l'enregistrement d'écran, verrouillage après capture, délai progressif après erreurs et journal des tentatives.")
             }
         }
         .listStyle(.insetGrouped)

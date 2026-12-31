@@ -306,7 +306,27 @@ final class NotesSecurityManager: ObservableObject {
                 self?.refreshScreenCaptureState()
             }
         }
-        systemObservers = [shot, capture]
+        // Voile de confidentialité : posé dès la notification système, avant le
+        // rendu SwiftUI, pour que l'aperçu du sélecteur d'apps soit toujours couvert.
+        let resign = center.addObserver(
+            forName: UIApplication.willResignActiveNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleWillResignActive()
+            }
+        }
+        let active = center.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleDidBecomeActive()
+            }
+        }
+        systemObservers = [shot, capture, resign, active]
         refreshScreenCaptureState()
     }
 
@@ -620,18 +640,66 @@ final class NotesSecurityManager: ObservableObject {
 
     // MARK: - Scene Phase & Multitasking Privacy
 
+    /// Voile flouté ajouté directement à la fenêtre (au-dessus des feuilles et
+    /// écrans présentés), avec ou sans code secret.
+    func showPrivacyCover() {
+        for window in privacyCoverHostWindows() {
+            let cover: NotesPrivacyCoverView
+            if let existing = window.subviews.compactMap({ $0 as? NotesPrivacyCoverView }).first {
+                cover = existing
+            } else {
+                cover = NotesPrivacyCoverView(frame: window.bounds)
+                cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                window.addSubview(cover)
+            }
+            cover.frame = window.bounds
+            window.bringSubviewToFront(cover)
+        }
+    }
+
+    func hidePrivacyCover() {
+        for window in privacyCoverHostWindows() {
+            for cover in window.subviews.compactMap({ $0 as? NotesPrivacyCoverView }) {
+                cover.removeFromSuperview()
+            }
+        }
+    }
+
+    private func privacyCoverHostWindows() -> [UIWindow] {
+        var windows: [UIWindow] = []
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows where window.windowLevel == .normal {
+                windows.append(window)
+            }
+        }
+        return windows
+    }
+
+    private func handleWillResignActive() {
+        guard privacyBlurEnabled, gateState == .unlocked, !isPerformingBiometricAuth else { return }
+        if !showPrivacyBlur {
+            showPrivacyBlur = true
+        }
+        showPrivacyCover()
+    }
+
+    private func handleDidBecomeActive() {
+        if showPrivacyBlur {
+            showPrivacyBlur = false
+        }
+        hidePrivacyCover()
+    }
+
     func handleScenePhase(_ phase: ScenePhase) {
         applyAppearanceToAllWindows(animated: false)
-        guard hasPasscodeConfigured else {
-            showPrivacyBlur = false
-            return
-        }
         switch phase {
         case .active:
             withAnimation(.easeOut(duration: 0.18)) {
                 showPrivacyBlur = false
             }
-            if let bgDate = backgroundEnteredDate {
+            hidePrivacyCover()
+            if hasPasscodeConfigured, let bgDate = backgroundEnteredDate {
                 backgroundEnteredDate = nil
                 if gateState == .unlocked && autoLockDelay != .never {
                     let elapsed = Date().timeIntervalSince(bgDate)
@@ -643,12 +711,14 @@ final class NotesSecurityManager: ObservableObject {
         case .inactive:
             if privacyBlurEnabled && gateState == .unlocked && !isPerformingBiometricAuth {
                 showPrivacyBlur = true
+                showPrivacyCover()
             }
         case .background:
             if privacyBlurEnabled && gateState == .unlocked {
                 showPrivacyBlur = true
+                showPrivacyCover()
             }
-            if gateState == .unlocked {
+            if hasPasscodeConfigured && gateState == .unlocked {
                 backgroundEnteredDate = Date()
                 if autoLockDelay == .immediately {
                     gateState = stealthLaunchIntoNotes ? .decoyNotes : .keypadLocked
@@ -744,5 +814,58 @@ final class NotesSecurityManager: ObservableObject {
             return record
         }
         return nil
+    }
+}
+
+// MARK: - Voile de confidentialité multitâche
+
+/// Voile flouté ajouté à la fenêtre dès que Note's perd le premier plan.
+/// Il couvre tout, y compris les feuilles et les écrans présentés, pour que
+/// l'aperçu du sélecteur d'apps ne montre jamais le contenu.
+final class NotesPrivacyCoverView: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor.systemBackground.withAlphaComponent(0.55)
+        isUserInteractionEnabled = true
+        isAccessibilityElement = true
+        accessibilityLabel = "Note's masqué"
+
+        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
+        blur.translatesAutoresizingMaskIntoConstraints = false
+        blur.isUserInteractionEnabled = false
+        addSubview(blur)
+
+        let icon = UIImageView(image: UIImage(systemName: "note.text"))
+        icon.tintColor = UIColor(red: 0.96, green: 0.58, blue: 0.08, alpha: 1)
+        icon.contentMode = .scaleAspectFit
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+        let label = UILabel()
+        label.text = "Note's"
+        label.font = UIFont.systemFont(ofSize: 20, weight: .semibold)
+        label.textColor = .label
+        label.textAlignment = .center
+
+        let stack = UIStackView(arrangedSubviews: [icon, label])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            blur.topAnchor.constraint(equalTo: topAnchor),
+            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
+            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }

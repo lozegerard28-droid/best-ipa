@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.7"
+    static let currentFeatureVersion = "3.10.8"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "arrow.clockwise.circle.fill", color: .green, title: "Bouton « Synchroniser maintenant » réparé",
-                detail: "Le bouton « Synchroniser maintenant » fonctionne dès que le serveur est configuré, même si la connexion n'est pas encore confirmée ou si la sauvegarde automatique est désactivée. Il teste la connexion, lance la synchronisation immédiatement et affiche le résultat ou l'erreur. Une demande manuelle n'est plus perdue si un autre échange est en cours."),
-        Feature(icon: "arrow.triangle.2.circlepath", color: .blue, title: "Synchronisation manuelle fiabilisée",
-                detail: "Les deux boutons « Synchroniser maintenant » et « Synchroniser avec le serveur maintenant » restent actifs quand le serveur est configuré, affichent la progression et conservent la synchronisation forcée jusqu'à son exécution. Le bouton du serveur parental relance aussi un échange s'il est appuyé pendant une synchro en cours.")
+        Feature(icon: "eye.slash.fill", color: .teal, title: "Flou de confidentialité multitâche réparé",
+                detail: "Le flou s'affiche maintenant dans le sélecteur d'apps, avec ou sans code secret. Dès que Note's perd le premier plan, un voile flouté est posé immédiatement au-dessus de tous les écrans (réglages, feuilles, alertes), puis retiré au retour dans l'app."),
+        Feature(icon: "rectangle.portrait.on.rectangle.portrait.angled.fill", color: .blue, title: "Flou fiable au passage en arrière-plan",
+                detail: "Le voile n'attend plus le rendu de l'interface : il est ajouté dès la notification système de mise en arrière-plan, pour que l'aperçu du sélecteur d'apps ne montre jamais le contenu de Note's. L'interrupteur « Flou de confidentialité multitâche » reste dans Réglages › Sécurité & contrôle parental.")
     ]
 
     var body: some View {
