@@ -20,6 +20,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "4.6.21",
+          "buildVersion": "83",
+          "date": "2026-12-31T08:55:52Z",
+          "localizedDescription": "**calcul'ette 4.6.21**\n\n• **Transition incognito** : à l'entrée et à la sortie du mode incognito, l'écran recule en carte arrondie et le nouvel écran saute en plein écran avec un léger rebond, comme quand on change d'app dans le multitâche.\n\n**calcul'ette 4.6.21**\n\n• **Incognito transition**: entering and leaving incognito mode now shrinks the screen into a rounded card and jumps the new screen to full size with a slight bounce, like switching apps in the multitask view.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.21.ipa",
+          "size": 3108492,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.6.20",
           "buildVersion": "82",
           "date": "2026-12-31T08:17:26Z",
@@ -119,11 +128,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "4.6.20",
-      "versionDate": "2026-12-31T08:17:26Z",
-      "versionDescription": "**calcul'ette 4.6.20**\n\n• **Transition incognito** : à l'entrée et à la sortie du mode incognito, l'interface glisse et s'efface comme un changement d'onglet ou de fenêtre.\n\n**calcul'ette 4.6.20**\n\n• **Incognito transition**: entering and leaving incognito mode now slides and fades the interface like a tab or window switch.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.20.ipa",
-      "size": 3107042
+      "version": "4.6.21",
+      "versionDate": "2026-12-31T08:55:52Z",
+      "versionDescription": "**calcul'ette 4.6.21**\n\n• **Transition incognito** : à l'entrée et à la sortie du mode incognito, l'écran recule en carte arrondie et le nouvel écran saute en plein écran avec un léger rebond, comme quand on change d'app dans le multitâche.\n\n**calcul'ette 4.6.21**\n\n• **Incognito transition**: entering and leaving incognito mode now shrinks the screen into a rounded card and jumps the new screen to full size with a slight bounce, like switching apps in the multitask view.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-4.6.21.ipa",
+      "size": 3108492
     },
     {
       "name": "SnapFill",

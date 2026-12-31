@@ -1516,3 +1516,11 @@ Agent: A
 - **CI** : run `52929300042` (macos) récupéré, IPA calcul'ette 4.6.20/82 (3107042 o, sha256 fd4d95cfb1562d7fe0c8ddfbff77b53bb70db5588a9e5a8b216820c101a1982d).
 - **Publication** : asset `calcul-ette-4.6.20.ipa` sur la release `loose-apps-v1` ; `apps.json` (entrée 4.6.20/82, tête et version racine synchronisées), `apps-calcul-ette.json`, `apps-bridge.json`, `_worker.js` (route `/calcul-ette-4.6.20.ipa`) ; sites `anonymousdev-1` et `calcul-ette` ; E2E : source et pont en 4.6.20/82, IPA live identique (sha256), anciennes versions toujours servies.
 - **NON testé** : aucun iPhone ni Xcode dans la sandbox → l'animation réelle à l'entrée et à la sortie de l'incognito n'a pas été vue sur appareil. Vérifiés : compilation CI, structure de l'IPA, JSON, routes et E2E de distribution.
+
+
+## [2026-12-31 08:55 UTC] Agent B (Freebuff) — calcul'ette 4.6.21 (83) : transition incognito façon saut dans le multitâche (cartes arrondies + rebond)
+- **Demande propriétaire** : « faudrait que ca fasse comme un saut dans le multitache ».
+- **Code** (`lozegerard28-droid/calcul-ette`, commit `2a26e46`) : version 4.6.21/83 ; `IncognitoManager.animateWindowChange` remplace le glissement par un saut façon sélecteur d'apps : l'ancienne fenêtre recule en carte aux coins arrondis (échelle 0,86) et s'efface sur fond assombri, la nouvelle carte jaillit en plein écran (ressort 0,55 s, léger rebond, coins qui s'arrondissent puis disparaissent) ; confirmation inchangée (0,3 s après l'alerte).
+- **CI** : run `52934664905` (macos) récupéré, IPA calcul'ette 4.6.21/83 (3108492 o, sha256 9410c41becd29f771f64d6a593eb2706b29c82f75aac6f3aa0d919cf42b768f1).
+- **Publication** : asset `calcul-ette-4.6.21.ipa` sur la release `loose-apps-v1` ; `apps.json` (entrée 4.6.21/83, tête et version racine synchronisées), `apps-calcul-ette.json`, `apps-bridge.json`, `_worker.js` (route `/calcul-ette-4.6.21.ipa`) ; sites `anonymousdev-1` et `calcul-ette` ; E2E : source et pont en 4.6.21/83, IPA live identique (sha256), anciennes versions toujours servies.
+- **NON testé** : aucun iPhone ni Xcode dans la sandbox → l'animation réelle façon saut dans le multitâche n'a pas été vue sur appareil. Vérifiés : compilation CI, structure de l'IPA, JSON, routes et E2E de distribution.
