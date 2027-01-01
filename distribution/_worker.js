@@ -301,6 +301,13 @@ const IPA_FILES = {
     "chunks": [
       "/cdn-chunks/calcul-ette-5.4.0/000.bin"
     ]
+  },
+  "/purio-1.7.1.ipa": {
+    "size": 4469730,
+    "filename": "purio-1.7.1.ipa",
+    "chunks": [
+      "/cdn-chunks/purio-1.7.1/000.bin"
+    ]
   }
 };
 
