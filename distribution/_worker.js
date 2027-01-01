@@ -4,11 +4,18 @@
 
 const CHUNK_SIZE = 16777216;
 const IPA_FILES = {
-  "/calcul-ette-4.6.24.ipa": {
-    "size": 3147421,
-    "filename": "calcul-ette-4.6.24.ipa",
+  "/calcul-ette-5.5.0.ipa": {
+    "size": 3718263,
+    "filename": "calcul-ette-5.5.0.ipa",
     "chunks": [
-      "/cdn-chunks/calcul-ette-4.6.24/000.bin"
+      "/cdn-chunks/calcul-ette-5.5.0/000.bin"
+    ]
+  },
+  "/purio-1.7.1.ipa": {
+    "size": 4469730,
+    "filename": "purio-1.7.1.ipa",
+    "chunks": [
+      "/cdn-chunks/purio-1.7.1/000.bin"
     ]
   },
   "/snapfill-2.0.0.ipa": {
@@ -18,55 +25,55 @@ const IPA_FILES = {
       "/cdn-chunks/snapfill-2.0.0/000.bin"
     ]
   },
-  "/notes-3.10.8.ipa": {
-    "size": 108811813,
-    "filename": "notes-3.10.8.ipa",
+  "/notes-3.10.9.ipa": {
+    "size": 108811458,
+    "filename": "notes-3.10.9.ipa",
     "chunks": [
-      "/cdn-chunks/notes-3.10.8/000.bin",
-      "/cdn-chunks/notes-3.10.8/001.bin",
-      "/cdn-chunks/notes-3.10.8/002.bin",
-      "/cdn-chunks/notes-3.10.8/003.bin",
-      "/cdn-chunks/notes-3.10.8/004.bin",
-      "/cdn-chunks/notes-3.10.8/005.bin",
-      "/cdn-chunks/notes-3.10.8/006.bin"
+      "/cdn-chunks/notes-3.10.9/000.bin",
+      "/cdn-chunks/notes-3.10.9/001.bin",
+      "/cdn-chunks/notes-3.10.9/002.bin",
+      "/cdn-chunks/notes-3.10.9/003.bin",
+      "/cdn-chunks/notes-3.10.9/004.bin",
+      "/cdn-chunks/notes-3.10.9/005.bin",
+      "/cdn-chunks/notes-3.10.9/006.bin"
     ]
   },
-  "/notes-2-3.10.8.ipa": {
-    "size": 108795167,
-    "filename": "notes-2-3.10.8.ipa",
+  "/notes-2-3.10.9.ipa": {
+    "size": 108794845,
+    "filename": "notes-2-3.10.9.ipa",
     "chunks": [
-      "/cdn-chunks/notes-2-3.10.8/000.bin",
-      "/cdn-chunks/notes-2-3.10.8/001.bin",
-      "/cdn-chunks/notes-2-3.10.8/002.bin",
-      "/cdn-chunks/notes-2-3.10.8/003.bin",
-      "/cdn-chunks/notes-2-3.10.8/004.bin",
-      "/cdn-chunks/notes-2-3.10.8/005.bin",
-      "/cdn-chunks/notes-2-3.10.8/006.bin"
+      "/cdn-chunks/notes-2-3.10.9/000.bin",
+      "/cdn-chunks/notes-2-3.10.9/001.bin",
+      "/cdn-chunks/notes-2-3.10.9/002.bin",
+      "/cdn-chunks/notes-2-3.10.9/003.bin",
+      "/cdn-chunks/notes-2-3.10.9/004.bin",
+      "/cdn-chunks/notes-2-3.10.9/005.bin",
+      "/cdn-chunks/notes-2-3.10.9/006.bin"
     ]
   },
-  "/notes-3-3.10.8.ipa": {
-    "size": 108795858,
-    "filename": "notes-3-3.10.8.ipa",
+  "/notes-3-3.10.9.ipa": {
+    "size": 108794711,
+    "filename": "notes-3-3.10.9.ipa",
     "chunks": [
-      "/cdn-chunks/notes-3-3.10.8/000.bin",
-      "/cdn-chunks/notes-3-3.10.8/001.bin",
-      "/cdn-chunks/notes-3-3.10.8/002.bin",
-      "/cdn-chunks/notes-3-3.10.8/003.bin",
-      "/cdn-chunks/notes-3-3.10.8/004.bin",
-      "/cdn-chunks/notes-3-3.10.8/005.bin",
-      "/cdn-chunks/notes-3-3.10.8/006.bin"
+      "/cdn-chunks/notes-3-3.10.9/000.bin",
+      "/cdn-chunks/notes-3-3.10.9/001.bin",
+      "/cdn-chunks/notes-3-3.10.9/002.bin",
+      "/cdn-chunks/notes-3-3.10.9/003.bin",
+      "/cdn-chunks/notes-3-3.10.9/004.bin",
+      "/cdn-chunks/notes-3-3.10.9/005.bin",
+      "/cdn-chunks/notes-3-3.10.9/006.bin"
     ]
   },
-  "/notes-ios15-3.10.8.ipa": {
-    "size": 96734689,
-    "filename": "notes-ios15-3.10.8.ipa",
+  "/notes-ios15-3.10.9.ipa": {
+    "size": 96734613,
+    "filename": "notes-ios15-3.10.9.ipa",
     "chunks": [
-      "/cdn-chunks/notes-ios15-3.10.8/000.bin",
-      "/cdn-chunks/notes-ios15-3.10.8/001.bin",
-      "/cdn-chunks/notes-ios15-3.10.8/002.bin",
-      "/cdn-chunks/notes-ios15-3.10.8/003.bin",
-      "/cdn-chunks/notes-ios15-3.10.8/004.bin",
-      "/cdn-chunks/notes-ios15-3.10.8/005.bin"
+      "/cdn-chunks/notes-ios15-3.10.9/000.bin",
+      "/cdn-chunks/notes-ios15-3.10.9/001.bin",
+      "/cdn-chunks/notes-ios15-3.10.9/002.bin",
+      "/cdn-chunks/notes-ios15-3.10.9/003.bin",
+      "/cdn-chunks/notes-ios15-3.10.9/004.bin",
+      "/cdn-chunks/notes-ios15-3.10.9/005.bin"
     ]
   },
   "/bitlife.ipa": {
@@ -184,136 +191,17 @@ const IPA_FILES = {
       "/cdn-chunks/stateio-4.6.8/008.bin"
     ]
   },
-  "/notes-livecontainer-3.10.8.ipa": {
-    "size": 108811676,
-    "filename": "notes-livecontainer-3.10.8.ipa",
+  "/notes-livecontainer-3.10.9.ipa": {
+    "size": 108811364,
+    "filename": "notes-livecontainer-3.10.9.ipa",
     "chunks": [
-      "/cdn-chunks/notes-livecontainer-3.10.8/000.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/001.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/002.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/003.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/004.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/005.bin",
-      "/cdn-chunks/notes-livecontainer-3.10.8/006.bin"
-    ]
-  },
-  "/purio-1.0.0.ipa": {
-    "size": 1729167,
-    "filename": "purio-1.0.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.0.0/000.bin"
-    ]
-  },
-  "/calcul-ette-4.6.25.ipa": {
-    "size": 3115346,
-    "filename": "calcul-ette-4.6.25.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-4.6.25/000.bin"
-    ]
-  },
-  "/purio-1.1.0.ipa": {
-    "size": 4995240,
-    "filename": "purio-1.1.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.1.0/000.bin"
-    ]
-  },
-  "/purio-1.2.0.ipa": {
-    "size": 4304654,
-    "filename": "purio-1.2.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.2.0/000.bin"
-    ]
-  },
-  "/calcul-ette-4.6.26.ipa": {
-    "size": 3138022,
-    "filename": "calcul-ette-4.6.26.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-4.6.26/000.bin"
-    ]
-  },
-  "/purio-1.3.0.ipa": {
-    "size": 4395793,
-    "filename": "purio-1.3.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.3.0/000.bin"
-    ]
-  },
-  "/calcul-ette-5.0.0.ipa": {
-    "size": 3365400,
-    "filename": "calcul-ette-5.0.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.0.0/000.bin"
-    ]
-  },
-  "/purio-1.4.0.ipa": {
-    "size": 4411909,
-    "filename": "purio-1.4.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.4.0/000.bin"
-    ]
-  },
-  "/calcul-ette-5.1.0.ipa": {
-    "size": 3473745,
-    "filename": "calcul-ette-5.1.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.1.0/000.bin"
-    ]
-  },
-  "/purio-1.5.0.ipa": {
-    "size": 4421868,
-    "filename": "purio-1.5.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.5.0/000.bin"
-    ]
-  },
-  "/calcul-ette-5.2.0.ipa": {
-    "size": 3537905,
-    "filename": "calcul-ette-5.2.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.2.0/000.bin"
-    ]
-  },
-  "/purio-1.6.0.ipa": {
-    "size": 4435570,
-    "filename": "purio-1.6.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.6.0/000.bin"
-    ]
-  },
-  "/calcul-ette-5.3.0.ipa": {
-    "size": 3683651,
-    "filename": "calcul-ette-5.3.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.3.0/000.bin"
-    ]
-  },
-  "/purio-1.7.0.ipa": {
-    "size": 4469747,
-    "filename": "purio-1.7.0.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.7.0/000.bin"
-    ]
-  },
-  "/calcul-ette-5.4.0.ipa": {
-    "size": 3688121,
-    "filename": "calcul-ette-5.4.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.4.0/000.bin"
-    ]
-  },
-  "/purio-1.7.1.ipa": {
-    "size": 4469730,
-    "filename": "purio-1.7.1.ipa",
-    "chunks": [
-      "/cdn-chunks/purio-1.7.1/000.bin"
-    ]
-  },
-  "/calcul-ette-5.5.0.ipa": {
-    "size": 3718263,
-    "filename": "calcul-ette-5.5.0.ipa",
-    "chunks": [
-      "/cdn-chunks/calcul-ette-5.5.0/000.bin"
+      "/cdn-chunks/notes-livecontainer-3.10.9/000.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/001.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/002.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/003.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/004.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/005.bin",
+      "/cdn-chunks/notes-livecontainer-3.10.9/006.bin"
     ]
   }
 };

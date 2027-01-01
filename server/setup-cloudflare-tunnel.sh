@@ -7,7 +7,7 @@
 # --cloudflare-tunnel : installation du serveur, cloudflared, tunnel, DNS et
 # vérification HTTPS en une seule commande, pour n'importe quel domaine.
 #
-#   curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+#   curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
 #     | sudo bash -s -- --auto --domain sync.exemple.com --cloudflare-tunnel
 #
 # Ce script de compatibilité relance simplement l'installateur principal avec
@@ -16,7 +16,7 @@
 #
 set -euo pipefail
 
-INSTALLER_URL="${NOTES_SYNC_INSTALLER_URL:-https://anonymousdev-1.pages.dev/server/install-notes-sync.sh}"
+INSTALLER_URL="${NOTES_SYNC_INSTALLER_URL:-https://notes-sync-server.pages.dev/server/install-notes-sync.sh}"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'Erreur : %s\n' "$*" >&2; exit 1; }
