@@ -20,6 +20,15 @@
       "website": "https://anonymousdev-1.pages.dev",
       "versions": [
         {
+          "version": "5.5.0",
+          "buildVersion": "95",
+          "date": "2027-01-01T16:44:41Z",
+          "localizedDescription": "**calcul'ette 5.5.0**\n\n• **Sites partenaires** : sous chaque site, un interrupteur par partie choisit où il s'affiche — Accueil, Suggestions, Recherche et, pour Pornhub uniquement, Shorties. Un site masqué reste activé pour le compte, l'historique et les favoris ; au moins un site reste affiché dans l'accueil, les suggestions et la recherche.\n• **Résultats par pertinence** : l'accueil, les suggestions et la recherche (vidéos et profils) mélangent tous les sites affichés et trient les résultats selon leur pertinence (correspondance du titre, rang dans le site, note, vues), sans alternance ni égalité entre sites.\n• **Correctif** : traductions des textes des Réglages dans les 33 langues.\n\n**calcul'ette 5.5.0**\n\n• **Partner sites**: under each site, one switch per section chooses where it appears — Home, Suggestions, Search and, for Pornhub only, Shorties. A hidden site stays enabled for the account, history and favourites; at least one site stays visible in Home, Suggestions and Search.\n• **Relevance-ranked results**: Home, Suggestions and Search (videos and profiles) mix all shown sites and rank results by relevance (title match, rank in the site, rating, views), with no alternation or equality between sites.\n• **Fix**: Settings texts translated in all 33 languages.",
+          "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-5.5.0.ipa",
+          "size": 3718263,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "5.4.0",
           "buildVersion": "94",
           "date": "2027-01-01T15:56:22Z",
@@ -92,11 +101,11 @@
           "minOSVersion": "15.0"
         }
       ],
-      "version": "5.4.0",
-      "versionDate": "2027-01-01T15:56:22Z",
-      "versionDescription": "**calcul'ette 5.4.0**\n\n• **Historique réparé** : la vidéo qui vient d'être lue reste toujours en tête ; les anciennes entrées sans date ne passent plus devant elle (cause du classement au milieu). Revoir une vidéo supprimée de l'historique la réaffiche.\n• **Sites partenaires** : un interrupteur devant chaque site connecté permet de l'afficher ou non dans l'accueil, les suggestions, la recherche et les Shorties (Pornhub uniquement). Un site masqué reste activé pour le compte, l'historique et les favoris. L'accueil, les suggestions, la recherche et les Shorties se mettent à jour immédiatement.\n• **Historique du compte** : la vue n'est envoyée à Pornhub que si le flux est réellement lisible ; une extraction en échec n'ajoute plus la vidéo à l'historique du compte.\n• **Correctifs** : flux mis à jour dès qu'un site est activé ou masqué, filtres de recherche limités aux sites affichés, bouton « Se reconnecter » aux couleurs d'accent.\n\n**calcul'ette 5.4.0**\n\n• **History fixed**: the video you just watched always stays at the top; old entries with no date no longer jump ahead of it (which pushed it to the middle). Watching a removed video again brings it back to history.\n• **Partner sites**: a switch in front of each connected site shows or hides it in Home, Suggestions, Search and Shorties (Pornhub only). A hidden site stays enabled for the account, history and favourites. Home, Suggestions, Search and Shorties refresh immediately.\n• **Account history**: the view is sent to Pornhub only when a stream is actually available; a failed extraction no longer adds the video to the account history.\n• **Fixes**: feeds refresh as soon as a site is enabled or hidden, search filters limited to shown sites, “Sign in again” button uses accent colours.",
-      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-5.4.0.ipa",
-      "size": 3688121,
+      "version": "5.5.0",
+      "versionDate": "2027-01-01T16:44:41Z",
+      "versionDescription": "**calcul'ette 5.5.0**\n\n• **Sites partenaires** : sous chaque site, un interrupteur par partie choisit où il s'affiche — Accueil, Suggestions, Recherche et, pour Pornhub uniquement, Shorties. Un site masqué reste activé pour le compte, l'historique et les favoris ; au moins un site reste affiché dans l'accueil, les suggestions et la recherche.\n• **Résultats par pertinence** : l'accueil, les suggestions et la recherche (vidéos et profils) mélangent tous les sites affichés et trient les résultats selon leur pertinence (correspondance du titre, rang dans le site, note, vues), sans alternance ni égalité entre sites.\n• **Correctif** : traductions des textes des Réglages dans les 33 langues.\n\n**calcul'ette 5.5.0**\n\n• **Partner sites**: under each site, one switch per section chooses where it appears — Home, Suggestions, Search and, for Pornhub only, Shorties. A hidden site stays enabled for the account, history and favourites; at least one site stays visible in Home, Suggestions and Search.\n• **Relevance-ranked results**: Home, Suggestions and Search (videos and profiles) mix all shown sites and rank results by relevance (title match, rank in the site, rating, views), with no alternation or equality between sites.\n• **Fix**: Settings texts translated in all 33 languages.",
+      "downloadURL": "https://anonymousdev-1.pages.dev/calcul-ette-5.5.0.ipa",
+      "size": 3718263,
       "minOSVersion": "15.0"
     },
     {
