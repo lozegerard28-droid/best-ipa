@@ -38,7 +38,7 @@ struct NotesServerGuideView: View {
     }
 
     /// Script d'installation en une commande, hébergé directement sur Cloudflare.
-    static let installerURL = "https://anonymousdev-1.pages.dev/server/install-notes-sync.sh"
+    static let installerURL = "https://notes-sync-server.pages.dev/server/install-notes-sync.sh"
 
     @State private var mode: InstallMode = .automatic
     @State private var domain: String = ""

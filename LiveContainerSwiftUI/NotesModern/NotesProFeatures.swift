@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.8"
+    static let currentFeatureVersion = "3.10.9"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,10 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "eye.slash.fill", color: .teal, title: "Flou de confidentialité multitâche réparé",
-                detail: "Le flou s'affiche maintenant dans le sélecteur d'apps, avec ou sans code secret. Dès que Note's perd le premier plan, un voile flouté est posé immédiatement au-dessus de tous les écrans (réglages, feuilles, alertes), puis retiré au retour dans l'app."),
-        Feature(icon: "rectangle.portrait.on.rectangle.portrait.angled.fill", color: .blue, title: "Flou fiable au passage en arrière-plan",
-                detail: "Le voile n'attend plus le rendu de l'interface : il est ajouté dès la notification système de mise en arrière-plan, pour que l'aperçu du sélecteur d'apps ne montre jamais le contenu de Note's. L'interrupteur « Flou de confidentialité multitâche » reste dans Réglages › Sécurité & contrôle parental.")
+        Feature(icon: "server.rack", color: .blue, title: "Installation du serveur fiabilisée",
+                detail: "Le guide d'installation serveur et la commande de l'app utilisent maintenant une adresse Cloudflare dédiée aux scripts. La commande fonctionne à chaque fois, même après la mise à jour du portail des apps."),
+        Feature(icon: "checkmark.shield.fill", color: .green, title: "Scripts serveur toujours disponibles",
+                detail: "Les scripts d'installation et le serveur de synchronisation sont hébergés séparément : une publication de calcul'ette ou de Purio ne peut plus les effacer. Copie la commande du guide, colle-la dans le terminal du serveur et réponds aux questions.")
     ]
 
     var body: some View {

@@ -3,14 +3,14 @@
 # Note's — installation du serveur de synchronisation en UNE COMMANDE.
 #
 #   Interactive :
-#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh | sudo bash
+#     curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh | sudo bash
 #
 #   100 % automatique :
-#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+#     curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
 #       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 #
 #   Avec un dossier personnalisé :
-#     curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+#     curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
 #       | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
 #
 # Tout est installé dans un seul dossier choisi par l'utilisateur (défaut :
@@ -25,7 +25,7 @@
 #
 set -euo pipefail
 
-RAW_BASE="https://anonymousdev-1.pages.dev/server"
+RAW_BASE="https://notes-sync-server.pages.dev/server"
 DEFAULT_SERVER_SOURCE="${RAW_BASE}/notes_sync_server.py"
 DEFAULT_ROOT="/var/www/Note's"
 DEFAULT_PORT="8787"
@@ -101,22 +101,22 @@ ou Cloudflare Tunnel, e-mail, port, dossier d'installation, code d'accès) depui
 
 Exemples :
   Interactive :
-    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh | sudo bash
+    curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh | sudo bash
 
   Automatique avec domaine et HTTPS :
-    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+    curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --domain sync.example.com --https --email moi@example.com --token 0123456789abcdef0123456789abcdef
 
   Automatique avec domaine et Cloudflare Tunnel (universel, n'importe quel domaine) :
-    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+    curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --domain sync.example.com --cloudflare-tunnel --token 0123456789abcdef0123456789abcdef
 
   Automatique sans domaine (HTTP sur le port 8787) :
-    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+    curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --no-https --port 8787 --token 0123456789abcdef0123456789abcdef
 
   Automatique avec un dossier au choix :
-    curl -fsSL https://anonymousdev-1.pages.dev/server/install-notes-sync.sh \
+    curl -fsSL https://notes-sync-server.pages.dev/server/install-notes-sync.sh \
       | sudo bash -s -- --auto --no-https --dir "/srv/notes-sync" --token 0123456789abcdef0123456789abcdef
 EOF
 }
