@@ -878,6 +878,8 @@ private enum LocationSimulationStatus {
     static let locationSimulation: Int32 = 10
     static let locationSet: Int32 = 11
     static let locationClear: Int32 = 12
+    /// La liaison existante est morte et n'a pas pu être recréée (5G seule).
+    static let linkLost: Int32 = 13
 }
 
 private enum LocationSimulationState {
@@ -886,11 +888,12 @@ private enum LocationSimulationState {
     static var remoteServer: OpaquePointer?
     static var locationSimulation: OpaquePointer?
 
+    static var isOpen: Bool { locationSimulation != nil }
+
     static func cleanup() {
-        if let locationSimulation {
-            location_simulation_free(locationSimulation)
-            self.locationSimulation = nil
-        }
+        // Le client de localisation emprunte le serveur distant : libérer le
+        // client d'abord, puis le serveur, le handshake et l'adaptateur.
+        dropLocationSimulation()
         if let remoteServer {
             remote_server_free(remoteServer)
             self.remoteServer = nil
@@ -904,10 +907,167 @@ private enum LocationSimulationState {
             self.adapter = nil
         }
     }
+
+    /// Libère seulement le client DVT : le serveur RSD et le tunnel restent
+    /// ouverts et peuvent recréer un client sans nouvelle liaison.
+    static func dropLocationSimulation() {
+        if let locationSimulation {
+            location_simulation_free(locationSimulation)
+            self.locationSimulation = nil
+        }
+    }
 }
 
 enum LocationSimulationCommandQueue {
     static let shared = DispatchQueue(label: "com.stik.location-sim", qos: .userInitiated)
+}
+
+private let locationConnectAttempts = 3
+
+/// Prévient l'interface et les autres vues que la liaison vient d'être créée.
+private func locationLinkDidOpen(deviceIP: String) {
+    DeviceConnectionContext.recordSuccessfulLoopbackConnection(to: deviceIP)
+    LocationLinkCenter.shared.setLinkOpen(true)
+    let conditions = deviceIP == DeviceConnectionContext.defaultTargetIPAddress ? ConnectionDiagnostics.networkConditions() : nil
+    let notice = ConnectionDiagnostics.connectedNotice(targetIP: deviceIP, conditions: conditions)
+    NotificationCenter.default.post(name: .locationTunnelConnected, object: notice)
+}
+
+private func locationLinkDidClose() {
+    LocationLinkCenter.shared.setLinkOpen(false)
+}
+
+/// Ouvre le tunnel RPPairing, le serveur distant RSD et le client de
+/// localisation s'ils ne sont pas déjà ouverts. Réessaie quelques fois pour
+/// absorber un refus transitoire (service pas encore prêt, reset).
+/// À appeler uniquement sur LocationSimulationCommandQueue.
+private func openLocationSession(_ deviceIP: String, _ pairingFile: String) -> Int32 {
+    if LocationSimulationState.isOpen { return LocationSimulationStatus.ok }
+    guard FileManager.default.fileExists(atPath: pairingFile) else {
+        _ = clear_simulated_location()
+        DispatchQueue.main.async {
+            LocationSimulationSession.shared.stop()
+        }
+        return LocationSimulationStatus.pairingRead
+    }
+
+    var address = sockaddr_in()
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = in_port_t(RemotePairingPortResolver.resolve(targetIPAddress: deviceIP)).bigEndian
+    let inetResult = deviceIP.withCString { inet_pton(AF_INET, $0, &address.sin_addr) }
+    guard inetResult == 1 else {
+        return LocationSimulationStatus.invalidIP
+    }
+
+    var lastCode = LocationSimulationStatus.providerCreate
+    for attempt in 0..<locationConnectAttempts {
+        if attempt > 0 {
+            Thread.sleep(forTimeInterval: attempt == 1 ? 0.35 : 0.9)
+        }
+        LocationSimulationState.cleanup()
+
+        var pairingHandle: OpaquePointer?
+        let pairingError = pairingFile.withCString { rp_pairing_file_read($0, &pairingHandle) }
+        if let pairingError {
+            idevice_error_free(pairingError)
+            lastCode = LocationSimulationStatus.pairingRead
+            continue
+        }
+        guard let pairingHandle else {
+            lastCode = LocationSimulationStatus.pairingRead
+            continue
+        }
+        defer { rp_pairing_file_free(pairingHandle) }
+
+        let providerError = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                tunnel_create_rppairing(
+                    $0,
+                    socklen_t(MemoryLayout<sockaddr_in>.stride),
+                    "StikDebugLocation",
+                    pairingHandle,
+                    nil,
+                    nil,
+                    &LocationSimulationState.adapter,
+                    &LocationSimulationState.handshake
+                )
+            }
+        }
+        if let providerError {
+            idevice_error_free(providerError)
+            lastCode = LocationSimulationStatus.providerCreate
+            continue
+        }
+
+        let remoteServerError = remote_server_connect_rsd(
+            LocationSimulationState.adapter,
+            LocationSimulationState.handshake,
+            &LocationSimulationState.remoteServer
+        )
+        if let remoteServerError {
+            idevice_error_free(remoteServerError)
+            lastCode = LocationSimulationStatus.remoteServer
+            continue
+        }
+
+        let locationSimulationError = location_simulation_new(
+            LocationSimulationState.remoteServer,
+            &LocationSimulationState.locationSimulation
+        )
+        if let locationSimulationError {
+            idevice_error_free(locationSimulationError)
+            lastCode = LocationSimulationStatus.locationSimulation
+            continue
+        }
+        // Le client emprunte le serveur distant : on garde les deux handles
+        // pour pouvoir recréer le client seul si besoin (sans nouveau tunnel).
+        return LocationSimulationStatus.ok
+    }
+    LocationSimulationState.cleanup()
+    return lastCode
+}
+
+/// Envoie une position sur le client existant, avec un second essai immédiat
+/// (un hoquet transitoire ne doit pas couper la liaison).
+private func setLocationOnSession(_ latitude: Double, _ longitude: Double) -> Bool {
+    guard let session = LocationSimulationState.locationSimulation else { return false }
+    if let error = location_simulation_set(session, latitude, longitude) {
+        idevice_error_free(error)
+        if let retryError = location_simulation_set(session, latitude, longitude) {
+            idevice_error_free(retryError)
+            return false
+        }
+        return true
+    }
+    return true
+}
+
+/// Recrée seulement le client DVT de localisation sur le serveur RSD encore
+/// ouvert (pas de nouveau tunnel, donc rien qui dépende du chemin réseau).
+private func recreateLocationSimulation() -> Int32 {
+    guard let server = LocationSimulationState.remoteServer else {
+        return LocationSimulationStatus.linkLost
+    }
+    LocationSimulationState.dropLocationSimulation()
+    let error = location_simulation_new(server, &LocationSimulationState.locationSimulation)
+    if let error {
+        idevice_error_free(error)
+        return LocationSimulationStatus.linkLost
+    }
+    return LocationSimulationStatus.ok
+}
+
+/// Ouvre seulement la liaison (tunnel + RSD + service de localisation), sans
+/// envoyer de position. Utilisée par l'assistant de liaison avant de démarrer
+/// une simulation. À appeler sur LocationSimulationCommandQueue.
+func prepare_location_link(_ deviceIP: String, _ pairingFile: String) -> Int32 {
+    let code = openLocationSession(deviceIP, pairingFile)
+    if code == LocationSimulationStatus.ok {
+        locationLinkDidOpen(deviceIP: deviceIP)
+    } else {
+        locationLinkDidClose()
+    }
+    return code
 }
 
 func simulate_location(_ deviceIP: String, _ latitude: Double, _ longitude: Double, _ pairingFile: String) -> Int32 {
@@ -919,106 +1079,56 @@ func simulate_location(_ deviceIP: String, _ latitude: Double, _ longitude: Doub
         return LocationSimulationStatus.pairingRead
     }
 
-    if let locationSimulation = LocationSimulationState.locationSimulation {
-        if let ffiError = location_simulation_set(locationSimulation, latitude, longitude) {
-            idevice_error_free(ffiError)
-            LocationSimulationState.cleanup()
-        } else {
+    if LocationSimulationState.isOpen {
+        if setLocationOnSession(latitude, longitude) {
             return LocationSimulationStatus.ok
         }
-    }
-
-    var address = sockaddr_in()
-    address.sin_family = sa_family_t(AF_INET)
-    address.sin_port = in_port_t(RemotePairingPortResolver.resolve(targetIPAddress: deviceIP)).bigEndian
-
-    let inetResult = deviceIP.withCString { inet_pton(AF_INET, $0, &address.sin_addr) }
-    guard inetResult == 1 else {
-        return LocationSimulationStatus.invalidIP
-    }
-
-    var pairingHandle: OpaquePointer?
-    let pairingError = pairingFile.withCString { rp_pairing_file_read($0, &pairingHandle) }
-    if let pairingError {
-        idevice_error_free(pairingError)
-        return LocationSimulationStatus.pairingRead
-    }
-
-    guard let pairingHandle else {
-        return LocationSimulationStatus.pairingRead
-    }
-
-    defer { rp_pairing_file_free(pairingHandle) }
-
-    let providerError = withUnsafePointer(to: &address) { pointer in
-        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            tunnel_create_rppairing(
-                $0,
-                socklen_t(MemoryLayout<sockaddr_in>.stride),
-                "StikDebugLocation",
-                pairingHandle,
-                nil,
-                nil,
-                &LocationSimulationState.adapter,
-                &LocationSimulationState.handshake
-            )
+        // Le client DVT ne répond plus : le recréer sur le même serveur RSD,
+        // sans toucher au tunnel (une liaison ouverte survit au passage en 5G).
+        if recreateLocationSimulation() == LocationSimulationStatus.ok,
+           setLocationOnSession(latitude, longitude) {
+            return LocationSimulationStatus.ok
         }
+        // Le serveur RSD est mort aussi : tout nettoyer, puis retenter.
+        LocationSimulationState.cleanup()
+        locationLinkDidClose()
+        let reopenCode = openLocationSession(deviceIP, pairingFile)
+        guard reopenCode == LocationSimulationStatus.ok else {
+            return LocationSimulationStatus.linkLost
+        }
+        guard setLocationOnSession(latitude, longitude) else {
+            LocationSimulationState.cleanup()
+            locationLinkDidClose()
+            return LocationSimulationStatus.locationSet
+        }
+        locationLinkDidOpen(deviceIP: deviceIP)
+        return LocationSimulationStatus.ok
     }
 
-    if let providerError {
-        idevice_error_free(providerError)
-        LocationSimulationState.cleanup()
-        return LocationSimulationStatus.providerCreate
+    let code = openLocationSession(deviceIP, pairingFile)
+    guard code == LocationSimulationStatus.ok else {
+        locationLinkDidClose()
+        return code
     }
-
-    let remoteServerError = remote_server_connect_rsd(
-        LocationSimulationState.adapter,
-        LocationSimulationState.handshake,
-        &LocationSimulationState.remoteServer
-    )
-    if let remoteServerError {
-        idevice_error_free(remoteServerError)
+    guard setLocationOnSession(latitude, longitude) else {
         LocationSimulationState.cleanup()
-        return LocationSimulationStatus.remoteServer
-    }
-
-    let locationSimulationError = location_simulation_new(
-        LocationSimulationState.remoteServer,
-        &LocationSimulationState.locationSimulation
-    )
-    if let locationSimulationError {
-        idevice_error_free(locationSimulationError)
-        LocationSimulationState.cleanup()
-        return LocationSimulationStatus.locationSimulation
-    }
-
-    LocationSimulationState.remoteServer = nil
-
-    let locationSetError = location_simulation_set(
-        LocationSimulationState.locationSimulation,
-        latitude,
-        longitude
-    )
-    if let locationSetError {
-        idevice_error_free(locationSetError)
-        LocationSimulationState.cleanup()
+        locationLinkDidClose()
         return LocationSimulationStatus.locationSet
     }
-
-    DeviceConnectionContext.recordSuccessfulLoopbackConnection(to: deviceIP)
-    let conditions = deviceIP == DeviceConnectionContext.defaultTargetIPAddress ? ConnectionDiagnostics.networkConditions() : nil
-    let notice = ConnectionDiagnostics.connectedNotice(targetIP: deviceIP, conditions: conditions)
-    NotificationCenter.default.post(name: .locationTunnelConnected, object: notice)
+    locationLinkDidOpen(deviceIP: deviceIP)
     return LocationSimulationStatus.ok
 }
 
 func clear_simulated_location() -> Int32 {
     guard let locationSimulation = LocationSimulationState.locationSimulation else {
+        LocationSimulationState.cleanup()
+        locationLinkDidClose()
         return LocationSimulationStatus.locationClear
     }
 
     let ffiError = location_simulation_clear(locationSimulation)
     LocationSimulationState.cleanup()
+    locationLinkDidClose()
 
     if let ffiError {
         idevice_error_free(ffiError)

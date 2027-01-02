@@ -8,6 +8,7 @@
 //  Débogage & Android, Comportement, Stockage et Sauvegarde, serveur & stockage.
 //
 
+import Combine
 import Foundation
 import Security
 import SwiftUI
@@ -1039,6 +1040,8 @@ struct NotesBehaviorSettingsView: View {
 
     @State private var successShow = false
     @State private var successInfo = ""
+    @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
+    @AppStorage("notes.fixGuestLocalNotifications") private var guestNotifications = true
 
     var body: some View {
         List {
@@ -1064,6 +1067,46 @@ struct NotesBehaviorSettingsView: View {
             }
 
             Section {
+                HStack {
+                    NotesSettingsIconLabel(icon: "bell.fill", color: .orange, title: "Autorisation")
+                    Spacer()
+                    Text(notificationStatusText)
+                        .font(.footnote)
+                        .foregroundColor(notificationStatusColor)
+                }
+                if notificationStatus == .notDetermined {
+                    Button {
+                        requestNotifications()
+                    } label: {
+                        NotesSettingsIconLabel(icon: "bell.badge.fill", color: .green, title: "Autoriser les notifications")
+                    }
+                    .foregroundColor(.primary)
+                }
+                if notificationStatus == .denied {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        NotesSettingsIconLabel(icon: "gearshape.fill", color: .gray, title: "Autoriser dans Réglages")
+                    }
+                    .foregroundColor(.primary)
+                }
+                Button {
+                    sendTestNotification()
+                } label: {
+                    NotesSettingsIconLabel(icon: "paperplane.fill", color: .blue, title: "Envoyer une notification de test")
+                }
+                .foregroundColor(.primary)
+
+                Toggle(isOn: $guestNotifications) {
+                    NotesSettingsIconLabel(icon: "app.badge.fill", color: .purple, title: "Notifications locales des apps")
+                }
+                .tint(NotesPalette.accent)
+                .onChange(of: guestNotifications) { enabled in
+                    NotesGuestNotificationSettings.applyToAllApps(enabled)
+                }
+
                 Button {
                     clearNotifications()
                 } label: {
@@ -1072,6 +1115,8 @@ struct NotesBehaviorSettingsView: View {
                 .foregroundColor(.primary)
             } header: {
                 Text("Notifications")
+            } footer: {
+                Text("Note's t'envoie une notification pour les demandes et alertes du contrôle parental, et les apps lancées dans Note's peuvent afficher leurs notifications locales (elles apparaissent au nom de Note's). Sans compte développeur payant, iOS n'autorise pas les vraies notifications push : Note's vérifie le serveur quand il est ouvert et, au mieux, quand iOS le réveille en arrière-plan.")
             }
         }
         .listStyle(.insetGrouped)
@@ -1082,6 +1127,57 @@ struct NotesBehaviorSettingsView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(successInfo)
+        }
+        .onAppear {
+            refreshNotificationStatus()
+            guestNotifications = NotesGuestNotificationSettings.isEnabled
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            refreshNotificationStatus()
+        }
+    }
+
+    private var notificationStatusText: String {
+        switch notificationStatus {
+        case .authorized, .provisional, .ephemeral: return "Autorisées"
+        case .denied: return "Refusées"
+        case .notDetermined: return "Pas encore demandé"
+        @unknown default: return "Inconnu"
+        }
+    }
+
+    private var notificationStatusColor: Color {
+        switch notificationStatus {
+        case .authorized, .provisional, .ephemeral: return .green
+        case .denied: return .red
+        default: return .orange
+        }
+    }
+
+    private func refreshNotificationStatus() {
+        NotesNotificationManager.shared.fetchAuthorizationStatus { status in
+            notificationStatus = status
+        }
+    }
+
+    private func requestNotifications() {
+        NotesNotificationManager.shared.requestAuthorizationIfNeeded { granted in
+            refreshNotificationStatus()
+            successInfo = granted ? "Notifications autorisées." : "Notifications refusées : autorise-les dans Réglages › Note's › Notifications."
+            successShow = true
+        }
+    }
+
+    private func sendTestNotification() {
+        NotesNotificationManager.shared.requestAuthorizationIfNeeded { granted in
+            if granted {
+                NotesNotificationManager.shared.post(identifier: "notes-test-\(UUID().uuidString)", title: "Note's", body: "Les notifications de Note's fonctionnent.")
+                successInfo = "Notification de test envoyée. Si Note's est ouvert, elle s'affiche en bannière."
+            } else {
+                successInfo = "Autorise les notifications pour Note's dans Réglages avant le test."
+            }
+            refreshNotificationStatus()
+            successShow = true
         }
     }
 

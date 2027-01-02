@@ -19,7 +19,7 @@ struct ConnectionDiagnosis: Equatable {
         case .deviceLocked: return String(localized: "Device is locked")
         case .developerMode: return String(localized: "Developer Mode is off")
         case .developerService: return String(localized: "Developer service unavailable")
-        case .cellular: return String(localized: "Enable Airplane Mode")
+        case .cellular: return "Liaison à créer"
         case .networkUnavailable: return String(localized: "Disable Airplane Mode")
         case .noVPN: return String(localized: "Start the Loopback VPN")
         case .vpnUnresponsive: return String(localized: "Loopback VPN is unavailable")
@@ -74,7 +74,7 @@ struct ConnectionDiagnosis: Equatable {
         case .developerService:
             return String(localized: "Check that Developer Mode is enabled. Try reconnecting; if the service is still unavailable, redownload the developer disk image in Settings.")
         case .cellular:
-            return String(localized: "Keep the Loopback VPN connected. Enable Airplane Mode by swiping down from the top-right corner of your screen and tapping the airplane icon, then return here.")
+            return "iOS refuse une nouvelle liaison en 5G seule. Garde le VPN de boucle locale actif, puis ouvre la liaison : connecte un Wi-Fi (même sans Internet), ou coupe les données cellulaires 2 à 3 s (ou active le mode avion 3 s). La 5G revient ensuite sans couper la liaison."
         case .networkUnavailable:
             return String(localized: "Disable Airplane Mode by swiping down from the top-right corner of your screen and tapping the airplane icon, then return here.")
         case .noVPN:
@@ -194,8 +194,19 @@ enum ConnectionDiagnostics {
 
     static func connectedNotice(targetIP: String, conditions: NetworkConditions?) -> String? {
         guard targetIP == DeviceConnectionContext.defaultTargetIPAddress,
-              let conditions, !conditions.wifi, !conditions.cellular else { return nil }
-        return "Connecté via le mode avion — tu peux désactiver le mode avion, Note's reste connecté."
+              let conditions else { return nil }
+        if conditions.wifi {
+            return "Liaison active via le Wi-Fi — tu peux couper le Wi-Fi : la 5G reste allumée et Note's reste connecté."
+        }
+        if !conditions.cellular {
+            return "Liaison active — tu peux remettre les données cellulaires ou désactiver le mode avion : la 5G reste allumée et Note's reste connecté."
+        }
+        return nil
+    }
+
+    /// Le VPN de boucle locale est-il actif ? (interface utun montée)
+    static func loopbackVPNActive() -> Bool {
+        hasActiveTunnel() ?? false
     }
 
     static func networkConditions() -> NetworkConditions? {

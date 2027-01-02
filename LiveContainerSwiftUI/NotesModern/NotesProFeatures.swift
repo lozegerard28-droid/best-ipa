@@ -528,7 +528,7 @@ struct NotesWallpaperImageView: View {
 // MARK: - "Nouveautés" Sheet
 
 struct NotesWhatsNewView: View {
-    static let currentFeatureVersion = "3.10.9"
+    static let currentFeatureVersion = "3.11.0"
     private static let key = "NotesWhatsNew_SeenVersion"
 
     static var shouldPresent: Bool {
@@ -553,10 +553,14 @@ struct NotesWhatsNewView: View {
     // liste est remplacée par les nouvelles entrées (l'historique ne s'affiche
     // plus dans l'écran Nouveautés).
     private let features: [Feature] = [
-        Feature(icon: "server.rack", color: .blue, title: "Installation du serveur fiabilisée",
-                detail: "Le guide d'installation serveur et la commande de l'app utilisent maintenant une adresse Cloudflare dédiée aux scripts. La commande fonctionne à chaque fois, même après la mise à jour du portail des apps."),
-        Feature(icon: "checkmark.shield.fill", color: .green, title: "Scripts serveur toujours disponibles",
-                detail: "Les scripts d'installation et le serveur de synchronisation sont hébergés séparément : une publication de calcul'ette ou de Purio ne peut plus les effacer. Copie la commande du guide, colle-la dans le terminal du serveur et réponds aux questions.")
+        Feature(icon: "location.circle.fill", color: .blue, title: "Liaison GPS assistée",
+                detail: "En 5G seule, un assistant « Créer la liaison » s'ouvre au début de la simulation : il suit le Wi-Fi, le VPN et la liaison en direct, puis la simulation démarre toute seule dès que la liaison est créée (Wi-Fi, données cellulaires coupées 2–3 s ou mode avion bref)."),
+        Feature(icon: "location.fill", color: .green, title: "Simulation plus stable",
+                detail: "La liaison n'est plus recréée à chaque étape d'un itinéraire. Si elle tombe, l'itinéraire se met en pause à la dernière position et reprend au même endroit dès que la liaison revient. Un son inaudible garde l'app active en arrière-plan."),
+        Feature(icon: "bell.badge.fill", color: .red, title: "Notifications de Note's réparées",
+                detail: "Note's demande maintenant l'autorisation de t'envoyer des notifications, affiche les alertes du contrôle parental même app ouverte et vérifie les nouveautés en arrière-plan toutes les 15 minutes environ."),
+        Feature(icon: "app.badge.fill", color: .orange, title: "Notifications des apps invitées activées",
+                detail: "Le correctif « notifications locales » est activé par défaut pour les apps lancées dans Note's : leurs rappels s'affichent. Un interrupteur et un bouton de test sont dans Réglages › Comportement.")
     ]
 
     var body: some View {

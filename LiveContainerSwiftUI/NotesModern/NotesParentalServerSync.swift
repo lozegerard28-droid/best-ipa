@@ -214,18 +214,6 @@ enum NotesParentalHTTP {
     }
 }
 
-final class NotesParentalNotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
-    static let shared = NotesParentalNotificationDelegate()
-
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter,
-        willPresent notification: UNNotification,
-        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-    ) {
-        completionHandler([.banner, .list, .sound])
-    }
-}
-
 // MARK: - Gestionnaire de synchronisation parent-enfant
 
 @MainActor
@@ -283,7 +271,7 @@ final class NotesParentalServerSync: ObservableObject {
     // MARK: Cycle de vie
 
     func start() {
-        UNUserNotificationCenter.current().delegate = NotesParentalNotificationDelegate.shared
+        NotesNotificationManager.shared.install()
         guard timer == nil else { return }
         let t = Timer(timeInterval: 25, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.syncOnce() }
@@ -650,6 +638,9 @@ final class NotesParentalServerSync: ObservableObject {
         lastSyncDate = now
         statusDetail = "Connecté au serveur parent"
         cloudDoc = doc
+        // Prépare un réveil en arrière-plan (au mieux) pour prévenir plus vite
+        // des nouvelles demandes de l'enfant.
+        NotesBackgroundRefresh.schedule()
     }
 
     private func putDoc(_ doc: NotesParentalCloudDoc, base: URL) async -> String? {
@@ -858,12 +849,11 @@ final class NotesParentalServerSync: ObservableObject {
         alerts = localState.alerts
         unseenAlerts += 1
         persistLocal()
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        let req = UNNotificationRequest(identifier: "notes-parental-\(alert.id.uuidString)", content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(req, withCompletionHandler: nil)
+        let identifier = "notes-parental-\(alert.id.uuidString)"
+        NotesNotificationManager.shared.requestAuthorizationIfNeeded { granted in
+            guard granted else { return }
+            NotesNotificationManager.shared.post(identifier: identifier, title: title, body: body)
+        }
     }
 
     private func setError(_ message: String) {
@@ -872,8 +862,11 @@ final class NotesParentalServerSync: ObservableObject {
     }
 
     private func requestNotifications() async {
-        let center = UNUserNotificationCenter.current()
-        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            NotesNotificationManager.shared.requestAuthorizationIfNeeded { _ in
+                continuation.resume()
+            }
+        }
     }
 
     private func persistLocal() {

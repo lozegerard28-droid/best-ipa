@@ -7,6 +7,13 @@ import Intents
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
+        // Notifications de Note's : délégué installé tout de suite (bannières
+        // visibles même app ouverte) et rafraîchissement en arrière-plan.
+        NotesNotificationManager.shared.install()
+        NotesBackgroundRefresh.register()
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            NotesBackgroundRefresh.schedule()
+        }
         #if NOTES_IOS15
         // Version iOS 15 : sans l'extension iCTRL. Ni serveur local d'automatisation
         // iCTRL (127.0.0.1 / Wi-Fi) ni moteur iCTRL ne démarrent au lancement.
@@ -34,6 +41,15 @@ import Intents
             NotesParentalControlManager.shared.start()
             NotesAutoBackupManager.shared.start()
             NotesParentalServerSync.shared.start()
+        }
+
+        // Autorisation des notifications : demandée une fois, après le premier
+        // affichage. Les notifications de Note's (contrôle parental, serveur,
+        // iCTRL) et celles des apps lancées dans Note's passent par Note's.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            NotesNotificationManager.shared.requestAuthorizationIfNeeded { _ in
+                NotesBackgroundRefresh.schedule()
+            }
         }
         
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
@@ -68,6 +84,16 @@ import Intents
         return configuration
     }
     
+    /// Réveil « fetch » classique : vérifie le serveur parent et signale les
+    /// nouvelles alertes. iOS décide de l'heure et de la fréquence.
+    func application(_ application: UIApplication, performFetchWithCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        Task { @MainActor in
+            let before = NotesParentalServerSync.shared.alerts.count
+            await NotesParentalServerSync.shared.syncOnce()
+            completionHandler(NotesParentalServerSync.shared.alerts.count > before ? .newData : .noData)
+        }
+    }
+
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         switch intent {
         case is ViewAppIntent: return ViewAppIntentHandler()

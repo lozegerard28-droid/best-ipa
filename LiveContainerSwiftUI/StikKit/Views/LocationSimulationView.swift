@@ -913,6 +913,13 @@ final class LocationSearchCompleter: NSObject, ObservableObject, MKLocalSearchCo
     }
 }
 
+/// Démarrage de simulation mis en attente pendant que l'assistant de liaison
+/// ouvre la liaison (5G seule).
+private enum PendingLinkStart {
+    case point(CLLocationCoordinate2D)
+    case route
+}
+
 struct LocationSimulationView: View {
     // La simulation GPS ouvre son propre tunnel RPPairing (simulate_location) :
     // l'état de connexion affiché ici est celui de ce tunnel, pas celui du tunnel JIT.
@@ -920,6 +927,9 @@ struct LocationSimulationView: View {
     @State private var connectionErrorMessage: String?
     @State private var didCopyGPSDiagnostic = false
     @ObservedObject private var simulationSession = LocationSimulationSession.shared
+    @ObservedObject private var linkCenter = LocationLinkCenter.shared
+    @State private var showLinkGuide = false
+    @State private var pendingLinkStart: PendingLinkStart?
     @State private var coordinate: CLLocationCoordinate2D?
     @State private var focusRegionRequest: MKCoordinateRegion?
     @State private var focusRegionToken = 0
@@ -1028,6 +1038,12 @@ struct LocationSimulationView: View {
 
     private var hasActiveSimulation: Bool {
         simulationSession.isActive || simulatedCoordinate != nil || routePlaybackTask != nil
+    }
+
+    /// Une simulation tourne mais la liaison n'est pas ouverte : bandeau
+    /// « Liaison interrompue » cliquable (l'assistant garde la main).
+    private var showsLinkLostBanner: Bool {
+        hasActiveSimulation && !linkCenter.linkOpen && locationConnectionNotice == nil && connectionErrorMessage == nil
     }
 
     private var isRouteRunning: Bool {
@@ -1223,7 +1239,7 @@ struct LocationSimulationView: View {
         }
         .safeAreaInset(edge: .top) {
             VStack(spacing: 8) {
-                if !pairingExists || locationConnectionNotice != nil || connectionErrorMessage != nil {
+                if !pairingExists || locationConnectionNotice != nil || connectionErrorMessage != nil || showsLinkLostBanner {
                     Group {
                         if !pairingExists {
                             gpsStatusBanner(
@@ -1233,12 +1249,24 @@ struct LocationSimulationView: View {
                                 detail: "Importe ton fichier d'appairage dans Réglages › Outils, puis reviens ici."
                             )
                         } else if let notice = locationConnectionNotice {
-                            Label(notice, systemImage: "airplane")
+                            Label(notice, systemImage: "link")
                                 .font(.subheadline)
                                 .foregroundStyle(.green)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         } else if let error = connectionErrorMessage {
                             gpsErrorBanner(error)
+                        } else if showsLinkLostBanner {
+                            Button {
+                                presentLinkGuide(pending: nil)
+                            } label: {
+                                gpsStatusBanner(
+                                    icon: "link",
+                                    color: .orange,
+                                    title: "Liaison interrompue",
+                                    detail: "Touche ici pour rouvrir l'assistant de liaison (Wi-Fi, coupure des données 2 à 3 s ou mode avion bref)."
+                                )
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(12)
@@ -1256,6 +1284,21 @@ struct LocationSimulationView: View {
         .onReceive(NotificationCenter.default.publisher(for: .locationTunnelConnected).receive(on: DispatchQueue.main)) { notification in
             locationConnectionNotice = notification.object as? String
         }
+        .onChange(of: linkCenter.linkOpen) { open in
+            guard open else { return }
+            if let start = pendingLinkStart {
+                pendingLinkStart = nil
+                if showLinkGuide { showLinkGuide = false }
+                DispatchQueue.main.async { performPendingLinkStart(start) }
+            } else if showLinkGuide {
+                showLinkGuide = false
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if hasActiveSimulation, !linkCenter.linkOpen {
+                ensureLinkGuideForLostLink()
+            }
+        }
         .onChange(of: simulationSession.isActive) { isActive in
             guard !isActive else { return }
             simulatedCoordinate = nil
@@ -1263,10 +1306,12 @@ struct LocationSimulationView: View {
             cancelRoutePlayback(resetMarker: true)
             endBackgroundTask()
             locationConnectionNotice = nil
+            pendingLinkStart = nil
+            linkCenter.endTrying()
         }
         .task(id: locationConnectionNotice) {
             guard locationConnectionNotice != nil else { return }
-            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
             guard !Task.isCancelled else { return }
             locationConnectionNotice = nil
         }
@@ -1313,6 +1358,13 @@ struct LocationSimulationView: View {
         .sheet(isPresented: $showRoutePreview) {
             routePreviewSheet
         }
+        .sheet(isPresented: $showLinkGuide, onDismiss: { linkGuideDismissed() }) {
+            LocationLinkGuideView(
+                center: linkCenter,
+                pendingMessage: linkGuidePendingMessage,
+                onClose: { showLinkGuide = false }
+            )
+        }
         .alert(alertTitle, isPresented: $showAlert) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -1358,6 +1410,7 @@ struct LocationSimulationView: View {
             importCoordinates(result)
         }
         .onAppear {
+            linkCenter.start()
             loadBookmarks()
             loadRouteSpeedSettings()
             if let routeCoordinates = simulationSession.routeCoordinates, isRouteRunning || !hasRestoredSimulation {
@@ -1389,6 +1442,9 @@ struct LocationSimulationView: View {
             }
             hasRestoredSimulation = true
             autoFocusOnCurrentLocationIfNeeded()
+            if simulationSession.isActive, !linkCenter.linkOpen {
+                ensureLinkGuideForLostLink()
+            }
         }
         .onDisappear {
             locationConnectionNotice = nil
@@ -2017,24 +2073,7 @@ struct LocationSimulationView: View {
     }
 
     private func gpsErrorMessage(code: Int32) -> String {
-        switch code {
-        case 1:
-            return "L'adresse IP cible est invalide. Vérifie Réglages › Outils (adresse par défaut : 10.7.0.1)."
-        case 2:
-            return "Le fichier d'appairage est introuvable ou illisible. Réimporte-le dans Réglages › Outils."
-        case 3:
-            return "Impossible de créer le tunnel vers l'appareil. Vérifie que LocalDevVPN est activé et que le Wi-Fi est connecté."
-        case 9:
-            return "Impossible de joindre le service d'appairage de l'appareil. Vérifie que LocalDevVPN est activé, que le Wi-Fi est connecté et que l'appareil est déverrouillé."
-        case 10:
-            return "Le service de localisation simulée n'est pas disponible. Vérifie que l'image du développeur (DDI) est montée."
-        case 11:
-            return "L'appareil a refusé la position demandée."
-        case 12:
-            return "Impossible d'effacer la position simulée."
-        default:
-            return "Erreur inconnue."
-        }
+        LocationSimulationErrorText.message(for: code)
     }
 
     private func gpsStatusBanner(icon: String, color: Color, title: String, detail: String) -> some View {
@@ -2291,63 +2330,167 @@ struct LocationSimulationView: View {
 
     private func simulate() {
         guard pairingExists, let coord = coordinate, !isBusy else { return }
-        replaceSimulation(at: coord,
-            errorTitle: "Simulation impossible",
-            errorMessage: { code in gpsErrorMessage(code: code) }
-        ) {
-            routePlaybackCoordinate = nil
-            beginBackgroundTask()
-            LocationSimulationSession.shared.clearRoute()
-            startResendLoop(with: coord)
-        }
+        startSimulation(.point(coord))
     }
 
     private func simulateRoute() {
         guard pairingExists,
-              let routePlan,
-              let firstCoordinate = routePlaybackSamples.first?.coordinate,
+              routePlan != nil,
+              routePlaybackSamples.first?.coordinate != nil,
               !isBusy, !isRouteRunning else {
             return
         }
-        replaceSimulation(at: firstCoordinate,
-            errorTitle: "Simulation d'itinéraire impossible",
+        startSimulation(.route)
+    }
+
+    /// Démarre la simulation demandée. En 5G seule (sans Wi-Fi), iOS refuse
+    /// une nouvelle liaison : on ouvre l'assistant de liaison, qui crée la
+    /// liaison dès que Wi-Fi / données coupées / mode avion le permettent,
+    /// puis le démarrage reprend tout seul.
+    private func startSimulation(_ start: PendingLinkStart) {
+        guard let coordinate = startCoordinate(start) else { return }
+        if !linkCenter.linkOpen, linkCenter.isCellularOnly {
+            presentLinkGuide(pending: start)
+            return
+        }
+        performSimulationStart(start, at: coordinate)
+    }
+
+    private func startCoordinate(_ start: PendingLinkStart) -> CLLocationCoordinate2D? {
+        switch start {
+        case .point(let coordinate):
+            return coordinate
+        case .route:
+            return routePlaybackSamples.first?.coordinate
+        }
+    }
+
+    private func performSimulationStart(_ start: PendingLinkStart, at coordinate: CLLocationCoordinate2D) {
+        let isRoute: Bool
+        if case .route = start { isRoute = true } else { isRoute = false }
+        replaceSimulation(
+            at: coordinate,
+            start: start,
+            errorTitle: isRoute ? "Simulation d'itinéraire impossible" : "Simulation impossible",
             errorMessage: { code in gpsErrorMessage(code: code) }
         ) {
-            beginBackgroundTask()
-            isShowingCompletedRoute = false
-            let speedPlan = routeSpeedPlan
-            let duration = speedPlan?.totalDuration
-                ?? routePlaybackSamples.reduce(0) { $0 + $1.delayFromPrevious }
-            let routeID = LocationSimulationSession.shared.startRoute(
-                at: firstCoordinate,
-                coordinates: routePlan.displayCoordinates,
-                travelMode: travelMode,
-                segmentSpeeds: routeSegmentSpeeds,
-                distance: routePlaybackSamples.last?.distanceAlongRoute ?? routePlan.distance,
-                duration: duration
-            )
-            simulatedCoordinate = nil
-            routePlaybackCoordinate = firstCoordinate
-            playbackSpeed.reset()
-            startRoutePlayback(routeID: routeID, speedPlan: speedPlan)
+            switch start {
+            case .point(let point):
+                routePlaybackCoordinate = nil
+                beginBackgroundTask()
+                LocationSimulationSession.shared.clearRoute()
+                startResendLoop(with: point)
+            case .route:
+                performRouteStart(at: coordinate)
+            }
         }
+    }
+
+    private func performPendingLinkStart(_ start: PendingLinkStart) {
+        guard let coordinate = startCoordinate(start) else { return }
+        performSimulationStart(start, at: coordinate)
+    }
+
+    private func performRouteStart(at firstCoordinate: CLLocationCoordinate2D) {
+        guard let routePlan else { return }
+        beginBackgroundTask()
+        isShowingCompletedRoute = false
+        let speedPlan = routeSpeedPlan
+        let duration = speedPlan?.totalDuration
+            ?? routePlaybackSamples.reduce(0) { $0 + $1.delayFromPrevious }
+        let routeID = LocationSimulationSession.shared.startRoute(
+            at: firstCoordinate,
+            coordinates: routePlan.displayCoordinates,
+            travelMode: travelMode,
+            segmentSpeeds: routeSegmentSpeeds,
+            distance: routePlaybackSamples.last?.distanceAlongRoute ?? routePlan.distance,
+            duration: duration
+        )
+        simulatedCoordinate = nil
+        routePlaybackCoordinate = firstCoordinate
+        playbackSpeed.reset()
+        startRoutePlayback(routeID: routeID, speedPlan: speedPlan)
     }
 
     private func replaceSimulation(
         at coordinate: CLLocationCoordinate2D,
+        start: PendingLinkStart,
         errorTitle: String,
         errorMessage: @escaping (Int32) -> String,
         onSuccess: @escaping () -> Void
     ) {
         // Keep a resend of the old position from landing after the replacement.
         simulationSession.pauseResending()
-        runLocationCommand(
-            errorTitle: errorTitle,
-            errorMessage: errorMessage,
-            operation: { locationUpdateCode(for: coordinate) },
-            onFailure: { simulationSession.resumeResending() },
-            onSuccess: onSuccess
-        )
+        isBusy = true
+        LocationSimulationCommandQueue.shared.async {
+            let code = locationUpdateCode(for: coordinate)
+            DispatchQueue.main.async {
+                isBusy = false
+                if code == 0 {
+                    connectionErrorMessage = nil
+                    onSuccess()
+                } else if isLinkFailureCode(code) {
+                    simulationSession.resumeResending()
+                    presentLinkGuide(pending: start)
+                } else {
+                    simulationSession.resumeResending()
+                    alertTitle = errorTitle
+                    alertMessage = "\(errorMessage(code)) (code \(code))"
+                    connectionErrorMessage = alertMessage
+                    locationConnectionNotice = nil
+                    showAlert = true
+                }
+            }
+        }
+    }
+
+    /// Codes qui signifient « liaison indisponible » (tunnel refusé ou liaison
+    /// perdue) : l'assistant de liaison prend le relais au lieu d'une alerte.
+    private func isLinkFailureCode(_ code: Int32) -> Bool {
+        code == 3 || code == 9 || code == 10 || code == 13
+    }
+
+    // MARK: Assistant de liaison
+
+    private var linkGuidePendingMessage: String? {
+        if pendingLinkStart != nil {
+            return "La simulation démarrera automatiquement dès que la liaison sera créée. Tu pourras ensuite remettre les données cellulaires ou couper le Wi-Fi : la 5G reste allumée."
+        }
+        if isRouteRunning {
+            return "La simulation d'itinéraire est en pause à la dernière position. Elle reprendra automatiquement dès que la liaison sera rétablie."
+        }
+        if hasActiveSimulation {
+            return "La position est maintenue à la dernière valeur connue. Elle sera renvoyée automatiquement dès que la liaison sera rétablie."
+        }
+        return nil
+    }
+
+    private func presentLinkGuide(pending: PendingLinkStart?) {
+        pendingLinkStart = pending
+        linkCenter.beginTrying()
+        if !showLinkGuide {
+            showLinkGuide = true
+        }
+    }
+
+    /// Appelé quand la liaison tombe pendant une simulation active : tente la
+    /// réouverture en arrière-plan et propose l'assistant si l'app est visible.
+    private func ensureLinkGuideForLostLink() {
+        guard hasActiveSimulation else { return }
+        linkCenter.beginTrying()
+        guard UIApplication.shared.applicationState != .background else { return }
+        if !showLinkGuide {
+            showLinkGuide = true
+        }
+    }
+
+    private func linkGuideDismissed() {
+        pendingLinkStart = nil
+        if linkCenter.linkOpen {
+            linkCenter.endTrying()
+        } else if !hasActiveSimulation {
+            linkCenter.endTrying()
+        }
     }
 
     private func runLocationCommand(
@@ -2379,6 +2522,9 @@ struct LocationSimulationView: View {
 
     private func clear() {
         guard pairingExists, !isBusy else { return }
+        pendingLinkStart = nil
+        linkCenter.endTrying()
+        if showLinkGuide { showLinkGuide = false }
         cancelRoutePlayback(resetMarker: true)
         stopResendLoop()
         LocationSimulationSession.shared.clearRoute()
@@ -2407,8 +2553,20 @@ struct LocationSimulationView: View {
     private func startResendLoop(with coordinate: CLLocationCoordinate2D) {
         simulatedCoordinate = coordinate
         LocationSimulationSession.shared.startResending(at: coordinate) {
+            // En 5G seule, une nouvelle liaison est refusée par iOS : ne pas
+            // insister toutes les 4 s, l'assistant s'en charge dès que le
+            // chemin réseau le permet (Wi-Fi, données coupées, mode avion).
+            if !LocationLinkCenter.shared.linkOpen, LocationLinkCenter.shared.isCellularOnly {
+                ensureLinkGuideForLostLink()
+                return
+            }
             LocationSimulationCommandQueue.shared.async {
-                _ = locationUpdateCode(for: coordinate)
+                let code = locationUpdateCode(for: coordinate)
+                if isLinkFailureCode(code) {
+                    DispatchQueue.main.async {
+                        ensureLinkGuideForLostLink()
+                    }
+                }
             }
         }
     }
@@ -3020,8 +3178,9 @@ struct LocationSimulationView: View {
                     return
                 }
 
-                let code = await sendLocationUpdate(for: sample.coordinate)
+                let code = await sendLocationUpdateResilient(for: sample.coordinate, routeID: routeID)
                 guard LocationSimulationSession.shared.isCurrentRoute(routeID) else { return }
+                guard let code else { return }
                 guard code == 0 else {
                     await MainActor.run {
                         routePlaybackTask = nil
@@ -3031,7 +3190,7 @@ struct LocationSimulationView: View {
                             startResendLoop(with: lastSuccessfulCoordinate)
                         }
                         alertTitle = "Simulation d'itinéraire impossible"
-                        alertMessage = "Impossible de continuer l'itinéraire (erreur \(code))."
+                        alertMessage = "Impossible de continuer l'itinéraire : \(gpsErrorMessage(code: code)) (code \(code))"
                         connectionErrorMessage = "Code \(code): Could not continue route simulation."
                         locationConnectionNotice = nil
                         showAlert = true
@@ -3064,6 +3223,32 @@ struct LocationSimulationView: View {
                 }
             }
         }
+    }
+
+    /// Envoie une position d'itinéraire. Si la liaison tombe (5G seule), attend
+    /// qu'elle soit rétablie via l'assistant de liaison, puis renvoie la MÊME
+    /// position : l'itinéraire reprend sans saut.
+    /// Retourne nil si la tâche est annulée ou l'itinéraire remplacé.
+    private func sendLocationUpdateResilient(for coordinate: CLLocationCoordinate2D, routeID: UUID) async -> Int32? {
+        while !Task.isCancelled {
+            let code = await sendLocationUpdate(for: coordinate)
+            if code == 0 { return 0 }
+            guard isLinkFailureCode(code) else { return code }
+            await MainActor.run {
+                guard LocationSimulationSession.shared.isCurrentRoute(routeID) else { return }
+                ensureLinkGuideForLostLink()
+            }
+            while !Task.isCancelled {
+                let current = await MainActor.run { LocationSimulationSession.shared.isCurrentRoute(routeID) }
+                guard current else { return nil }
+                let open = await MainActor.run { linkCenter.linkOpen }
+                if open { break }
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            guard !Task.isCancelled,
+                  LocationSimulationSession.shared.isCurrentRoute(routeID) else { return nil }
+        }
+        return nil
     }
 
     private func sendLocationUpdate(for coordinate: CLLocationCoordinate2D) async -> Int32 {

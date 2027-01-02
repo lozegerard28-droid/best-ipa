@@ -246,7 +246,20 @@ final class BackgroundAudioManager: NSObject {
         let frameCount = AVAudioFrameCount(format.sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount) else { return }
         buffer.frameLength = frameCount
-        // Le buffer PCM est initialisé à zéro : silence pur.
+        // Signal inaudible (~-80 dBFS, sinusoïde très faible) au lieu de zéros
+        // purs : iOS peut suspendre une app qui ne joue que du silence
+        // numérique. Le son reste inaudible (cf. StikDebug #432).
+        if let channels = buffer.floatChannelData {
+            let amplitude: Float = 0.0001
+            let frequency = 220.0
+            let step = 2.0 * Double.pi * frequency / max(format.sampleRate, 1)
+            for channel in 0..<Int(format.channelCount) {
+                let samples = channels[channel]
+                for frame in 0..<Int(frameCount) {
+                    samples[frame] = amplitude * Float(sin(step * Double(frame)))
+                }
+            }
+        }
         player.scheduleBuffer(buffer, at: nil, options: .loops)
     }
 

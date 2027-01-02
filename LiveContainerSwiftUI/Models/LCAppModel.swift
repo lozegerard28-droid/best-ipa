@@ -173,6 +173,12 @@ class LCAppModel: ObservableObject, Hashable {
         self.appInfo = appInfo
         self.delegate = delegate
 
+        // Note's : notifications locales des apps activées par défaut (réglage
+        // global « Notifications locales des apps », modifiable par app).
+        if let notificationDefault = NotesGuestNotificationSettings.initialValue(for: appInfo) {
+            appInfo.fixLocalNotification = notificationDefault
+        }
+
         if !appInfo.isLocked && appInfo.isHidden {
             appInfo.isLocked = true
         }
