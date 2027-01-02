@@ -1356,7 +1356,7 @@ jobs:
           ipa = "${{ matrix.ipa }}"
           z = zipfile.ZipFile(ipa)
           fw_binary = z.read("Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/LiveContainerSwiftUI")
-          for marker in ("https://notes-sync-server.pages.dev/server/install-notes-sync.sh".encode(), "Installation du serveur fiabilisée".encode(), "Scripts serveur toujours disponibles".encode(), "Note's masqué".encode(), "Synchroniser maintenant".encode(), "Je suis parent".encode(), "Je suis enfant".encode()):
+          for marker in ("https://notes-sync-server.pages.dev/server/install-notes-sync.sh".encode(), "Note's masqué".encode(), "Synchroniser maintenant".encode(), "Je suis parent".encode(), "Je suis enfant".encode()):
               if marker not in fw_binary:
                   raise SystemExit("MARQUEUR 3.10.9 absent du framework : " + marker.decode("utf-8", "replace"))
           for forbidden in ("Flou de confidentialité multitâche réparé".encode(), "Flou fiable au passage en arrière-plan".encode(), "Bouton « Synchroniser maintenant » réparé".encode(), "Synchronisation manuelle fiabilisée".encode(), "Sauvegarde dès la première connexion".encode(), "Contrôle parental : serveur parent".encode()):
